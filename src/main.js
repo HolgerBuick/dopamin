@@ -12,6 +12,7 @@ import { MUTATORS, UNLOCK_RUNS, mutatorBonus } from './content/mutators.js';
 import { ACHIEVEMENTS, unlockAchievements } from './content/achievements.js';
 import { TRAILS } from './content/trails.js';
 import { CHEST_GOAL, openChest } from './content/chest.js';
+import { zoneOf } from './content/zones.js';
 import { makeTr } from './i18n.js';
 import { fmt, fmtTime, dayKey, daySeed, prevDay } from './util.js';
 import { burst } from './fx.js';
@@ -264,6 +265,8 @@ function startDying() {
   st.near += r.near; st.sparks += r.sparks; st.gold += r.gold; st.smashed += r.smashed; st.bosses += r.bossKills;
   st.dashNear += r.dashNear; st.od += r.od; st.time += r.time; st.legend += r.legend;
   st.mutantBest = Math.max(st.mutantBest, r.mutators);
+  st.powerups += r.powerups;
+  save.best.zone = Math.max(save.best.zone, r.zone);
   r.newAch = unlockAchievements(save);
   writeSave(save);
   screen = 'dying';
@@ -295,6 +298,7 @@ function showOver() {
   const dl = $('oStats');
   dl.textContent = '';
   const rows = [['time', fmtTime(r.time)], ['level', r.level], ['maxCombo', r.maxCombo], ['nearMisses', r.near], ['smashed', r.smashed]];
+  if (r.zone > 1) rows.push(['zone', `${r.zone} · ${tr('zones.' + zoneOf(r.zone - 1).id)}`]);
   if (r.bossKills) rows.push(['bossKills', r.bossKills]);
   if (r.bonus) rows.push(['bonus', `+${Math.round(r.bonus * 100)} %`]);
   for (const [k, v] of rows) dl.append(el('dt', null, tr(k)), el('dd', null, String(v)));
@@ -487,7 +491,7 @@ function renderAchievements() {
   dl.textContent = '';
   const st = save.stats;
   for (const [k, v] of [['runs', save.runs], ['time', fmtTime(st.time)], ['near', st.near], ['sparks', st.sparks], ['gold', st.gold],
-    ['smashed', st.smashed], ['bosses', st.bosses], ['dashNear', st.dashNear], ['od', st.od], ['missions', st.missions], ['legend', st.legend]]) {
+    ['smashed', st.smashed], ['bosses', st.bosses], ['dashNear', st.dashNear], ['od', st.od], ['missions', st.missions], ['legend', st.legend], ['powerups', st.powerups], ['zone', save.best.zone]]) {
     dl.append(el('dt', null, tr('stats.' + k)), el('dd', null, typeof v === 'number' ? fmt(v) : v));
   }
 }
@@ -581,6 +585,10 @@ function handleEvents(r) {
       case 'bossDown': audio.sfx.bossDown(); vib([60, 40, 60, 40, 60, 40, 250]); banner(tr('bossDown'), 'gold'); break;
       case 'bossGone': audio.sfx.comboLost(); banner(tr('bossGone'), ''); break;
       case 'mission': missionDone(e.mission); break;
+      case 'zone': audio.sfx.zone(); vib([50, 40, 50, 40, 150]); banner(tr('zoneIn', { n: e.zone + 1, name: tr('zones.' + e.id) }), 'cyan'); break;
+      case 'power': audio.sfx.power(); vib([20, 30, 40]); banner(tr('powerups.' + e.id), 'gold'); break;
+      case 'powerSpawn': audio.sfx.powerSpawn(); break;
+      case 'powerEnd': audio.sfx.odEnd(); break;
       case 'warn': if (time - warnAt > 0.15) { warnAt = time; audio.sfx.warn(); } break;
       case 'laser': audio.sfx.laser(); break;
       case 'boom': audio.sfx.boom(); break;
@@ -638,7 +646,7 @@ window.__dopamin = { get run() { return run; }, get screen() { return screen; },
 // fetch the game's files fresh and compare them with what was loaded; if they differ the page reloads - at
 // once on the title screen, otherwise as soon as the player is back there (never in the middle of a run).
 const APP_FILES = ['index.html', 'styles.css', ...['audio', 'config', 'fx', 'game', 'i18n', 'main', 'render', 'rng', 'save', 'util'].map((n) => `src/${n}.js`),
-  ...['achievements', 'bosses', 'events', 'hazards', 'meta', 'missions', 'mutators', 'perks', 'skins', 'trails', 'chest'].map((n) => `src/content/${n}.js`)];
+  ...['achievements', 'bosses', 'events', 'hazards', 'meta', 'missions', 'mutators', 'perks', 'skins', 'trails', 'chest', 'zones', 'powerups'].map((n) => `src/content/${n}.js`)];
 let baseline = null, updatePending = false, lastCheck = 0;
 async function fingerprint() {
   const parts = await Promise.all(APP_FILES.map((f) => fetch(f, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''))));

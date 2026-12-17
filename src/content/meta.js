@@ -7,6 +7,7 @@ export const META = [
   { id: 'adren', icon: '💉', base: 40, growth: 1.7, max: 5, mod: (m, l) => { m.adren *= 1 + 0.1 * l; } },
   { id: 'luck', icon: '🍀', base: 80, growth: 1.9, max: 5, mod: () => {} },
   { id: 'reroll', icon: '🎲', base: 100, growth: 2.5, max: 3, mod: () => {} },
+  { id: 'power', icon: '🔋', base: 70, growth: 1.8, max: 5, mod: (m, l) => { m.powerTime *= 1 + 0.15 * l; m.powerRate *= 1 + 0.12 * l; } },
   { id: 'heart', icon: '❤️', base: 400, growth: 1, max: 1, mod: (m, l) => { m.lives += l; } },
 ];
 

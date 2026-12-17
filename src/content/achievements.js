@@ -25,6 +25,9 @@ export const ACHIEVEMENTS = [
   { id: 'chest5', icon: '🎁', stat: (s) => s.stats.chests, goal: 5, reward: 80 },
   { id: 'trails3', icon: '☄️', stat: (s) => s.trails.length, goal: 3, reward: 60 },
   { id: 'ghost', icon: '👻', stat: (s) => s.stats.ghosts, goal: 1, reward: 50 },
+  { id: 'zone3', icon: '🌋', stat: (s) => s.best.zone, goal: 3, reward: 60 },
+  { id: 'zone5', icon: '🌌', stat: (s) => s.best.zone, goal: 5, reward: 150 },
+  { id: 'power50', icon: '🔋', stat: (s) => s.stats.powerups, goal: 50, reward: 80 },
 ];
 
 // Unlocks what is reached and not yet unlocked; pays the rewards. Returns the new ones.

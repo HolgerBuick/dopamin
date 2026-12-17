@@ -15,6 +15,8 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 | `src/content/bosses.js` | Bosses (hp, colour, order of attack patterns) and the patterns themselves |
 | `src/content/missions.js` | Daily missions: what they count, targets per tier, rewards; `dailyMissions(day)` |
 | `src/content/skins.js` | Looks for the player's core (colours, rainbow, sparkle) |
+| `src/content/zones.js` | Zones of a run: colours and hazard weights, every `TUNE.zoneEvery` seconds |
+| `src/content/powerups.js` | Power-ups on the field (timed ones live in `run.buffs`) |
 | `src/content/trails.js` | Trails behind the player (drawn by `style` in render.js `playerGlow`) |
 | `src/content/chest.js` | The chest: filled by earned crystals, `openChest(save)` picks the reward |
 | `src/content/mutators.js` | Optional challenges before a run: `mod` + crystal `bonus` |
@@ -46,6 +48,13 @@ to hurt it (the player bounces off); touching it otherwise hurts the player. Aft
 Three per day from `dailyMissions(day)` (seeded by the date). `createRun({ missions })` gets the ones not done yet;
 `checkMissions` in game.js emits `mission` as soon as `stat(run)` reaches the target, and main.js pays the reward
 at once and marks it done in the save.
+
+## Zones and power-ups
+
+`zoneT` counts down; `nextZone` (not during a boss) sweeps all hazards into points, raises `run.zone` and emits
+`zone`. `spawnHazard` multiplies each hazard's weight with the zone's `weights`; render.js blends the zone colours.
+Power-ups are `run.pickups` (spawned every `TUNE.powerEvery / mods.powerRate` s). Taking one either starts a timer
+in `run.buffs` (read where it matters: `multiplier`, world speed in `step`, magnet in `updateSpark`) or acts at once.
 
 ## Record chase and ghost
 
@@ -89,6 +98,9 @@ after the daily reward and buying a skin). "Calm effects" (`save.calm`) tones do
   needs a new number, count it in the run in game.js.
 - **a skin:** a row in `SKINS` (+ `skins.<id>` text).
 - **a legendary perk:** a row in `PERKS` with `rarity: 'legendary'`, `max: 1` and `needs` (+ `perks.<id>` text).
+- **a zone:** a row in `ZONES` (+ `zones.<id>`).
+- **a power-up:** a row in `POWERUPS` (+ `powerups.<id>` banner text); a timed one is read via `run.buffs.<id>`,
+  an instant one in `takePower` (game.js).
 - **a trail:** a row in `TRAILS` (+ `trails.<id>`), and its drawing as a `style` branch in `playerGlow`.
 - **a mutator:** a row in `MUTATORS` (+ `mutators.<id>: [name, description]`).
 - **a trophy:** a row in `ACHIEVEMENTS` (+ `ach.<id>: [name, description with {n}]`). A new lifetime number goes

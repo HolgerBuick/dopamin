@@ -2,7 +2,7 @@
 
 Done: dash, bosses, daily missions, daily reward with streak, skins, daily run, installable app, trophies,
 statistics, mutators, legendary perk synergies, calm effects option, record chase with the daily ghost, trails,
-the chest, the fourth boss (Weaver).
+the chest, the fourth boss (Weaver), zones, power-ups, bouncer and orbiter hazards.
 
 - **More bosses** with new patterns (laser sweeps, homing swarms) and a boss rush mode.
 - **More mutators:** gold rain, mirror controls, giant hazards.

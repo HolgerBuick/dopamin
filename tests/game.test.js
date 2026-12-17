@@ -465,3 +465,85 @@ test('old saves get the new fields (trails, chest, pace)', () => {
   assert.equal(s.stats.near, 3);
   assert.equal(s.stats.chests, 0);
 });
+
+test('zones: every 45 s the screen is swept, points are paid and the zone changes the hazard mix', async () => {
+  const { nextZone, spawnHazard } = await import('../src/game.js');
+  const { ZONES } = await import('../src/content/zones.js');
+  const run = quietRun();
+  run.player.lives = 99;
+  run.hazards.push({ kind: 'body', type: 'drifter', x: 50, y: 50, vx: 0, vy: 0, r: 14, ttl: 5 });
+  run.zoneT = 0.01;
+  tick(run, 0.1);
+  assert.equal(run.zone, 1);
+  assert.equal(run.hazards.length, 0, 'swept');
+  assert.ok(run.score > 0 && run.out.some((e) => e.type === 'zone' && e.id === 'inferno'));
+  // during a boss the zone waits
+  const b = quietRun(); b.player.lives = 99; b.boss = { phase: 'enter', t: 0, def: { patterns: [] }, x: 0, y: -60, r: 42 }; b.zoneT = 0;
+  step(b, 1 / 60);
+  assert.equal(b.zone, 0);
+  // the inferno brings more chasers than the first zone
+  const count = (zone) => { const r = quietRun(); r.t = 100; r.zone = zone; let n = 0; for (let i = 0; i < 400; i++) { if (spawnHazard(r).type === 'chaser') n++; r.hazards = []; } return n; };
+  assert.ok(count(1) > count(0) * 1.4, 'zone weights');
+  for (const z of ZONES) assert.ok(en.zones[z.id] && de.zones[z.id], z.id);
+  for (let i = 0; i < 7; i++) nextZone(run);
+  assert.equal(run.zone, 8, 'zones come round again');
+});
+
+test('a bouncer turns at the edges, orbiters come in pairs and circle', async () => {
+  const { spawnHazard } = await import('../src/game.js');
+  const run = quietRun();
+  run.player.lives = 99; run.player.x = run.player.tx = -500; // out of the way
+  const h = spawnHazard(run, 'bouncer');
+  h.x = 20; h.y = 300; h.vx = -200; h.vy = 0; h.entered = true;
+  tick(run, 0.1);
+  assert.ok(h.vx > 0 && h.bounces === 2, 'bounced');
+  run.hazards = [];
+  spawnHazard(run, 'orbiter');
+  assert.equal(run.hazards.length, 2);
+  const [a, b] = run.hazards;
+  tick(run, 2);
+  const o = a.orbit;
+  assert.ok(Math.abs(Math.hypot(a.x - o.cx, a.y - o.cy) - o.R) < 0.01, 'on its circle');
+  assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > o.R * 1.9, 'opposite each other');
+  tick(run, 25);
+  assert.equal(run.hazards.length, 0, 'gone in the end');
+});
+
+test('power-ups: each does its thing, timed ones run out, the upgrade makes them last longer', async () => {
+  const { spawnPickup, multiplier } = await import('../src/game.js');
+  const { POWERUPS } = await import('../src/content/powerups.js');
+  for (const pu of POWERUPS) assert.ok(en.powerups[pu.id] && de.powerups[pu.id], pu.id);
+  const take = (id, meta = {}) => {
+    const run = quietRun({ meta }); run.player.lives = 99;
+    const q = spawnPickup(run, id); q.x = run.player.x; q.y = run.player.y;
+    step(run, 1 / 60);
+    return run;
+  };
+  const d = take('double');
+  assert.ok(d.buffs.double > 7);
+  assert.equal(multiplier(d), 2);
+  assert.equal(d.powerGot, 1);
+  assert.ok(take('double', { power: 5 }).buffs.double > 8 * 1.7);
+  const sh = take('bubble');
+  assert.equal(sh.player.shield, sh.mods.shieldMax + 1);
+  const bomb = quietRun(); bomb.player.lives = 99;
+  bomb.hazards.push({ kind: 'body', type: 'drifter', x: bomb.player.x + 80, y: bomb.player.y, vx: 0, vy: 0, r: 14, ttl: 5 });
+  const q = spawnPickup(bomb, 'bomb'); q.x = bomb.player.x; q.y = bomb.player.y;
+  step(bomb, 1 / 60);
+  assert.ok(bomb.hazards.every((h) => h.dead), 'bomb');
+  const mag = take('magnet');
+  mag.sparks.push({ x: 10, y: 10, vx: 0, vy: 0, gold: false, life: 5, rot: 0, born: 1 });
+  tick(mag, 3);
+  assert.equal(mag.sparks.length, 0, 'mega magnet pulls from the far corner');
+  tick(mag, 5);
+  assert.equal(mag.buffs.magnet, undefined, 'runs out');
+  assert.ok(mag.out.some((e) => e.type === 'powerEnd'));
+  // they appear on their own and vanish when not taken
+  const run = quietRun(); run.player.lives = 99; run.powT = 0.01;
+  tick(run, 0.1);
+  assert.equal(run.pickups.length, 1);
+  run.player.x = run.player.tx = 5; run.player.y = run.player.ty = 5; run.pickups[0].x = 300; run.pickups[0].y = 700;
+  run.mods.magnet = 0;
+  tick(run, 10);
+  assert.ok(run.pickups.every((p) => p.life > 0));
+});

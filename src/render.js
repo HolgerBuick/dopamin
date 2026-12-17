@@ -3,12 +3,14 @@
 import { fmt } from './util.js';
 import { multiplier, paceAt, ghostAt } from './game.js';
 import { SKINS } from './content/skins.js';
+import { ZONES, zoneOf } from './content/zones.js';
+import { POWER_BY_ID } from './content/powerups.js';
 
 const TAU = Math.PI * 2;
 const COL = {
   player: '125,249,255', od: '255,214,120', spark: '80,255,200', gold: '255,210,63',
   drifter: '255,55,85', swarm: '255,90,90', chaser: '255,140,40', giant: '190,70,255',
-  laser: '255,50,80', ring: '255,60,140', fragile: '130,180,255', bullet: '255,90,200', seeker: '60,230,255',
+  laser: '255,50,80', ring: '255,60,140', fragile: '130,180,255', bullet: '255,90,200', seeker: '60,230,255', bouncer: '255,170,40', orbiter: '255,70,200',
 };
 const easeOut = (k) => 1 - (1 - k) * (1 - k);
 const DEFAULT_SKIN = SKINS[0];
@@ -57,19 +59,20 @@ export function createRenderer(canvas, tr, probe) {
     const fx = run.fx, od = run.od > 0;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.lineCap = 'round';
-    const hue = (time * 90) % 360;
-    ctx.fillStyle = od ? `hsl(${hue},55%,9%)` : '#0b0716';
+    const hue = (time * 90) % 360, zc = zoneColors(run);
+    ctx.fillStyle = od ? `hsl(${hue},55%,9%)` : `rgb(${zc.bg})`;
     ctx.fillRect(0, 0, W, H);
 
     ctx.save();
     const shake = fx.shake * (calm ? 0.25 : 1);
     if (shake > 0.3) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-    grid(time, pulse, od, hue);
+    grid(time, pulse, od, hue, zc.grid);
 
     // additive pass: everything that glows
     ctx.globalCompositeOperation = 'lighter';
     for (const s of run.sparks) if (!blink(s)) g(s.gold ? COL.gold : COL.spark, s.x, s.y, (s.gold ? 30 : 18) * Math.min(1, s.born * 5), 0.9);
     for (const h of run.hazards) hazardGlow(h, od);
+    for (const q of run.pickups || []) if (!blink(q)) g(POWER_BY_ID[q.id].color, q.x, q.y, 46 + 6 * Math.sin(time * 6), 0.9);
     if (run.boss) g(run.boss.def.color, run.boss.x, run.boss.y, run.boss.r * 2.6, run.boss.hurt > 0 ? 1 : 0.7);
     if (!run.demo) playerGlow(run, time);
     for (const q of fx.parts) { ctx.globalAlpha = Math.max(0, q.life / q.max); ctx.fillStyle = `rgb(${q.color})`; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); }
@@ -80,6 +83,7 @@ export function createRenderer(canvas, tr, probe) {
     ctx.globalCompositeOperation = 'source-over';
     for (const s of run.sparks) if (!blink(s)) diamond(s);
     for (const h of run.hazards) hazardShape(h, od, time);
+    for (const q of run.pickups || []) if (!blink(q)) pickup(q, time);
     if (run.boss) bossShape(run, run.boss, time);
     if (run.ghost?.track && !run.over) ghost(run, time);
     if (!run.demo) playerShape(run, time);
@@ -91,9 +95,17 @@ export function createRenderer(canvas, tr, probe) {
     if (hud) drawHud(run, time);
   }
 
-  function grid(time, pulse, od, hue) {
+  // The zone's colours; right after a zone change they blend over from the last zone's.
+  function zoneColors(run) {
+    const z = zoneOf(run.zone || 0), k = Math.min(1, ((run.t || 0) - (run.zoneStart ?? -10)) / 1.5);
+    if (k >= 1 || !run.zone) return z;
+    const a = zoneOf(run.zone - 1), mix = (x, y) => x.split(',').map((v, i) => Math.round(+v + (y.split(',')[i] - v) * k)).join(',');
+    return { bg: mix(a.bg, z.bg), grid: mix(a.grid, z.grid) };
+  }
+
+  function grid(time, pulse, od, hue, gc = ZONES[0].grid) {
     const s = 44, off = (time * 26) % s;
-    ctx.strokeStyle = od ? `hsla(${hue},90%,60%,${0.1 + pulse * 0.15})` : `rgba(140,90,255,${0.06 + pulse * 0.09})`;
+    ctx.strokeStyle = od ? `hsla(${hue},90%,60%,${0.1 + pulse * 0.15})` : `rgba(${gc},${0.07 + pulse * 0.1})`;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = (W / 2) % s; x < W; x += s) { ctx.moveTo(x, -20); ctx.lineTo(x, H + 20); }
@@ -131,7 +143,15 @@ export function createRenderer(canvas, tr, probe) {
         ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(Math.atan2(h.vy, h.vx));
         ctx.beginPath(); ctx.moveTo(h.r * 1.6, 0); ctx.lineTo(-h.r, h.r); ctx.lineTo(-h.r * 0.4, 0); ctx.lineTo(-h.r, -h.r); ctx.closePath(); ctx.fill();
         ctx.restore();
+      } else if (h.type === 'bouncer') {
+        // a turning square with a dot per bounce left
+        ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.spin || 0);
+        roundRect(-h.r, -h.r, h.r * 2, h.r * 2, 4); ctx.fill();
+        ctx.fillStyle = 'rgba(25,0,12,0.6)';
+        for (let i = 0; i < (h.bounces || 0); i++) { ctx.beginPath(); ctx.arc((i - 1) * 6, 0, 2.2, 0, TAU); ctx.fill(); }
+        ctx.restore();
       } else {
+        if (h.orbit) circle(h.orbit.cx, h.orbit.cy, h.orbit.R, `rgba(${COL.orbiter},0.12)`, 2);
         spiky(h.x, h.y, h.r, h.spin || 0); ctx.fill();
         ctx.fillStyle = 'rgba(25,0,12,0.55)'; ctx.beginPath(); ctx.arc(h.x, h.y, h.r * 0.45, 0, TAU); ctx.fill();
       }
@@ -148,6 +168,18 @@ export function createRenderer(canvas, tr, probe) {
       ctx.fillStyle = `rgba(${COL.ring},${0.4 + a})`;
       ctx.beginPath(); ctx.arc(h.x, h.y, 5 + 8 * (h.t / h.warn), 0, TAU); ctx.fill();
     }
+  }
+
+  // A power-up: a ring in its colour that pulses, its icon inside, a shrinking arc for the time left.
+  function pickup(q, time) {
+    const def = POWER_BY_ID[q.id], s = Math.min(1, q.born * 4) * (1 + 0.08 * Math.sin(time * 8));
+    ctx.fillStyle = 'rgba(10,6,20,0.75)'; ctx.beginPath(); ctx.arc(q.x, q.y, 17 * s, 0, TAU); ctx.fill();
+    circle(q.x, q.y, 17 * s, `rgb(${def.color})`, 3);
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(q.x, q.y, 22 * s, -Math.PI / 2, -Math.PI / 2 + TAU * (q.life / q.max)); ctx.stroke();
+    ctx.font = `${Math.round(18 * s)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(def.icon, q.x, q.y + 1);
+    ctx.textBaseline = 'alphabetic';
   }
 
   function skinColor(skin, time, i = 0) {
@@ -299,9 +331,19 @@ export function createRenderer(canvas, tr, probe) {
     ctx.font = `800 9px ${font}`; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,0.9)';
     ctx.fillText(tr(od ? 'overdriveBar' : 'adrenaline'), W / 2, by + 10);
 
+    // active power-ups: icon and the time left
+    let py = by + 20;
+    for (const [id, left] of Object.entries(run.buffs || {})) {
+      const def = POWER_BY_ID[id];
+      ctx.font = `14px ${font}`; ctx.textAlign = 'left'; ctx.fillText(def.icon, bx, py + 12);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)'; roundRect(bx + 24, py + 4, 90, 6, 3); ctx.fill();
+      ctx.fillStyle = `rgb(${def.color})`; roundRect(bx + 24, py + 4, 90 * Math.min(1, left / (def.time * run.mods.powerTime)), 6, 3); ctx.fill();
+      py += 18;
+    }
+    ctx.textAlign = 'center';
     const b = run.boss;
     if (b && b.phase !== 'leave') {
-      const yy = by + 22, k = Math.max(0, b.hp / b.maxHp);
+      const yy = Math.max(by + 22, py), k = Math.max(0, b.hp / b.maxHp);
       ctx.fillStyle = 'rgba(255,255,255,0.08)'; roundRect(bx, yy, bw, 10, 5); ctx.fill();
       ctx.fillStyle = b.hurt > 0 ? '#ffffff' : `rgb(${b.def.color})`; roundRect(bx, yy, Math.max(10, bw * k), 10, 5); ctx.fill();
       ctx.font = `900 11px ${font}`; ctx.fillStyle = '#fff';

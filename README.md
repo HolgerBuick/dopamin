@@ -10,10 +10,12 @@ escapes. Level up during the run and pick one of three powers.
 
 Between runs: crystals buy permanent upgrades and skins; three **daily missions** and a **daily reward** with a
 streak bring you back; the **daily run** is the same world for everybody each day. Take two matching powers
-and a **legendary** one appears. After a few runs, **mutators** make runs harder for more crystals, and 24
+and a **legendary** one appears. After a few runs, **mutators** make runs harder for more crystals, and 27
 **trophies** with a statistics screen track everything you have done. During a run you see whether you are ahead
 of your record (▲/▼); in the daily run your best try of the day races along as a ghost. Earned crystals fill a
-**chest** with crystals, skins or trails inside.
+**chest** with crystals, skins or trails inside. Every 45 seconds the run enters a new **zone** (new colours, a new
+mix of hazards, the screen swept into points), and **power-ups** (mega magnet, slow motion, double points, extra
+shield, bomb) appear on the field.
 
 - Play: GitHub Pages serves the `main` branch as it is – no build step, no server.
 - Install: Android/Chrome shows "📲 App installieren" on the title screen; iPhone: Share → Add to Home Screen.

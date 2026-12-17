@@ -41,6 +41,15 @@ export function ring(run, rng, { x, y } = {}) {
   return { kind: 'ring', x: x ?? p.x + rng.range(-60, 60), y: y ?? p.y + rng.range(-60, 60), t: 0, warn: 0.95, R: 0, maxR: rng.range(120, 170), speed: 300, w: 12 };
 }
 
+export function orbiter(run, rng) {
+  const { W, H } = run, edge = rng.int(0, 3), sp = 75 * run.speedF, R = 48;
+  const cx = edge === 1 ? W + R + 20 : edge === 3 ? -R - 20 : rng.range(W * 0.25, W * 0.75);
+  const cy = edge === 0 ? -R - 20 : edge === 2 ? H + R + 20 : rng.range(H * 0.3, H * 0.7);
+  const tx = rng.range(W * 0.3, W * 0.7), ty = rng.range(H * 0.35, H * 0.65), d = Math.hypot(tx - cx, ty - cy) || 1;
+  const w = rng.pick([1, -1]) * 2.4, a = rng() * Math.PI * 2;
+  return [0, Math.PI].map((off) => body(cx, cy, 0, 0, 11, { orbit: { cx, cy, vx: ((tx - cx) / d) * sp, vy: ((ty - cy) / d) * sp, R, w, a: a + off }, ttl: 22 }));
+}
+
 export const HAZARDS = [
   { id: 'drifter', from: 0, weight: 3, demo: true,
     spawn: (run, rng) => fromEdge(run, rng, { r: rng.range(11, 18), speed: rng.range(110, 180) * run.speedF, aim: 0.55 }) },
@@ -48,6 +57,11 @@ export const HAZARDS = [
     spawn: (run, rng) => ({ ...fromEdge(run, rng, { r: 10, speed: 160 * run.speedF, aim: 1 }), steer: 2.4, life: 5 }) },
   { id: 'laser', from: 25, weight: 1, spawn: (run, rng) => laser(run, rng) },
   { id: 'ring', from: 40, weight: 0.7, spawn: (run, rng) => ring(run, rng) },
+  // bounces off the screen edges a few times before it leaves
+  { id: 'bouncer', from: 50, weight: 0.8,
+    spawn: (run, rng) => ({ ...fromEdge(run, rng, { r: 13, speed: rng.range(170, 220) * run.speedF, aim: 0.6 }), bounces: 3, ttl: 14 }) },
+  // two balls circling a centre that drifts across the screen (a builder may return several hazards)
+  { id: 'orbiter', from: 80, weight: 0.6, spawn: orbiter },
   { id: 'giant', from: 60, weight: 0.5,
     spawn: (run, rng) => fromEdge(run, rng, { r: 34, speed: 90 * run.speedF, aim: 0.8 }) },
 ];

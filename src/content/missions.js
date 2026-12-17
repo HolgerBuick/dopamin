@@ -15,6 +15,8 @@ export const MISSIONS = [
   { id: 'dash', stat: (r) => r.dashNear, tiers: [3, 6, 10] },
   { id: 'boss', stat: (r) => r.bossKills, tiers: [null, 1, 2] },
   { id: 'score', stat: (r) => r.score, tiers: [2000, 6000, 15000] },
+  { id: 'power', stat: (r) => r.powerGot, tiers: [2, 4, 7] },
+  { id: 'zone', stat: (r) => r.zone + 1, tiers: [null, 2, 3] },
 ];
 export const MISSION_BY_ID = Object.fromEntries(MISSIONS.map((m) => [m.id, m]));
 export const REWARDS = [20, 40, 80];

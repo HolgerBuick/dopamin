@@ -139,6 +139,18 @@ export function createAudio() {
         tone(midi(60 + k), t + j * 0.08, 0.2, { type: 'square', vol: 0.03, filter: 2500 });
       });
     },
+    // a power-up taken: a quick rising sweep and a chord
+    power(t) {
+      noise(t, 0.25, { freq: 800, to: 7000, vol: 0.15, q: 2 });
+      [0, 7, 12, 16].forEach((k, j) => tone(midi(79 + k), t + j * 0.04, 0.25, { type: 'triangle', vol: 0.09 }));
+    },
+    powerSpawn(t) { tone(midi(91), t, 0.12, { type: 'triangle', vol: 0.05 }); tone(midi(96), t + 0.07, 0.15, { type: 'triangle', vol: 0.05 }); },
+    // a new zone: a big whoosh and a bright chord
+    zone(t) {
+      noise(t, 0.9, { freq: 200, to: 8000, vol: 0.25, q: 1.5 });
+      tone(55, t + 0.5, 0.8, { to: 30, vol: 0.4 });
+      [0, 4, 7, 11, 14].forEach((k) => tone(midi(72 + k), t + 0.5, 0.9, { type: 'square', vol: 0.03, filter: 4000 }));
+    },
     ui(t) { tone(750, t, 0.06, { type: 'triangle', vol: 0.07 }); },
   };
   const sfx = {};

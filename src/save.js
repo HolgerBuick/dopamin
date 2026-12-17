@@ -4,7 +4,7 @@ const KEY = 'dopamin.v2';
 
 export const newSave = () => ({
   v: 2, crystals: 0, meta: {}, runs: 0,
-  best: { score: 0, combo: 0, time: 0, level: 0, bosses: 0, pace: [] }, // pace: score every 2 s of the record run
+  best: { score: 0, combo: 0, time: 0, level: 0, bosses: 0, pace: [], zone: 0 }, // pace: score every 2 s of the record run
   sound: true, music: true, vibrate: true,
   daily: { day: '', best: 0, ghost: null },   // ghost: { track, pace } of today's best daily run
   missions: { day: '', list: [] },        // today's missions (content/missions.js) and which are done
@@ -12,7 +12,7 @@ export const newSave = () => ({
   skin: 'classic', skins: ['classic'],
   trail: 'glow', trails: ['glow'],
   chest: 0,                               // crystals towards the next chest (content/chest.js)
-  stats: { near: 0, sparks: 0, gold: 0, smashed: 0, bosses: 0, dashNear: 0, od: 0, time: 0, missions: 0, legend: 0, mutantBest: 0, chests: 0, ghosts: 0 },
+  stats: { near: 0, sparks: 0, gold: 0, smashed: 0, bosses: 0, dashNear: 0, od: 0, time: 0, missions: 0, legend: 0, mutantBest: 0, chests: 0, ghosts: 0, powerups: 0 },
   ach: [],                                // ids of unlocked achievements (content/achievements.js)
   mutators: [],                           // mutators chosen for the next runs (content/mutators.js)
   calm: false,                            // fewer flashes and less shaking

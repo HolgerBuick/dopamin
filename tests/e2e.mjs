@@ -194,6 +194,30 @@ try {
   await kill();
   await page.waitForTimeout(3800);
   ok((await page.evaluate(() => window.__dopamin.save.stats.ghosts)) === 1, 'ghost beaten counted');
+  // zones, power-ups, new hazards
+  await page.click('#menuBtn');
+  await page.click('#playBtn');
+  await page.evaluate(() => { const r = window.__dopamin.run; r.player.lives = 99; r.zoneT = 0.05; window.__sfx = []; });
+  await page.waitForTimeout(500);
+  ok(await page.evaluate(() => window.__dopamin.run.zone === 1), 'zone 2 reached');
+  ok((await page.textContent('#banner')).includes('ZONE 2'), 'zone banner');
+  await page.evaluate(() => {
+    const r = window.__dopamin.run, p = r.player;
+    p.x = p.tx = 195; p.y = p.ty = 500; r.hzT = 1e9;
+    r.pickups.push({ id: 'double', x: 300, y: 300, life: 9, max: 9, born: 1 }, { id: 'magnet', x: 90, y: 330, life: 9, max: 9, born: 1 });
+  });
+  await page.evaluate(async () => { const g = await import('/src/game.js'); const r = window.__dopamin.run; g.spawnHazard(r, 'orbiter'); g.spawnHazard(r, 'bouncer'); r.hazards.forEach((h) => {
+      if (h.orbit) Object.assign(h.orbit, { cx: 230, cy: 160, vx: 0, vy: 0 });
+      else Object.assign(h, { x: 60, y: 700, vx: 90, vy: -40, entered: true });
+    }); });
+  await page.waitForTimeout(2200);
+  await shot('15-zone-power');
+  await page.evaluate(() => { const r = window.__dopamin.run, q = r.pickups.find((x) => x.id === 'double'); r.player.x = r.player.tx = q.x; r.player.y = r.player.ty = q.y; });
+  await page.waitForTimeout(300);
+  ok(await page.evaluate(() => window.__dopamin.run.buffs.double > 0), 'power-up taken');
+  await kill();
+  await page.waitForTimeout(3800);
+  ok((await page.textContent('#oStats')).includes('Inferno'), 'zone on the over screen');
   ok(errors.length === 0, 'no browser errors ' + JSON.stringify(errors));
   console.log('e2e passed');
 } finally {

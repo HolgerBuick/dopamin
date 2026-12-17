@@ -8,6 +8,8 @@ import { BOSSES, PATTERNS } from './content/bosses.js';
 import { MISSION_BY_ID } from './content/missions.js';
 import { MUTATOR_BY_ID, mutatorBonus } from './content/mutators.js';
 import { META } from './content/meta.js';
+import { zoneOf } from './content/zones.js';
+import { POWERUPS, POWER_BY_ID } from './content/powerups.js';
 import { makeRng } from './rng.js';
 import { newFx, updateFx, burst, text, ring as fxRing, flash } from './fx.js';
 import { clamp } from './util.js';
@@ -27,7 +29,7 @@ export function ghostAt(track, t, W, H) {
   return { x: (lerpAt(track, i, 2, 0) / 1000) * W, y: (lerpAt(track, i, 2, 1) / 1000) * H };
 }
 
-export const multiplier = (run) => (1 + Math.min(run.combo, 180) * 0.05) * (run.od > 0 ? 2 : 1) * run.mods.scoreMult;
+export const multiplier = (run) => (1 + Math.min(run.combo, 180) * 0.05) * (run.od > 0 ? 2 : 1) * run.mods.scoreMult * (run.buffs?.double > 0 ? 2 : 1);
 export const crystalsFor = (run) => Math.round((Math.floor(run.score / 150) + run.level * 2 + Math.floor(run.near / 2) + run.bossKills * 15) * (1 + mutatorBonus(run.mutators)));
 
 const emit = (run, type, data = {}) => run.out.push({ type, ...data });
@@ -41,6 +43,7 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
     goldGot: 0, odCount: 0, dashNear: 0, bossKills: 0, bossN: 0, boss: null, bossT: TUNE.bossFirst,
     missions: missions.map((m) => ({ ...m, done: false })), mutators: mutators.filter((id) => MUTATOR_BY_ID[id]), legendTaken: 0,
     pace: [0], paceT: TUNE.paceStep, track: [], trackT: 0,
+    zone: 0, zoneT: TUNE.zoneEvery, zoneStart: -10, pickups: [], powT: TUNE.powerFirst, buffs: {}, powerGot: 0,
     xp: 0, level: 1, xpNext: xpFor(1), pendingLevels: 0, rerolls: meta.reroll || 0,
     adren: 0, od: 0, slow: 0, hitstop: 0, intensity: 1, speedF: 1,
     perks: {}, mods: null, keys: { x: 0, y: 0 },
@@ -73,7 +76,8 @@ export function step(run, dt) {
 
   // Close calls slow the world for a moment; overdrive slows it too. The player always moves at full speed.
   if (run.slow > 0) run.slow -= dt;
-  const wdt = dt * (run.slow > 0 ? TUNE.slowScale : 1) * (run.od > 0 ? TUNE.odScale : 1) * m.worldSpeed;
+  const wdt = dt * (run.slow > 0 ? TUNE.slowScale : 1) * (run.od > 0 ? TUNE.odScale : 1) * m.worldSpeed * (run.buffs.slow > 0 ? 0.55 : 1);
+  for (const id in run.buffs) if (run.buffs[id] > 0) { run.buffs[id] -= dt; if (run.buffs[id] <= 0) { delete run.buffs[id]; emit(run, 'powerEnd', { id }); } }
   run.t += wdt;
   run.intensity = 1 + run.t * TUNE.intensityPerSec;
   run.speedF = Math.min(2.3, 0.85 + run.t / 80);
@@ -115,6 +119,14 @@ export function step(run, dt) {
     if (run.evT <= 0) { run.evT = TUNE.eventEvery; startEvent(run); }
     run.bossT -= wdt;
     if (run.bossT <= 0) spawnBoss(run);
+  }
+  if (!run.demo) {
+    run.zoneT -= wdt;
+    if (run.zoneT <= 0 && !run.boss) nextZone(run); // a boss fight is finished first
+    run.powT -= wdt;
+    if (run.powT <= 0) { run.powT = (TUNE.powerEvery * rng.range(0.75, 1.25)) / m.powerRate; spawnPickup(run); }
+    for (const q of run.pickups) updatePickup(run, q, dt, wdt);
+    run.pickups = run.pickups.filter((q) => !q.dead);
   }
   for (let i = run.queue.length - 1; i >= 0; i--) {
     if (run.queue[i].at <= run.t) run.queue.splice(i, 1)[0].fn(run);
@@ -164,12 +176,72 @@ function movePlayer(run, dt) {
   if (p.trail.length > 28) p.trail.splice(0, 2);
 }
 
+// The zone changes how often each hazard comes (zones.js weights). A builder may return several hazards.
 export function spawnHazard(run, id) {
-  const pool = HAZARDS.filter((h) => run.t >= h.from && (!run.demo || h.demo));
-  const def = id ? HAZARD_BY_ID[id] : run.rng.weighted(pool, (h) => h.weight);
-  const h = { ...def.spawn(run, run.rng), type: def.id };
-  addHazard(run, h);
-  return h;
+  const pool = HAZARDS.filter((h) => run.t >= h.from && (!run.demo || h.demo)), zw = zoneOf(run.zone).weights;
+  const def = id ? HAZARD_BY_ID[id] : run.rng.weighted(pool, (h) => h.weight * (zw[h.id] ?? 1));
+  const made = [].concat(def.spawn(run, run.rng)).map((h) => ({ ...h, type: def.id }));
+  for (const h of made) addHazard(run, h);
+  return made[0];
+}
+
+// ---------- zones ----------
+// The next zone: everything on the screen bursts into points, then new colours, music and hazard mix.
+export function nextZone(run) {
+  run.zone++;
+  run.zoneT = TUNE.zoneEvery;
+  run.zoneStart = run.t;
+  let n = 0;
+  for (const h of run.hazards) {
+    if (h.kind === 'body') { burst(run.fx, h.x, h.y, '255,255,255', 8, 220, 3); n++; }
+    h.dead = true; h.nearDone = true;
+  }
+  run.hazards = [];
+  const pts = Math.round((300 * run.zone + n * 20) * run.mods.value * multiplier(run));
+  run.score += pts;
+  run.hzT = 1.6; // a moment to breathe
+  const p = run.player, z = zoneOf(run.zone);
+  text(run.fx, run.W / 2, run.H * 0.42, '+' + fmtPts(pts), '#ffd23f', 34);
+  fxRing(run.fx, p.x, p.y, z.grid, Math.max(run.W, run.H), 0.9, 18);
+  flash(run.fx, z.grid, 0.5);
+  run.fx.shake = Math.max(run.fx.shake, 14);
+  emit(run, 'zone', { zone: run.zone, id: z.id, pts });
+}
+const fmtPts = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+// ---------- power-ups ----------
+export function spawnPickup(run, id) {
+  const rng = run.rng, p = run.player;
+  const def = id ? POWER_BY_ID[id] : rng.weighted(POWERUPS, (x) => x.weight);
+  let x, y, tries = 0;
+  do { x = rng.range(40, run.W - 40); y = rng.range(150, run.H - 70); } while (Math.hypot(x - p.x, y - p.y) < 130 && ++tries < 10);
+  const q = { id: def.id, x, y, life: TUNE.powerLife, max: TUNE.powerLife, born: 0 };
+  run.pickups.push(q);
+  emit(run, 'powerSpawn');
+  return q;
+}
+
+function updatePickup(run, q, dt, wdt) {
+  const p = run.player;
+  q.life -= wdt; q.born += dt;
+  if (q.life <= 0) { q.dead = true; return; }
+  const d = Math.hypot(p.x - q.x, p.y - q.y);
+  if (d < run.mods.magnet * 0.6 && d > 1) { const k = Math.min(1, 6 * dt); q.x += (p.x - q.x) * k; q.y += (p.y - q.y) * k; }
+  if (d < p.r + 20) takePower(run, q);
+}
+
+function takePower(run, q) {
+  const def = POWER_BY_ID[q.id], p = run.player;
+  q.dead = true;
+  run.powerGot++;
+  if (def.time) run.buffs[def.id] = def.time * run.mods.powerTime;
+  else if (def.id === 'bubble') { p.shield++; fxRing(run.fx, p.x, p.y, '125,249,255', 60, 0.5, 6); }
+  else if (def.id === 'bomb') nova(run);
+  burst(run.fx, q.x, q.y, def.color, 34, 360, 4);
+  fxRing(run.fx, q.x, q.y, def.color, 110, 0.5, 8);
+  flash(run.fx, def.color, 0.25);
+  run.hitstop = Math.max(run.hitstop, 0.04);
+  emit(run, 'power', { id: def.id });
 }
 
 function addHazard(run, h) {
@@ -225,10 +297,29 @@ function updateHazard(run, h, dt) {
       h.life -= dt;
       if (h.life <= 0) h.steer = 0; // gives up and flies off
     }
-    h.x += h.vx * dt; h.y += h.vy * dt; h.spin = (h.spin || 0) + dt * 3;
+    let inside;
+    if (h.orbit) {
+      // orbiter: the ball turns around a moving centre; it is gone when the centre has left the screen
+      const o = h.orbit, M = o.R + h.r + 30;
+      o.cx += o.vx * dt; o.cy += o.vy * dt; o.a += o.w * dt;
+      h.x = o.cx + Math.cos(o.a) * o.R; h.y = o.cy + Math.sin(o.a) * o.R;
+      h.vx = -Math.sin(o.a) * o.w * o.R + o.vx; h.vy = Math.cos(o.a) * o.w * o.R + o.vy;
+      if (o.cx > 0 && o.cx < run.W && o.cy > 0 && o.cy < run.H) h.entered = true;
+      inside = o.cx > -M && o.cx < run.W + M && o.cy > -M && o.cy < run.H + M;
+    } else {
+      h.x += h.vx * dt; h.y += h.vy * dt;
+      // bouncer: turns back at the screen edges while it has bounces left
+      if (h.bounces > 0 && h.entered) {
+        let b = false;
+        if ((h.x < h.r && h.vx < 0) || (h.x > run.W - h.r && h.vx > 0)) { h.vx = -h.vx; b = true; }
+        if ((h.y < h.r && h.vy < 0) || (h.y > run.H - h.r && h.vy > 0)) { h.vy = -h.vy; b = true; }
+        if (b) { h.bounces--; burst(run.fx, h.x, h.y, '255,170,40', 8, 160, 2); }
+      }
+      inside = h.x > -h.r && h.x < run.W + h.r && h.y > -h.r && h.y < run.H + h.r;
+      if (inside) h.entered = true;
+    }
+    h.spin = (h.spin || 0) + dt * 3;
     h.ttl -= dt;
-    const inside = h.x > -h.r && h.x < run.W + h.r && h.y > -h.r && h.y < run.H + h.r;
-    if (inside) h.entered = true;
     if ((h.entered && !inside) || h.ttl <= 0) { h.dead = true; finishClose(run, h); return; }
     gap = Math.hypot(h.x - p.x, h.y - p.y) - h.r - p.r;
   } else if (h.kind === 'laser') {
@@ -374,7 +465,7 @@ function die(run) {
     score: run.score, time: run.t, level: run.level, maxCombo: run.maxCombo, near: run.near, smashed: run.smashed, bossKills: run.bossKills,
     sparks: run.sparksGot, gold: run.goldGot, dashNear: run.dashNear, od: run.odCount, legend: run.legendTaken,
     mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), crystals: crystalsFor(run),
-    pace: [...run.pace, Math.round(run.score)], track: run.track,
+    pace: [...run.pace, Math.round(run.score)], track: run.track, zone: run.zone + 1, powerups: run.powerGot,
   };
   burst(run.fx, p.x, p.y, '255,255,255', 60, 500, 4);
   burst(run.fx, p.x, p.y, '125,249,255', 60, 300, 3);
@@ -477,7 +568,7 @@ function updateSpark(run, s, dt, wdt) {
   s.life -= wdt; s.born += dt; s.rot += dt * 3;
   if (s.life <= 0) { s.dead = true; return; }
   const dx = p.x - s.x, dy = p.y - s.y, d = Math.hypot(dx, dy) || 1;
-  const mag = run.mods.magnet * (run.od > 0 ? 2.5 : 1);
+  const mag = run.buffs?.magnet > 0 ? 9999 : run.mods.magnet * (run.od > 0 ? 2.5 : 1);
   if (!run.demo && d < mag) {
     const pull = 1400 * (1 - d / mag) + 300;
     s.vx = s.vx * (1 - 4 * dt) + (dx / d) * pull * dt;
