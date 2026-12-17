@@ -52,8 +52,8 @@ export function createRenderer(canvas, tr, probe) {
   const flicker = (p, time) => p.inv > 0 && Math.floor(time * 18) % 2 === 0;
   const bodyColor = (h, od) => (od ? COL.fragile : COL[h.type] || COL.drifter);
 
-  // run.skin (from content/skins.js) decides how the player looks.
-  function draw(run, { time = 0, pulse = 0, hud = false } = {}) {
+  // run.skin (from content/skins.js) decides how the player looks. calm: less shaking and flashing.
+  function draw(run, { time = 0, pulse = 0, hud = false, calm = false } = {}) {
     const fx = run.fx, od = run.od > 0;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.lineCap = 'round';
@@ -62,7 +62,8 @@ export function createRenderer(canvas, tr, probe) {
     ctx.fillRect(0, 0, W, H);
 
     ctx.save();
-    if (fx.shake > 0.3) ctx.translate((Math.random() - 0.5) * fx.shake, (Math.random() - 0.5) * fx.shake);
+    const shake = fx.shake * (calm ? 0.25 : 1);
+    if (shake > 0.3) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
     grid(time, pulse, od, hue);
 
     // additive pass: everything that glows
@@ -84,7 +85,8 @@ export function createRenderer(canvas, tr, probe) {
     texts(fx);
     ctx.restore();
 
-    overlays(run, time);
+    if (run.mods.dark && !run.demo) darkness(run);
+    overlays(run, time, calm);
     if (hud) drawHud(run, time);
   }
 
@@ -193,7 +195,14 @@ export function createRenderer(canvas, tr, probe) {
     ctx.globalAlpha = 1; ctx.textBaseline = 'alphabetic';
   }
 
-  function overlays(run, time) {
+  // Mutator 'dark': only a small circle around the player is lit.
+  function darkness(run) {
+    const p = run.player, gr = ctx.createRadialGradient(p.x, p.y, 70, p.x, p.y, 210);
+    gr.addColorStop(0, 'rgba(5,2,12,0)'); gr.addColorStop(1, 'rgba(5,2,12,0.9)');
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  }
+
+  function overlays(run, time, calm) {
     const p = run.player, fx = run.fx;
     let edge = null, a = 0;
     if (!run.demo && run.od > 0) { edge = COL.od; a = 0.35 + 0.15 * Math.sin(time * 12); }
@@ -204,7 +213,7 @@ export function createRenderer(canvas, tr, probe) {
       gr.addColorStop(0, `rgba(${edge},0)`); gr.addColorStop(1, `rgba(${edge},${a})`);
       ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
     }
-    if (fx.flash > 0) { ctx.fillStyle = `rgba(${fx.flashColor},${fx.flash * 0.45})`; ctx.fillRect(0, 0, W, H); }
+    if (fx.flash > 0) { ctx.fillStyle = `rgba(${fx.flashColor},${fx.flash * (calm ? 0.12 : 0.45)})`; ctx.fillRect(0, 0, W, H); }
   }
 
   function drawHud(run, time) {

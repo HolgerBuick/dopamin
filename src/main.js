@@ -8,6 +8,8 @@ import { META, metaCost, canBuyMeta, buyMeta } from './content/meta.js';
 import { PERK_BY_ID } from './content/perks.js';
 import { dailyMissions } from './content/missions.js';
 import { SKINS, SKIN_BY_ID } from './content/skins.js';
+import { MUTATORS, UNLOCK_RUNS, mutatorBonus } from './content/mutators.js';
+import { ACHIEVEMENTS, unlockAchievements } from './content/achievements.js';
 import { makeTr } from './i18n.js';
 import { fmt, fmtTime, dayKey, daySeed, prevDay } from './util.js';
 import { burst } from './fx.js';
@@ -60,11 +62,21 @@ $('giftBtn').onclick = () => {
   const r = $('giftBtn').getBoundingClientRect();
   burst(demo.fx, r.x + r.width / 2, r.y + r.height / 2, '255,210,63', 60, 420, 4);
   burst(demo.fx, r.x + r.width / 2, r.y + r.height / 2, '80,255,200', 30, 300, 3);
+  checkAchievements();
   refreshTitle();
 };
 
+// Unlocks achievements reached outside a run (daily reward, skins) with a banner.
+function checkAchievements() {
+  const fresh = unlockAchievements(save);
+  if (!fresh.length) return;
+  writeSave(save);
+  banner(`${tr('achNew')} ${tr('ach.' + fresh[0].id + '.0')}`, 'gold');
+  setTimeout(() => audio.sfx.record(), 300);
+}
+
 // ---------- screens ----------
-const OVERLAYS = ['title', 'levelup', 'pause', 'over', 'shop'];
+const OVERLAYS = ['title', 'levelup', 'pause', 'over', 'shop', 'ach'];
 function setScreen(name) {
   screen = name;
   for (const s of OVERLAYS) show(s, s === name);
@@ -72,6 +84,7 @@ function setScreen(name) {
   if (name !== 'play') show('hint', false);
   if (name === 'title') refreshTitle();
   if (name === 'shop') renderShop();
+  if (name === 'ach') renderAchievements();
 }
 
 // ---------- install as an app ----------
@@ -94,6 +107,10 @@ function refreshTitle() {
   t('sndBtn', save.sound, save.sound ? '🔊' : '🔇', 'sound');
   t('musBtn', save.music, '🎵', 'music');
   t('vibBtn', save.vibrate, '📳', 'vibrate');
+  t('calmBtn', save.calm, '🧘', 'calm');
+  show('howto', save.runs < 3);
+  $('tAch').textContent = `${save.ach.length}/${ACHIEVEMENTS.length}`;
+  renderMutators();
   show('installBtn', !standalone() && (installEvent || isIOS));
   // daily reward
   show('gift', giftReady());
@@ -110,6 +127,27 @@ function refreshTitle() {
     li.append(el('span', null, m.done ? '✅' : ['🟢', '🟡', '🔴'][m.tier]), el('span', 'tx', tr('missions.' + m.id, { n: fmt(m.target) })), el('span', 'rw', `+${m.reward} 💎`));
     list.append(li);
   }
+}
+
+// Mutator chips on the title screen: tap to switch on/off; the description of the last tapped one is shown.
+function renderMutators(descId) {
+  const box = $('mutChips');
+  box.textContent = '';
+  const unlocked = save.runs >= UNLOCK_RUNS;
+  $('mutBonus').textContent = unlocked && save.mutators.length ? tr('mutBonus', { n: Math.round(mutatorBonus(save.mutators) * 100) }) : '';
+  if (!unlocked) { $('mutDesc').textContent = tr('mutLocked', { n: UNLOCK_RUNS }); return; }
+  for (const mu of MUTATORS) {
+    const on = save.mutators.includes(mu.id);
+    const b = el('button', on ? 'on' : null, `${mu.icon} ${tr(`mutators.${mu.id}.0`)}`);
+    b.onclick = () => {
+      audio.init(); audio.sfx.ui(); vib(10);
+      save.mutators = on ? save.mutators.filter((x) => x !== mu.id) : [...save.mutators, mu.id];
+      writeSave(save);
+      renderMutators(mu.id);
+    };
+    box.append(b);
+  }
+  $('mutDesc').textContent = descId ? `${tr(`mutators.${descId}.1`)} · +${Math.round(MUTATORS.find((x) => x.id === descId).bonus * 100)} %` : '';
 }
 
 let bannerT;
@@ -130,7 +168,8 @@ function startRun(m = 'normal') {
   mode = m;
   const day = dayKey();
   const missions = todaysMissions().map((x, i) => ({ ...x, index: i })).filter((x) => !x.done);
-  run = createRun({ ...sz(), meta: save.meta, missions, seed: m === 'daily' ? daySeed(day) : (Date.now() ^ (Math.random() * 1e9)) >>> 0 });
+  const mutators = m === 'daily' || save.runs < UNLOCK_RUNS ? [] : save.mutators;
+  run = createRun({ ...sz(), meta: save.meta, missions, mutators, seed: m === 'daily' ? daySeed(day) : (Date.now() ^ (Math.random() * 1e9)) >>> 0 });
   run.mode = m;
   run.day = day;
   run.keys = keys;
@@ -182,7 +221,8 @@ function choose(id) {
   const def = PERK_BY_ID[id];
   if (!pickPerk(run, id)) return;
   audio.sfx.pick(def.rarity);
-  vib(def.rarity === 'epic' ? [30, 40, 30, 40, 60] : 25);
+  vib(def.rarity === 'legendary' ? [40, 30, 40, 30, 40, 30, 200] : def.rarity === 'epic' ? [30, 40, 30, 40, 60] : 25);
+  if (def.rarity === 'legendary') banner(tr('rarity.legendary').toUpperCase() + '!', 'gold');
   if (run.pendingLevels > 0) openLevelUp();
   else setScreen('play');
 }
@@ -199,6 +239,11 @@ function startDying() {
   save.best.time = Math.max(save.best.time, r.time);
   save.best.level = Math.max(save.best.level, r.level);
   save.best.bosses = Math.max(save.best.bosses, r.bossKills);
+  const st = save.stats;
+  st.near += r.near; st.sparks += r.sparks; st.gold += r.gold; st.smashed += r.smashed; st.bosses += r.bossKills;
+  st.dashNear += r.dashNear; st.od += r.od; st.time += r.time; st.legend += r.legend;
+  st.mutantBest = Math.max(st.mutantBest, r.mutators);
+  r.newAch = unlockAchievements(save);
   if (run.mode === 'daily') {
     if (save.daily.day !== run.day) save.daily = { day: run.day, best: 0 };
     save.daily.best = Math.max(save.daily.best, r.score);
@@ -215,6 +260,7 @@ function missionDone(m) {
   if (!mine || mine.id !== m.id || mine.done || save.missions.day !== run.day) return;
   mine.done = true;
   save.crystals += m.reward;
+  save.stats.missions++;
   writeSave(save);
   run.missionsDone.push(m);
   banner(tr('missionDone'), 'gold');
@@ -232,8 +278,10 @@ function showOver() {
   dl.textContent = '';
   const rows = [['time', fmtTime(r.time)], ['level', r.level], ['maxCombo', r.maxCombo], ['nearMisses', r.near], ['smashed', r.smashed]];
   if (r.bossKills) rows.push(['bossKills', r.bossKills]);
+  if (r.bonus) rows.push(['bonus', `+${Math.round(r.bonus * 100)} %`]);
   for (const [k, v] of rows) dl.append(el('dt', null, tr(k)), el('dd', null, String(v)));
   const done = run.missionsDone;
+  $('oAch').textContent = r.newAch.length ? `🏆 ${tr('achDone')}: ${r.newAch.map((a) => tr('ach.' + a.id + '.0')).join(', ')} (+${r.newAch.reduce((x, a) => x + a.reward, 0)} 💎)` : '';
   $('oMissions').textContent = done.length ? `✅ ${tr('missionsRun')}: ${done.length} (+${done.reduce((a, m) => a + m.reward, 0)} 💎)` : '';
   // Count the score up with ticking sounds, then the record fanfare, then the crystals.
   const t0 = performance.now(), D = 1300;
@@ -305,12 +353,40 @@ function renderShop() {
         if (!owned) { if (save.crystals < s.cost) return; save.crystals -= s.cost; save.skins.push(s.id); }
         save.skin = s.id;
         bought();
+        checkAchievements();
       },
     }));
   }
 }
 $('tabUp').onclick = () => { shopTab = 'up'; audio.sfx.ui(); renderShop(); };
 $('tabStyle').onclick = () => { shopTab = 'style'; audio.sfx.ui(); renderShop(); };
+
+// ---------- achievements and statistics ----------
+function renderAchievements() {
+  $('achCount').textContent = `🏆 ${save.ach.length}/${ACHIEVEMENTS.length}`;
+  const list = $('achList');
+  list.textContent = '';
+  // unlocked first, then by how close they are
+  const items = ACHIEVEMENTS.map((a) => ({ a, done: save.ach.includes(a.id), k: Math.min(1, a.stat(save) / a.goal) }))
+    .sort((x, y) => (y.done - x.done) || (y.k - x.k));
+  for (const { a, done, k } of items) {
+    const row = el('div', 'arow' + (done ? ' done' : '')), t = el('div');
+    t.append(el('b', null, tr(`ach.${a.id}.0`)), el('small', null, tr(`ach.${a.id}.1`, { n: a.goal.toLocaleString(lang) })));
+    if (!done) { const bar = el('div', 'bar'), i = el('i'); i.style.width = `${k * 100}%`; bar.append(i); t.append(bar); }
+    row.append(el('div', 'icon', a.icon), t, el('span', 'rw', done ? '✅' : `+${a.reward} 💎`));
+    list.append(row);
+  }
+  const dl = $('statList');
+  dl.textContent = '';
+  const st = save.stats;
+  for (const [k, v] of [['runs', save.runs], ['time', fmtTime(st.time)], ['near', st.near], ['sparks', st.sparks], ['gold', st.gold],
+    ['smashed', st.smashed], ['bosses', st.bosses], ['dashNear', st.dashNear], ['od', st.od], ['missions', st.missions], ['legend', st.legend]]) {
+    dl.append(el('dt', null, tr('stats.' + k)), el('dd', null, typeof v === 'number' ? fmt(v) : v));
+  }
+}
+$('achBtn').onclick = () => { audio.init(); audio.sfx.ui(); setScreen('ach'); };
+$('achBack').onclick = () => { audio.sfx.ui(); setScreen('title'); };
+$('calmBtn').onclick = () => { save.calm = !save.calm; writeSave(save); refreshTitle(); audio.sfx.ui(); };
 
 // ---------- buttons ----------
 $('playBtn').onclick = () => startRun('normal');
@@ -440,7 +516,7 @@ function frame(now) {
   }
   const inRun = shown === run && !!run;
   audio.music(['play', 'levelup', 'pause'].includes(screen) ? 'run' : screen === 'dying' ? 'off' : 'menu', (run?.intensity ?? 1) + (run?.boss ? 0.6 : 0), !!(inRun && (run.od > 0 || run.boss)));
-  renderer.draw(shown, { time, pulse: audio.pulse(), hud: inRun && screen !== 'over' && screen !== 'dying' });
+  renderer.draw(shown, { time, pulse: audio.pulse(), hud: inRun && screen !== 'over' && screen !== 'dying', calm: save.calm });
   requestAnimationFrame(frame);
 }
 

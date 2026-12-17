@@ -85,6 +85,7 @@ try {
   ok(await visible('over'), 'game over screen');
   ok(await visible('oRecord'), 'first run is a record');
   ok((await page.textContent('#oMissions')).includes('Missionen'), 'missions done shown');
+  ok((await page.textContent('#oAch')).includes('Erfolge'), 'first trophy shown on the over screen');
   await shot('6-over');
 
   // shop: skins
@@ -105,6 +106,38 @@ try {
   ok((await page.evaluate(() => window.__dopamin.run.skin.id)) === 'rainbow', 'run uses the skin');
   await page.waitForTimeout(800);
   await shot('8-rainbow');
+
+  // trophies and statistics
+  await page.click('#pauseBtn');
+  await page.click('#quitBtn');
+  ok((await screen()) === 'title', 'back to the menu');
+  ok(!(await visible('mutChips')) || (await page.locator('#mutChips button').count()) === 0, 'mutators locked at first');
+  await page.click('#achBtn');
+  ok(await visible('ach'), 'trophy screen');
+  ok((await page.locator('#achList .arow.done').count()) >= 2, 'first run and a skin unlocked');
+  ok((await page.locator('#statList dt').count()) >= 10, 'statistics listed');
+  await shot('9-trophies');
+  await page.click('#achBack');
+
+  // calm effects toggle, and mutators after a few runs
+  await page.click('#calmBtn');
+  ok(await page.evaluate(() => window.__dopamin.save.calm), 'calm effects on');
+  await page.evaluate(() => { window.__dopamin.save.runs = 5; });
+  await page.click('#calmBtn');
+  ok(!(await visible('howto')), 'how-to hidden after a few runs');
+  ok((await page.locator('#mutChips button').count()) === 5, 'five mutator chips');
+  await page.locator('#mutChips button').nth(2).click();
+  await page.locator('#mutChips button').nth(3).click();
+  ok((await page.textContent('#mutBonus')).includes('110'), 'bonus shown');
+  await shot('10-mutators');
+  await page.click('#playBtn');
+  const r = await page.evaluate(() => ({ m: window.__dopamin.run.mutators, l: window.__dopamin.run.player.lives }));
+  ok(r.m.join() === 'glass,dark' && r.l === 1, 'run with mutators');
+  await page.waitForTimeout(1500);
+  await shot('11-dark');
+  await kill();
+  await page.waitForTimeout(3800);
+  ok((await page.textContent('#oStats')).includes('110'), 'mutator bonus on the over screen');
   ok(errors.length === 0, 'no browser errors ' + JSON.stringify(errors));
   console.log('e2e passed');
 } finally {

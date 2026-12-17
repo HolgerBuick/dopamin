@@ -4,22 +4,24 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 
 | File | What it is |
 |---|---|
-| `index.html`, `styles.css` | Page and the DOM screens (title, level-up cards, pause, game over, shop) |
-| `src/main.js` | Glue: screens, input (relative drag, double-tap/second finger = dash, mouse, keys), frame loop, game events → sound/vibration/banners, saving, daily missions and reward, shop (upgrades + skins), install button |
+| `index.html`, `styles.css` | Page and the DOM screens (title, level-up cards, pause, game over, shop, trophies) |
+| `src/main.js` | Glue: screens, input (relative drag, double-tap/second finger = dash, mouse, keys), frame loop, game events → sound/vibration/banners, saving, daily missions and reward, shop (upgrades + skins), mutator chips, trophy + statistics screen, install button |
 | `src/game.js` | **The rules.** `createRun`, `step(run, dt)`, close calls, hits, overdrive, sparks, XP, level-up choices. Pure – no DOM |
 | `src/config.js` | `BASE` numbers of a run (changed by perks/upgrades into `run.mods`) and `TUNE` (pace) |
-| `src/content/perks.js` | Powers offered on level-up (rarity, max level, `mod`, `gain`) |
+| `src/content/perks.js` | Powers offered on level-up (rarity, max level, `mod`, `gain`; legendary ones have `needs`) |
 | `src/content/meta.js` | Permanent upgrades bought with crystals |
 | `src/content/hazards.js` | Hazard builders (`body`, `laser`, `ring`) and the spawn table |
 | `src/content/events.js` | Timed events with a banner (swarm, laser storm, gold rush …) |
 | `src/content/bosses.js` | Bosses (hp, colour, order of attack patterns) and the patterns themselves |
 | `src/content/missions.js` | Daily missions: what they count, targets per tier, rewards; `dailyMissions(day)` |
 | `src/content/skins.js` | Looks for the player's core (colours, rainbow, sparkle) |
+| `src/content/mutators.js` | Optional challenges before a run: `mod` + crystal `bonus` |
+| `src/content/achievements.js` | Lifetime trophies: `stat(save)`, `goal`, `reward`; `unlockAchievements(save)` |
 | `src/render.js` | Canvas drawing and the in-game HUD |
 | `src/audio.js` | WebAudio sound effects and the step-sequencer music (tempo follows intensity) |
 | `src/fx.js` | Particles, floating texts, rings, shake, flash (visual only, kept in `run.fx`) |
 | `src/i18n.js` | English + German texts |
-| `src/save.js` | localStorage progress (crystals, upgrades, records, missions, streak, skins) |
+| `src/save.js` | localStorage progress (crystals, upgrades, records, lifetime stats, trophies, mutators, missions, streak, skins, options) |
 | `sw.js`, `manifest.webmanifest`, `icons/`, `icon.svg` | PWA: install + offline (`tools/make-icons.mjs` draws the PNGs) |
 | `tools/serve.js` | Static file server for local play and the browser test |
 
@@ -43,6 +45,19 @@ Three per day from `dailyMissions(day)` (seeded by the date). `createRun({ missi
 `checkMissions` in game.js emits `mission` as soon as `stat(run)` reaches the target, and main.js pays the reward
 at once and marks it done in the save.
 
+## Legendary perks
+
+A legendary perk has `needs: [a, b]`. It never comes from the random pool (weight 0); as soon as both parts are
+taken, `rollChoices` offers it as the first card until it is taken. Their effects are flags in `BASE`
+(`superNova`, `goldenTouch`, `phantom`, `comboKeep`) read in game.js.
+
+## Mutators, trophies, statistics
+
+`createRun({ mutators })` applies each mutator's `mod` after the upgrades; the score multiplier and
+`crystalsFor` include the bonus. The daily run never uses mutators, and they unlock after `UNLOCK_RUNS` runs.
+At the end of a run main.js adds the run's numbers to `save.stats` and calls `unlockAchievements(save)` (also
+after the daily reward and buying a skin). "Calm effects" (`save.calm`) tones down shake and flashes in render.js.
+
 ## How to add …
 
 - **a power (perk):** add a row to `PERKS` (`mod` changes numbers in `run.mods`; new numbers go into `BASE` in
@@ -56,6 +71,10 @@ at once and marks it done in the save.
 - **a mission:** a row in `MISSIONS` with `stat(run)` and three targets (+ `missions.<id>` text with `{n}`). If it
   needs a new number, count it in the run in game.js.
 - **a skin:** a row in `SKINS` (+ `skins.<id>` text).
+- **a legendary perk:** a row in `PERKS` with `rarity: 'legendary'`, `max: 1` and `needs` (+ `perks.<id>` text).
+- **a mutator:** a row in `MUTATORS` (+ `mutators.<id>: [name, description]`).
+- **a trophy:** a row in `ACHIEVEMENTS` (+ `ach.<id>: [name, description with {n}]`). A new lifetime number goes
+  into `save.stats` (newSave + it is merged on load) and is added up in `startDying` in main.js.
 - **a sound:** a function in `fx` in `audio.js`, called from `handleEvents` in `main.js`.
 - **a text:** both dictionaries in `i18n.js`.
 

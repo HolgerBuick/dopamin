@@ -9,7 +9,9 @@ and you smash whatever you touch. Every few minutes a **boss** arrives – dash 
 escapes. Level up during the run and pick one of three powers.
 
 Between runs: crystals buy permanent upgrades and skins; three **daily missions** and a **daily reward** with a
-streak bring you back; the **daily run** is the same world for everybody each day.
+streak bring you back; the **daily run** is the same world for everybody each day. Take two matching powers
+and a **legendary** one appears. After a few runs, **mutators** make runs harder for more crystals, and 21
+**trophies** with a statistics screen track everything you have done.
 
 - Play: GitHub Pages serves the `main` branch as it is – no build step, no server.
 - Install: Android/Chrome shows "📲 App installieren" on the title screen; iPhone: Share → Add to Home Screen.

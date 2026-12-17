@@ -1,0 +1,32 @@
+// Lifetime goals. `stat(save)` reads the save (totals in save.stats, records in save.best); reaching `goal`
+// unlocks the achievement once and pays `reward` crystals. Text: ach.<id> = [name, description with {n}].
+export const ACHIEVEMENTS = [
+  { id: 'first', icon: '🎮', stat: (s) => s.runs, goal: 1, reward: 10 },
+  { id: 'runs25', icon: '🔁', stat: (s) => s.runs, goal: 25, reward: 50 },
+  { id: 'runs100', icon: '♾️', stat: (s) => s.runs, goal: 100, reward: 200 },
+  { id: 'near100', icon: '😬', stat: (s) => s.stats.near, goal: 100, reward: 40 },
+  { id: 'near1000', icon: '😱', stat: (s) => s.stats.near, goal: 1000, reward: 150 },
+  { id: 'sparks1000', icon: '✨', stat: (s) => s.stats.sparks, goal: 1000, reward: 50 },
+  { id: 'gold100', icon: '🌟', stat: (s) => s.stats.gold, goal: 100, reward: 60 },
+  { id: 'smash100', icon: '💥', stat: (s) => s.stats.smashed, goal: 100, reward: 60 },
+  { id: 'dash50', icon: '💨', stat: (s) => s.stats.dashNear, goal: 50, reward: 60 },
+  { id: 'boss1', icon: '👾', stat: (s) => s.stats.bosses, goal: 1, reward: 50 },
+  { id: 'boss10', icon: '👑', stat: (s) => s.stats.bosses, goal: 10, reward: 200 },
+  { id: 'combo100', icon: '⛓️', stat: (s) => s.best.combo, goal: 100, reward: 100 },
+  { id: 'level15', icon: '📈', stat: (s) => s.best.level, goal: 15, reward: 100 },
+  { id: 'time180', icon: '⏱️', stat: (s) => Math.floor(s.best.time), goal: 180, reward: 100 },
+  { id: 'score10k', icon: '🎯', stat: (s) => s.best.score, goal: 10000, reward: 60 },
+  { id: 'score50k', icon: '🚀', stat: (s) => s.best.score, goal: 50000, reward: 200 },
+  { id: 'legend', icon: '🌈', stat: (s) => s.stats.legend, goal: 1, reward: 80 },
+  { id: 'missions10', icon: '✅', stat: (s) => s.stats.missions, goal: 10, reward: 80 },
+  { id: 'streak7', icon: '🔥', stat: (s) => s.streak.n, goal: 7, reward: 100 },
+  { id: 'skins3', icon: '🎨', stat: (s) => s.skins.length, goal: 3, reward: 50 },
+  { id: 'mutant', icon: '🧪', stat: (s) => s.stats.mutantBest, goal: 3, reward: 120 },
+];
+
+// Unlocks what is reached and not yet unlocked; pays the rewards. Returns the new ones.
+export function unlockAchievements(save) {
+  const fresh = ACHIEVEMENTS.filter((a) => !save.ach.includes(a.id) && a.stat(save) >= a.goal);
+  for (const a of fresh) { save.ach.push(a.id); save.crystals += a.reward; }
+  return fresh;
+}

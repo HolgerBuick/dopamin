@@ -10,6 +10,10 @@ export const newSave = () => ({
   missions: { day: '', list: [] },        // today's missions (content/missions.js) and which are done
   streak: { last: '', n: 0 },             // daily reward: last day collected, days in a row
   skin: 'classic', skins: ['classic'],
+  stats: { near: 0, sparks: 0, gold: 0, smashed: 0, bosses: 0, dashNear: 0, od: 0, time: 0, missions: 0, legend: 0, mutantBest: 0 },
+  ach: [],                                // ids of unlocked achievements (content/achievements.js)
+  mutators: [],                           // mutators chosen for the next runs (content/mutators.js)
+  calm: false,                            // fewer flashes and less shaking
 });
 
 export function loadSave(store = globalThis.localStorage) {
@@ -28,6 +32,7 @@ export function loadSave(store = globalThis.localStorage) {
     best: { ...base.best, ...s.best }, meta: { ...s.meta }, daily: { ...base.daily, ...s.daily },
     missions: { ...base.missions, ...s.missions }, streak: { ...base.streak, ...s.streak },
     skins: Array.isArray(s.skins) && s.skins.length ? s.skins : base.skins,
+    stats: { ...base.stats, ...s.stats }, ach: Array.isArray(s.ach) ? s.ach : [], mutators: Array.isArray(s.mutators) ? s.mutators : [],
   };
 }
 

@@ -28,15 +28,21 @@
   <div class="stats"><span id="tBest"></span><span id="tCrystals"></span></div>
   <div id="gift" class="gift hidden"><div id="giftText"></div><button id="giftBtn"></button></div>
   <button id="playBtn" class="big" data-t="play"></button>
-  <div class="grid2">
+  <div id="muts" class="muts">
+    <div class="mtitle"><span data-t="mutTitle"></span> <b id="mutBonus"></b></div>
+    <div id="mutChips" class="chips"></div>
+    <div id="mutDesc" class="mutdesc"></div>
+  </div>
+  <div class="grid3">
     <button id="dailyBtn"><span data-t="daily"></span><small id="tDaily"></small></button>
     <button id="shopBtn" data-t="shopBtn"></button>
+    <button id="achBtn"><span data-t="achBtn"></span><small id="tAch"></small></button>
   </div>
   <div class="missions"><div class="mtitle" data-t="missionsTitle"></div><ul id="missionList"></ul></div>
   <button id="installBtn" class="install hidden" data-t="install"></button>
   <p id="iosHint" class="howto hidden" data-t="iosInstall"></p>
-  <p class="howto" data-t="howto"></p>
-  <div class="toggles"><button id="sndBtn"></button><button id="musBtn"></button><button id="vibBtn"></button></div>
+  <p id="howto" class="howto" data-t="howto"></p>
+  <div class="toggles"><button id="sndBtn"></button><button id="musBtn"></button><button id="vibBtn"></button><button id="calmBtn"></button></div>
 </section>
 
 <section id="levelup" class="screen hidden">
@@ -58,9 +64,19 @@
   <div id="oRecord" class="record hidden" data-t="newRecord"></div>
   <dl id="oStats"></dl>
   <div id="oMissions" class="omissions"></div>
+  <div id="oAch" class="oach"></div>
   <div id="oCrystals"></div>
   <button id="againBtn" class="big" data-t="again"></button>
   <button id="menuBtn" data-t="menu"></button>
+</section>
+
+<section id="ach" class="screen hidden">
+  <h1 data-t="achTitle"></h1>
+  <div id="achCount" class="crystals"></div>
+  <div id="achList"></div>
+  <h2 data-t="statsTitle"></h2>
+  <dl id="statList"></dl>
+  <button id="achBack" data-t="back"></button>
 </section>
 
 <section id="shop" class="screen hidden">

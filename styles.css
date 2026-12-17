@@ -82,10 +82,10 @@ h1.go { color: #ff5070; text-shadow: 0 0 24px #ff0030; animation: pop 0.5s; }
 .mrow small { color: var(--dim); display: block; }
 .mrow button { min-width: 92px; padding: 10px; }
 
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(340px, 100%); }
-.grid2 button { padding: 12px 8px; font-size: 15px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.grid2 small { font-size: 11px; color: var(--gold); font-weight: 700; min-height: 0; }
-.grid2 small:empty { display: none; }
+.grid2, .grid3 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(340px, 100%); }
+.grid2 button, .grid3 button { padding: 12px 8px; font-size: 15px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.grid2 small, .grid3 small { font-size: 11px; color: var(--gold); font-weight: 700; min-height: 0; }
+.grid2 small:empty, .grid3 small:empty { display: none; }
 button.install { background: linear-gradient(135deg, #1fa37a, #50ffc8); color: #072018; border: none; }
 #hint { position: fixed; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom)); text-align: center; font-weight: 800; color: #fff;
   text-shadow: 0 0 12px #000; pointer-events: none; animation: hint 6s ease-in forwards; }
@@ -107,3 +107,34 @@ button.install { background: linear-gradient(135deg, #1fa37a, #50ffc8); color: #
 .swatch { width: 40px; height: 40px; border-radius: 50%; flex: none; box-shadow: 0 0 14px 4px var(--c); background: radial-gradient(circle, #fff 0 30%, var(--c) 31%); }
 .swatch.rainbow { background: conic-gradient(#ff3d3d, #ffd23f, #50ff7a, #3dc8ff, #a03dff, #ff3d8b, #ff3d3d); box-shadow: 0 0 14px 4px #ff3d8b88; }
 .mrow button.on { background: var(--mint); color: #072018; border: none; }
+
+.grid3 { grid-template-columns: 1fr 1fr 1fr; width: min(360px, 100%); }
+.grid3 button { font-size: 14px; padding: 11px 4px; }
+.muts { width: min(360px, 100%); }
+.muts .mtitle { text-align: center; }
+.muts .mtitle b { color: var(--mint); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.chips button { font-size: 13px; padding: 7px 10px; border-radius: 999px; background: #1d1238; }
+.chips button.on { background: linear-gradient(135deg, #7a1fff, #ff3d8b); border-color: transparent; box-shadow: 0 0 14px rgba(255, 61, 139, 0.5); }
+.mutdesc { font-size: 12px; color: var(--dim); min-height: 16px; margin-top: 4px; text-align: center; }
+.card.legendary { border: 2px solid transparent; background: linear-gradient(#24123f, #24123f) padding-box,
+  conic-gradient(from var(--a, 0deg), #ff3d3d, #ffd23f, #50ff7a, #3dc8ff, #a03dff, #ff3d8b, #ff3d3d) border-box;
+  box-shadow: 0 0 36px rgba(255, 120, 220, 0.6); animation: cardIn 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both, spinb 3s linear infinite; }
+.card.legendary .rar { background: linear-gradient(90deg, #ffd23f, #ff3d8b, #3dc8ff); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 900; }
+@property --a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes spinb { to { --a: 360deg; } }
+.oach { color: var(--gold); font-weight: 800; }
+h2 { margin: 8px 0 0; font-size: 22px; }
+#achList { width: min(400px, 100%); display: flex; flex-direction: column; gap: 8px; }
+.arow { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 14px; background: var(--card); text-align: left; }
+.arow .icon { font-size: 26px; text-align: center; filter: grayscale(1); opacity: 0.5; }
+.arow.done { background: linear-gradient(90deg, #3d2a08, var(--card)); border: 1px solid #ffd23f55; }
+.arow.done .icon { filter: none; opacity: 1; }
+.arow b { display: block; }
+.arow small { display: block; color: var(--dim); }
+.arow .bar { height: 5px; border-radius: 3px; background: #ffffff18; margin-top: 4px; overflow: hidden; }
+.arow .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff3d8b, #ffd23f); }
+.arow .rw { color: var(--mint); font-weight: 800; font-size: 13px; }
+#statList { display: grid; grid-template-columns: auto auto; gap: 4px 20px; margin: 0; font-weight: 600; }
+#statList dt { color: var(--dim); text-align: right; }
+#statList dd { margin: 0; font-weight: 800; text-align: left; }

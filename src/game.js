@@ -6,6 +6,7 @@ import { HAZARDS, HAZARD_BY_ID } from './content/hazards.js';
 import { EVENTS } from './content/events.js';
 import { BOSSES, PATTERNS } from './content/bosses.js';
 import { MISSION_BY_ID } from './content/missions.js';
+import { MUTATOR_BY_ID, mutatorBonus } from './content/mutators.js';
 import { META } from './content/meta.js';
 import { makeRng } from './rng.js';
 import { newFx, updateFx, burst, text, ring as fxRing, flash } from './fx.js';
@@ -13,18 +14,19 @@ import { clamp } from './util.js';
 
 export const MILESTONES = [10, 25, 50, 100, 200];
 export const xpFor = (l) => Math.round(TUNE.xpBase + TUNE.xpStep * (l - 1) + 0.8 * (l - 1) ** 2);
-export const multiplier = (run) => (1 + Math.min(run.combo, 180) * 0.05) * (run.od > 0 ? 2 : 1);
-export const crystalsFor = (run) => Math.floor(run.score / 150) + run.level * 2 + Math.floor(run.near / 2) + run.bossKills * 15;
+export const multiplier = (run) => (1 + Math.min(run.combo, 180) * 0.05) * (run.od > 0 ? 2 : 1) * run.mods.scoreMult;
+export const crystalsFor = (run) => Math.round((Math.floor(run.score / 150) + run.level * 2 + Math.floor(run.near / 2) + run.bossKills * 15) * (1 + mutatorBonus(run.mutators)));
 
 const emit = (run, type, data = {}) => run.out.push({ type, ...data });
 
 // missions: today's missions not yet done ({ id, target, ... }); they are checked during the run.
-export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo = false, missions = [] } = {}) {
+// mutators: ids from content/mutators.js chosen for this run.
+export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo = false, missions = [], mutators = [] } = {}) {
   const run = {
     W, H, demo, meta, rng: makeRng(seed), t: 0,
     score: 0, combo: 0, comboT: 0, maxCombo: 0, lastMs: 0, near: 0, smashed: 0, sparksGot: 0,
     goldGot: 0, odCount: 0, dashNear: 0, bossKills: 0, bossN: 0, boss: null, bossT: TUNE.bossFirst,
-    missions: missions.map((m) => ({ ...m, done: false })),
+    missions: missions.map((m) => ({ ...m, done: false })), mutators: mutators.filter((id) => MUTATOR_BY_ID[id]), legendTaken: 0,
     xp: 0, level: 1, xpNext: xpFor(1), pendingLevels: 0, rerolls: meta.reroll || 0,
     adren: 0, od: 0, slow: 0, hitstop: 0, intensity: 1, speedF: 1,
     perks: {}, mods: null, keys: { x: 0, y: 0 },
@@ -44,6 +46,7 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
 export function recompute(run) {
   const m = { ...BASE };
   for (const u of META) { const l = run.meta[u.id] || 0; if (l > 0) u.mod(m, l); }
+  for (const id of run.mutators) MUTATOR_BY_ID[id].mod(m);
   for (const [id, n] of Object.entries(run.perks)) for (let i = 0; i < n; i++) PERK_BY_ID[id].mod(m);
   run.mods = m;
 }
@@ -56,7 +59,7 @@ export function step(run, dt) {
 
   // Close calls slow the world for a moment; overdrive slows it too. The player always moves at full speed.
   if (run.slow > 0) run.slow -= dt;
-  const wdt = dt * (run.slow > 0 ? TUNE.slowScale : 1) * (run.od > 0 ? TUNE.odScale : 1);
+  const wdt = dt * (run.slow > 0 ? TUNE.slowScale : 1) * (run.od > 0 ? TUNE.odScale : 1) * m.worldSpeed;
   run.t += wdt;
   run.intensity = 1 + run.t * TUNE.intensityPerSec;
   run.speedF = Math.min(2.3, 0.85 + run.t / 80);
@@ -69,7 +72,12 @@ export function step(run, dt) {
   if (run.od > 0) { run.od -= dt; if (run.od <= 0) { run.od = 0; emit(run, 'odEnd'); } }
   if (run.combo > 0) {
     run.comboT -= wdt;
-    if (run.comboT <= 0) { if (run.combo >= 10) emit(run, 'comboLost', { combo: run.combo }); run.combo = 0; run.lastMs = 0; }
+    if (run.comboT <= 0) {
+      if (run.combo >= 10) emit(run, 'comboLost', { combo: run.combo });
+      // legendary 'unbroken': the combo is only halved
+      if (m.comboKeep && run.combo >= 4) { run.combo = Math.floor(run.combo * m.comboKeep); run.comboT = m.comboWin; }
+      else { run.combo = 0; run.lastMs = 0; }
+    }
   }
   if (p.shield < m.shieldMax) {
     run.shieldT += dt;
@@ -79,7 +87,7 @@ export function step(run, dt) {
   // spawning
   run.hzT -= wdt;
   if (run.hzT <= 0) {
-    run.hzT = Math.max(TUNE.minHazardEvery, TUNE.hazardEvery / Math.pow(run.intensity, 0.9)) * rng.range(0.7, 1.3);
+    run.hzT = (Math.max(TUNE.minHazardEvery, TUNE.hazardEvery / Math.pow(run.intensity, 0.9)) * rng.range(0.7, 1.3)) / m.hazardRate;
     if (run.hazards.length < 60 && (!run.boss || rng() < 0.3)) spawnHazard(run); // calmer during a boss
   }
   run.spT -= wdt;
@@ -165,7 +173,7 @@ export function startEvent(run, id) {
 // and that counts as a close call.
 export function dash(run) {
   const p = run.player;
-  if (run.over || run.pendingLevels > 0 || run.dashCd > 0 || run.demo) return false;
+  if (run.over || run.pendingLevels > 0 || run.dashCd > 0 || run.demo || run.mods.noDash) return false;
   run.dashCd = run.mods.dashCd;
   p.dashT = TUNE.dashTime;
   p.dashGrace = TUNE.dashTime + TUNE.dashGrace;
@@ -239,13 +247,13 @@ function bumpCombo(run, n) {
   }
 }
 
-function nearMiss(run) {
+function nearMiss(run, h) {
   const p = run.player, m = run.mods, rng = run.rng;
   run.near++;
   bumpCombo(run, m.chain ? 3 : 1);
   const pts = Math.round(10 * m.value * multiplier(run));
   run.score += pts;
-  if (run.od <= 0) run.adren = Math.min(1, run.adren + 0.13 * m.adren * (m.chain ? 2 : 1));
+  if (run.od <= 0) run.adren = Math.min(1, run.adren + 0.13 * m.adren * (m.chain ? 2 : 1) * (m.phantom && h?.dashed ? 2 : 1));
   run.slow = TUNE.nearSlowmo * (m.warp ? 2.2 : 1);
   text(run.fx, p.x, p.y - 30, { key: 'near' }, '#7df9ff', 22);
   text(run.fx, p.x, p.y - 8, '+' + pts, '#ffffff', 15);
@@ -262,6 +270,7 @@ function checkOverdrive(run) {
   run.adren = 0;
   run.od = run.mods.odTime;
   run.odCount++;
+  if (run.mods.superNova) nova(run);
   emit(run, 'od');
   flash(run.fx, '255,214,120', 0.7);
   run.fx.shake = Math.max(run.fx.shake, 14);
@@ -316,7 +325,8 @@ function smash(run, h) {
   run.fx.shake = Math.max(run.fx.shake, 7);
   run.hitstop = Math.max(run.hitstop, 0.025);
   emit(run, 'smash');
-  if (run.rng() < 0.5) addSpark(run, h.x, h.y, run.rng() < 0.15);
+  if (run.mods.goldenTouch) addSpark(run, h.x, h.y, true);
+  else if (run.rng() < 0.5) addSpark(run, h.x, h.y, run.rng() < 0.15);
 }
 
 // Blast everything near the player away (epic perk).
@@ -336,7 +346,11 @@ function die(run) {
   const p = run.player;
   run.over = true;
   checkMissions(run);
-  run.result = { score: run.score, time: run.t, level: run.level, maxCombo: run.maxCombo, near: run.near, smashed: run.smashed, bossKills: run.bossKills, crystals: crystalsFor(run) };
+  run.result = {
+    score: run.score, time: run.t, level: run.level, maxCombo: run.maxCombo, near: run.near, smashed: run.smashed, bossKills: run.bossKills,
+    sparks: run.sparksGot, gold: run.goldGot, dashNear: run.dashNear, od: run.odCount, legend: run.legendTaken,
+    mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), crystals: crystalsFor(run),
+  };
   burst(run.fx, p.x, p.y, '255,255,255', 60, 500, 4);
   burst(run.fx, p.x, p.y, '125,249,255', 60, 300, 3);
   fxRing(run.fx, p.x, p.y, '255,30,60', 400, 1, 16);
@@ -477,8 +491,10 @@ function collect(run, s) {
 export function rollChoices(run, n = 3) {
   const luck = run.meta.luck || 0;
   const w = { common: RARITY_WEIGHT.common, rare: RARITY_WEIGHT.rare + luck * 3, epic: RARITY_WEIGHT.epic + luck * 3 };
-  const pool = PERKS.filter((p) => (run.perks[p.id] || 0) < p.max);
-  const out = [];
+  const open = (p) => (run.perks[p.id] || 0) < p.max;
+  const pool = PERKS.filter((p) => open(p) && p.rarity !== 'legendary');
+  // a legendary perk whose two parts are taken is always offered
+  const out = PERKS.filter((p) => p.rarity === 'legendary' && open(p) && p.needs.every((id) => run.perks[id])).slice(0, 1).map((p) => p.id);
   while (out.length < n && pool.length) {
     const p = run.rng.weighted(pool, (x) => w[x.rarity]);
     out.push(p.id);
@@ -491,6 +507,7 @@ export function pickPerk(run, id) {
   const def = PERK_BY_ID[id];
   if (!def || (run.perks[id] || 0) >= def.max || run.pendingLevels <= 0) return false;
   run.perks[id] = (run.perks[id] || 0) + 1;
+  if (def.rarity === 'legendary') run.legendTaken++;
   recompute(run);
   def.gain?.(run);
   run.pendingLevels--;

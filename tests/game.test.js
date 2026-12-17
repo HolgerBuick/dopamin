@@ -319,3 +319,72 @@ test('the stats missions read are counted', async () => {
   assert.equal(run.dashNear, 1);
   assert.equal(run.odCount, 1);
 });
+
+test('mutators make the run harder and pay more crystals; unknown ids are ignored', async () => {
+  const { dash, crystalsFor } = await import('../src/game.js');
+  const { MUTATORS, mutatorBonus } = await import('../src/content/mutators.js');
+  const glass = quietRun({ mutators: ['glass', 'bogus'] });
+  assert.deepEqual(glass.mutators, ['glass']);
+  assert.equal(glass.player.lives, 1);
+  assert.equal(glass.mods.shieldMax, 0);
+  assert.equal(multiplier(glass), multiplier(quietRun()) * 1.5);
+  const plain = quietRun(), all = quietRun({ mutators: MUTATORS.map((x) => x.id) });
+  plain.score = all.score = 3000;
+  assert.equal(crystalsFor(all), Math.round(crystalsFor(plain) * (1 + mutatorBonus(all.mutators))));
+  assert.ok(all.mods.worldSpeed > 1 && all.mods.hazardRate > 1 && all.mods.dark);
+  assert.equal(dash(all), false, 'no dash');
+  assert.ok(dash(plain));
+  for (const mu of MUTATORS) assert.ok(en.mutators[mu.id] && de.mutators[mu.id], mu.id);
+});
+
+test('a legendary perk is offered first once both of its perks are taken, and only once', async () => {
+  const { PERK_BY_ID } = await import('../src/content/perks.js');
+  const legendaries = PERKS.filter((p) => p.rarity === 'legendary');
+  assert.ok(legendaries.length >= 5);
+  for (const L of legendaries) {
+    assert.ok(en.perks[L.id] && de.perks[L.id], L.id);
+    const run = quietRun();
+    run.pendingLevels = 9;
+    for (let i = 0; i < 30; i++) assert.ok(!rollChoices(run).includes(L.id), 'never without its needs');
+    for (const id of L.needs) { assert.ok(PERK_BY_ID[id], id); pickPerk(run, id); }
+    assert.equal(rollChoices(run)[0], L.id);
+    pickPerk(run, L.id);
+    assert.equal(run.legendTaken, 1);
+    assert.ok(!rollChoices(run).includes(L.id));
+  }
+});
+
+test('legendary effects: golden touch drops gold, unbroken keeps half the combo, supernova on overdrive', () => {
+  const run = quietRun();
+  run.player.lives = 99;
+  run.mods.comboKeep = 0.5;
+  run.combo = 20; run.comboT = 0.01;
+  tick(run, 0.1);
+  assert.equal(run.combo, 10);
+  const nova = quietRun();
+  nova.mods.superNova = 1;
+  nova.hazards.push({ kind: 'body', type: 'drifter', x: nova.player.x + 150, y: nova.player.y, vx: 0, vy: 0, r: 14, ttl: 5 });
+  nova.adren = 0.999;
+  const p = nova.player;
+  nova.sparks.push({ x: p.x, y: p.y, vx: 0, vy: 0, gold: false, life: 5, rot: 0, born: 1 });
+  tick(nova, 0.1);
+  assert.ok(nova.od > 0, 'overdrive');
+  assert.equal(nova.hazards.filter((h) => h.type === 'drifter').length, 0, 'the nova cleared the screen');
+});
+
+test('achievements unlock once, pay crystals and all have texts', async () => {
+  const { ACHIEVEMENTS, unlockAchievements } = await import('../src/content/achievements.js');
+  const s = newSave();
+  assert.deepEqual(unlockAchievements(s), []);
+  s.runs = 1;
+  const c = s.crystals, got = unlockAchievements(s);
+  assert.deepEqual(got.map((a) => a.id), ['first']);
+  assert.equal(s.crystals, c + got[0].reward);
+  assert.deepEqual(unlockAchievements(s), []);
+  assert.deepEqual(s.ach, ['first']);
+  assert.equal(new Set(ACHIEVEMENTS.map((a) => a.id)).size, ACHIEVEMENTS.length);
+  for (const a of ACHIEVEMENTS) {
+    assert.ok(Number.isFinite(a.stat(newSave())), a.id);
+    assert.ok(en.ach[a.id] && de.ach[a.id], a.id);
+  }
+});

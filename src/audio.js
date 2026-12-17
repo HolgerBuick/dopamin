@@ -104,9 +104,11 @@ export function createAudio() {
       });
     },
     pick(t, rarity) {
-      const notes = rarity === 'epic' ? [0, 4, 7, 11, 14, 19, 24] : rarity === 'rare' ? [0, 4, 7, 12] : [0, 7];
+      const big = rarity === 'epic' || rarity === 'legendary';
+      const notes = rarity === 'legendary' ? [0, 4, 7, 11, 14, 19, 23, 26, 31] : big ? [0, 4, 7, 11, 14, 19, 24] : rarity === 'rare' ? [0, 4, 7, 12] : [0, 7];
       notes.forEach((k, j) => tone(midi(76 + k), t + j * 0.035, 0.3, { type: 'triangle', vol: 0.08 }));
-      if (rarity === 'epic') noise(t, 0.8, { type: 'highpass', freq: 6000, vol: 0.1 });
+      if (big) noise(t, 0.8, { type: 'highpass', freq: 6000, vol: 0.1 });
+      if (rarity === 'legendary') tone(55, t, 0.8, { to: 110, vol: 0.4 });
     },
     od(t) {
       noise(t, 0.5, { freq: 300, to: 9000, vol: 0.22, q: 3 });

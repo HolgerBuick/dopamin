@@ -14,6 +14,11 @@ export const BASE = {
   xp: 1,
   lives: 1,
   dashCd: 2.4,      // seconds between dashes
+  scoreMult: 1,     // factor on all points
+  worldSpeed: 1,    // factor on world time (mutator 'turbo')
+  hazardRate: 1,    // factor on how often hazards come (mutator 'horde')
+  dark: 0, noDash: 0,                    // mutator switches
+  superNova: 0, goldenTouch: 0, phantom: 0, comboKeep: 0,  // legendary perk switches
   nova: 0, chain: 0, warp: 0, split: 0,  // epic perk switches
 };
 

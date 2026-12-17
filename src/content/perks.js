@@ -17,7 +17,13 @@ export const PERKS = [
   { id: 'midas', rarity: 'epic', max: 1, icon: '👑', mod: (m) => { m.gold *= 2; m.goldMult *= 2; } },
   { id: 'warp', rarity: 'epic', max: 1, icon: '⏳', mod: (m) => { m.warp = 1; m.odTime += 2; } },
   { id: 'split', rarity: 'epic', max: 1, icon: '✨', mod: (m) => { m.split = 1; } },
+  // Legendary: only offered when the perks in `needs` are taken – and then always among the three choices.
+  { id: 'supernova', rarity: 'legendary', max: 1, icon: '☀️', needs: ['nova', 'od'], mod: (m) => { m.superNova = 1; m.odTime += 2; } },
+  { id: 'goldenTouch', rarity: 'legendary', max: 1, icon: '🤑', needs: ['midas', 'magnet'], mod: (m) => { m.goldenTouch = 1; } },
+  { id: 'phantom', rarity: 'legendary', max: 1, icon: '👻', needs: ['dash', 'warp'], mod: (m) => { m.dashCd *= 0.5; m.phantom = 1; } },
+  { id: 'unbroken', rarity: 'legendary', max: 1, icon: '🔗', needs: ['chain', 'combo'], mod: (m) => { m.comboKeep = 0.5; } },
+  { id: 'aegis', rarity: 'legendary', max: 1, icon: '🏛️', needs: ['shield', 'heart'], mod: (m) => { m.shieldMax += 1; m.shieldRegen *= 0.5; }, gain: (run) => { run.player.shield++; } },
 ];
 
 export const PERK_BY_ID = Object.fromEntries(PERKS.map((p) => [p.id, p]));
-export const RARITY_WEIGHT = { common: 60, rare: 28, epic: 6 };
+export const RARITY_WEIGHT = { common: 60, rare: 28, epic: 6, legendary: 0 };
