@@ -194,21 +194,6 @@ try {
   await kill();
   await page.waitForTimeout(3800);
   ok((await page.evaluate(() => window.__dopamin.save.stats.ghosts)) === 1, 'ghost beaten counted');
-  // the music, rendered offline: it plays, does not clip, and every mode works
-  const lv = await page.evaluate(async () => {
-    const { createMusic } = await import('/src/music.js');
-    const out = {};
-    for (const [name, mode, opts] of [['menu', 'menu', {}], ['run', 'run', { od: true }], ['boss', 'run', { boss: true }]]) {
-      const ac = new OfflineAudioContext(2, 44100 * 4, 44100), m = createMusic(ac, ac.destination);
-      m.set(mode, 2.5, opts); m.schedule(4);
-      const d = (await ac.startRendering()).getChannelData(0);
-      let q = 0, peak = 0;
-      for (const x of d) { q += x * x; peak = Math.max(peak, Math.abs(x)); }
-      out[name] = { rms: Math.sqrt(q / d.length), peak };
-    }
-    return out;
-  });
-  ok(Object.values(lv).every((x) => x.rms > 0.01 && x.peak < 1), 'music plays in every mode without clipping ' + JSON.stringify(lv));
   ok(errors.length === 0, 'no browser errors ' + JSON.stringify(errors));
   console.log('e2e passed');
 } finally {

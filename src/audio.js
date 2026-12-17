@@ -1,13 +1,14 @@
-import { createMusic } from './music.js';
-
-// All sound is synthesized with WebAudio: the effects here, the music in music.js.
+// All sound is synthesized with WebAudio: effects and a beat that speeds up with the run's intensity.
 // Nothing plays until init() is called from a user gesture (browser rule).
 const PENT = [0, 3, 5, 7, 10];                // minor pentatonic: every combo step sounds good
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
+const ROOTS = [45, 41, 48, 43];               // bass: A F C G
+const CHORDS = [[0, 3, 7, 12], [0, 4, 7, 12], [0, 4, 7, 12], [0, 4, 7, 12]];
 
 export function createAudio() {
-  let ac = null, sfxBus, musicBus, noiseBuf, mus = null;
+  let ac = null, sfxBus, musicBus, noiseBuf;
   const on = { sound: true, music: true };
+  const mus = { mode: 'off', intensity: 1, od: false, step: 0, next: 0, kicks: [] };
 
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
@@ -23,18 +24,17 @@ export function createAudio() {
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    mus = createMusic(ac, musicBus);
-    setInterval(() => mus.schedule(ac.currentTime + 0.15), 25);
+    mus.next = ac.currentTime + 0.05;
+    setInterval(schedule, 25);
     apply();
-    music(...pending);
   }
 
   function apply() {
     if (!ac) return;
     sfxBus.gain.value = on.sound ? 1 : 0;
-    musicBus.gain.value = on.music ? 0.75 : 0;
+    musicBus.gain.value = on.music ? 0.5 : 0;
   }
-  function set(opts) { Object.assign(on, opts); apply(); if (mus) music(...pending); }
+  function set(opts) { Object.assign(on, opts); apply(); }
 
   function tone(f, t, dur, { type = 'sine', vol = 0.2, to, bus = sfxBus, attack = 0.004, filter } = {}) {
     const o = ac.createOscillator(), g = ac.createGain();
@@ -144,14 +144,43 @@ export function createAudio() {
   const sfx = {};
   for (const [k, f] of Object.entries(fx)) sfx[k] = (...a) => { if (ac && on.sound) f(ac.currentTime, ...a); };
 
-  // --- music: see music.js. Settings sent before init() are kept and applied once it runs. ---
-  let pending = ['off', 1, {}];
-  function music(mode, intensity = 1, opts = {}) {
-    pending = [mode, intensity, opts];
-    if (mus) mus.set(on.music ? mode : 'off', intensity, opts);
+  // --- music: a small step sequencer, scheduled a little ahead of time ---
+  const bpm = () => (mus.mode === 'menu' ? 96 : Math.min(170, 118 + (mus.intensity - 1) * 22) + (mus.od ? 8 : 0));
+  const stepLen = () => 60 / bpm() / 4;
+  function schedule() {
+    while (mus.next < ac.currentTime + 0.12) { playStep(mus.step, mus.next); mus.next += stepLen(); mus.step++; }
   }
+  function kick(t) {
+    tone(150, t, 0.22, { to: 40, vol: 0.55, bus: musicBus });
+    mus.kicks.push(t);
+    if (mus.kicks.length > 8) mus.kicks.shift();
+  }
+  function playStep(s, t) {
+    if (mus.mode === 'off' || !on.music) return;
+    const i = s % 16, bar = Math.floor(s / 16) % 4, root = ROOTS[bar], run = mus.mode === 'run', b = musicBus;
+    if (i % 4 === 0 && (run || i % 8 === 0)) kick(t);
+    if (run && (i === 4 || i === 12)) { noise(t, 0.14, { freq: 1800, vol: 0.16, q: 0.8, bus: b }); tone(190, t, 0.08, { vol: 0.07, to: 140, bus: b }); }
+    if (run && (i % 2 === 1 || mus.intensity > 1.8)) noise(t, 0.03, { type: 'highpass', freq: 7000, vol: i % 2 ? 0.05 : 0.025, bus: b });
+    if (i % 2 === 0) {
+      const n = root + ((i / 2) % 2 ? 12 : 0);
+      const cut = run ? 450 + mus.intensity * 250 + (mus.od ? 1800 : 0) : 380;
+      tone(midi(n), t, stepLen() * 1.8, { type: 'sawtooth', vol: run ? 0.07 : 0.045, filter: cut, bus: b });
+    }
+    if (mus.od || (i % 4 === 2 && !run) || (run && mus.intensity > 2.2 && i % 2 === 0)) {
+      const ch = CHORDS[bar], n = root + 24 + ch[(s >> (mus.od ? 0 : 1)) % 4];
+      tone(midi(n), t, 0.1, { type: 'square', vol: mus.od ? 0.035 : 0.022, filter: 3200, bus: b });
+    }
+  }
+  function music(mode, intensity = 1, od = false) { mus.mode = mode; mus.intensity = intensity; mus.od = od; }
+
   // 0..1, high right after a kick drum: the background pulses with the beat.
-  const pulse = () => (ac && mus && on.music ? mus.pulse(ac.currentTime) : 0);
+  function pulse() {
+    if (!ac || !on.music || mus.mode === 'off') return 0;
+    const now = ac.currentTime;
+    let last = -1;
+    for (const k of mus.kicks) if (k <= now) last = k;
+    return last < 0 ? 0 : Math.max(0, 1 - (now - last) * 5);
+  }
 
   return { init, set, sfx, music, pulse };
 }
