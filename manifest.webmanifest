@@ -1,0 +1,3 @@
+{ "name": "Dopamin", "short_name": "Dopamin", "start_url": ".", "display": "fullscreen", "orientation": "portrait",
+  "background_color": "#120a24", "theme_color": "#120a24",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }] }
