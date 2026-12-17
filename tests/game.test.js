@@ -396,3 +396,72 @@ test('the auto-update check lists every game file', async () => {
     assert.ok(src.includes(`'${f.replace('.js', '')}'`), `${d}/${f} is checked for updates`);
   }
 });
+
+test('a run notes its score every 2 s and its path; paceAt and ghostAt read them back', async () => {
+  const { paceAt, ghostAt } = await import('../src/game.js');
+  const run = quietRun();
+  run.player.lives = 99;
+  for (let i = 0; i < 60 * 7; i++) { run.score += 1; run.player.tx = 100 + i; step(run, 1 / 60); }
+  assert.ok(run.pace.length >= 3 && run.pace.length <= 5, 'pace ' + run.pace.length);
+  assert.equal(run.pace[0], 0);
+  assert.ok(run.track.length / 2 >= 30, 'path');
+  assert.equal(paceAt([0, 100, 300], 1), 50);
+  assert.equal(paceAt([0, 100, 300], 99), 300, 'after the end: the final score');
+  const g = ghostAt([0, 0, 1000, 500], 0.1, 400, 800);
+  assert.deepEqual(g, { x: 200, y: 200 });
+  assert.equal(ghostAt([0, 0, 1000, 500], 5, 400, 800), null, 'the ghost run is over');
+});
+
+test('the weaver boss fires seekers that curve and walls with a gap', async () => {
+  const { spawnBoss } = await import('../src/game.js');
+  const { BOSSES, PATTERNS } = await import('../src/content/bosses.js');
+  const run = quietRun();
+  run.player.lives = 99;
+  run.bossN = BOSSES.findIndex((b) => b.id === 'weaver');
+  const b = spawnBoss(run);
+  assert.equal(b.def.id, 'weaver');
+  for (const id of b.def.patterns) assert.ok(PATTERNS[id], id);
+  tick(run, 3.7);
+  const seekers = run.hazards.filter((h) => h.type === 'seeker');
+  assert.equal(seekers.length, 5);
+  assert.ok(seekers.every((h) => h.steer > 0));
+  run.hazards = [];
+  PATTERNS.curtain(run, b, run.rng, { bullet: (x, y, a, s) => run.hazards.push({ x }), later: (t, fn) => fn() });
+  const n = Math.ceil(run.W / 34) + 1;
+  assert.equal(run.hazards.length, 2 * (n - 3), 'two walls with a gap of three');
+});
+
+test('the chest opens when full: crystals or a look the player does not own', async () => {
+  const { openChest, CHEST_GOAL } = await import('../src/content/chest.js');
+  const { TRAILS } = await import('../src/content/trails.js');
+  const { SKINS } = await import('../src/content/skins.js');
+  const s = newSave();
+  assert.equal(openChest(s), null, 'not full yet');
+  s.chest = CHEST_GOAL * 2 + 5;
+  const r1 = openChest(s, () => 0.5);
+  assert.equal(r1.type, 'crystals');
+  assert.equal(s.crystals, r1.n);
+  assert.equal(s.chest, CHEST_GOAL + 5);
+  const r2 = openChest(s, () => 0.01);
+  assert.ok(r2.type === 'skin' || r2.type === 'trail');
+  assert.ok(s.skins.includes(r2.id) || s.trails.includes(r2.id));
+  assert.equal(s.stats.chests, 2);
+  const j = newSave(); j.chest = CHEST_GOAL;
+  assert.ok(openChest(j, () => 0.99).jackpot);
+  // when everything is owned it is always crystals
+  const all = newSave(); all.chest = CHEST_GOAL; all.trails = TRAILS.map((t) => t.id); all.skins = SKINS.map((x) => x.id);
+  assert.equal(openChest(all, () => 0.01).type, 'crystals');
+  for (const t of TRAILS) assert.ok(en.trails[t.id] && de.trails[t.id], t.id);
+});
+
+test('old saves get the new fields (trails, chest, pace)', () => {
+  const store = new Map([['dopamin.v2', JSON.stringify({ v: 2, crystals: 5, best: { score: 10 }, skins: ['classic'], stats: { near: 3 } })]]);
+  const s = loadSave({ getItem: (k) => store.get(k) ?? null });
+  assert.deepEqual(s.trails, ['glow']);
+  assert.equal(s.trail, 'glow');
+  assert.equal(s.chest, 0);
+  assert.deepEqual(s.best.pace, []);
+  assert.equal(s.best.score, 10);
+  assert.equal(s.stats.near, 3);
+  assert.equal(s.stats.chests, 0);
+});

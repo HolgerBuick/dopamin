@@ -1,14 +1,14 @@
 // Draws a run on the canvas: background, sparks, hazards, player, effects and the in-game HUD.
 // Glows are pre-rendered sprites drawn additively ('lighter'): cheap enough for phones.
 import { fmt } from './util.js';
-import { multiplier } from './game.js';
+import { multiplier, paceAt, ghostAt } from './game.js';
 import { SKINS } from './content/skins.js';
 
 const TAU = Math.PI * 2;
 const COL = {
   player: '125,249,255', od: '255,214,120', spark: '80,255,200', gold: '255,210,63',
   drifter: '255,55,85', swarm: '255,90,90', chaser: '255,140,40', giant: '190,70,255',
-  laser: '255,50,80', ring: '255,60,140', fragile: '130,180,255', bullet: '255,90,200',
+  laser: '255,50,80', ring: '255,60,140', fragile: '130,180,255', bullet: '255,90,200', seeker: '60,230,255',
 };
 const easeOut = (k) => 1 - (1 - k) * (1 - k);
 const DEFAULT_SKIN = SKINS[0];
@@ -81,6 +81,7 @@ export function createRenderer(canvas, tr, probe) {
     for (const s of run.sparks) if (!blink(s)) diamond(s);
     for (const h of run.hazards) hazardShape(h, od, time);
     if (run.boss) bossShape(run, run.boss, time);
+    if (run.ghost?.track && !run.over) ghost(run, time);
     if (!run.demo) playerShape(run, time);
     texts(fx);
     ctx.restore();
@@ -156,15 +157,51 @@ export function createRenderer(canvas, tr, probe) {
     return rgb.join(',');
   }
 
+  // run.trailStyle (content/trails.js) decides what the trail looks like; i = 0 is the oldest point.
   function playerGlow(run, time) {
     const p = run.player, skin = run.skin || DEFAULT_SKIN, tr = p.trail, n = tr.length / 2;
     const c = run.od > 0 ? COL.od : skinColor(skin, time);
+    const col = (i) => (run.od > 0 ? c : skinColor(skin, time, n - i));
+    const style = run.trailStyle || 'glow';
+    if (style === 'comet' && n > 1) {
+      for (let i = 1; i < n; i++) {
+        ctx.strokeStyle = `rgba(${col(i)},${(i / n) * 0.8})`; ctx.lineWidth = p.r * 2.2 * (i / n);
+        ctx.beginPath(); ctx.moveTo(tr[i * 2 - 2], tr[i * 2 - 1]); ctx.lineTo(tr[i * 2], tr[i * 2 + 1]); ctx.stroke();
+      }
+    } else if (style === 'bolt' && n > 1) {
+      // a jittery line, new every frame
+      for (const [w, a] of [[6, 0.35], [2, 1]]) {
+        ctx.strokeStyle = w > 2 ? `rgba(${col(n)},${a})` : 'rgba(255,255,255,0.9)'; ctx.lineWidth = w;
+        ctx.beginPath(); ctx.moveTo(tr[0], tr[1]);
+        for (let i = 1; i < n; i++) ctx.lineTo(tr[i * 2] + (Math.random() - 0.5) * 12, tr[i * 2 + 1] + (Math.random() - 0.5) * 12);
+        ctx.stroke();
+      }
+    }
     for (let i = 0; i < n; i++) {
-      const x = tr[i * 2], y = tr[i * 2 + 1];
-      g(run.od > 0 ? c : skinColor(skin, time, n - i), x, y, p.r * (0.6 + (i / n) * 1.4), (i / n) * 0.35);
+      const x = tr[i * 2], y = tr[i * 2 + 1], k = i / n;
+      if (style === 'glow') g(col(i), x, y, p.r * (0.6 + k * 1.4), k * 0.35);
+      else if (style === 'pixel') { const s = Math.round(3 + k * 9); ctx.globalAlpha = 0.25 + k * 0.6; ctx.fillStyle = `rgb(${col(i)})`; ctx.fillRect(Math.round(x / 6) * 6 - s / 2, Math.round(y / 6) * 6 - s / 2, s, s); ctx.globalAlpha = 1; }
+      else if (style === 'stars' && i % 2 === 0) star(x, y, 4 + k * 9, time * 3 + i, col(i), 0.35 + k * 0.65);
       if (skin.sparkle && i % 3 === 0 && Math.random() < 0.5) { ctx.fillStyle = '#fff'; ctx.fillRect(x + (Math.random() - 0.5) * 14, y + (Math.random() - 0.5) * 14, 2, 2); }
     }
     g(c, p.x, p.y, run.od > 0 ? 70 + Math.sin(time * 20) * 8 : 40, flicker(p, time) ? 0.4 : 1);
+  }
+
+  function star(x, y, r, rot, c, a) {
+    ctx.globalAlpha = a; ctx.fillStyle = `rgb(${c})`;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const ang = rot + (i * Math.PI) / 4, rr = i % 2 ? r * 0.35 : r; ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(ang) * rr, y + Math.sin(ang) * rr); }
+    ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+  }
+
+  // The ghost: where the player was at this moment of their best daily run today.
+  function ghost(run, time) {
+    const q = ghostAt(run.ghost.track, run.t, W, H);
+    if (!q) return;
+    ctx.globalAlpha = 0.45 + 0.15 * Math.sin(time * 6);
+    ctx.setLineDash([4, 4]); circle(q.x, q.y, run.player.r + 2, '#d8d0ff', 2); ctx.setLineDash([]);
+    ctx.font = '14px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👻', q.x, q.y - 20);
+    ctx.globalAlpha = 1;
   }
 
   function playerShape(run, time) {
@@ -226,6 +263,12 @@ export function createRenderer(canvas, tr, probe) {
     ctx.shadowColor = 'rgba(255,61,139,0.8)'; ctx.shadowBlur = 12;
     ctx.fillText(fmt(run.score), 14, y + 40);
     ctx.shadowBlur = 0;
+    // ahead of (green) or behind (red) the record run at this moment
+    if (run.ghost?.pace?.length > 1) {
+      const sx = 14 + ctx.measureText(fmt(run.score)).width + 8, d = Math.round(run.score - paceAt(run.ghost.pace, run.t));
+      ctx.font = `800 14px ${font}`; ctx.fillStyle = d >= 0 ? '#50ffc8' : '#ff4f7b';
+      ctx.fillText(`${d >= 0 ? '▲' : '▼'} ${fmt(Math.abs(d))}`, sx, y + 38);
+    }
     if (run.combo >= 2) {
       const txt = `×${multiplier(run).toFixed(1)} · ${run.combo}`;
       ctx.font = `800 16px ${font}`; ctx.fillStyle = '#ffd23f'; ctx.fillText(txt, 14, y + 62);

@@ -93,7 +93,7 @@ try {
   await page.evaluate(() => { window.__dopamin.save.crystals = 2000; });
   await page.click('#shopBtn');
   await page.click('#tabStyle');
-  ok((await page.locator('#metaList .mrow').count()) === 6, 'six skins');
+  ok((await page.locator('#metaList .mrow').count()) === 11, 'six skins and five trails');
   await page.locator('#metaList .mrow').nth(5).locator('button').click();
   ok((await page.evaluate(() => window.__dopamin.save.skin)) === 'rainbow', 'skin bought and chosen');
   await shot('7-skins');
@@ -138,6 +138,62 @@ try {
   await kill();
   await page.waitForTimeout(3800);
   ok((await page.textContent('#oStats')).includes('110'), 'mutator bonus on the over screen');
+  ok((await page.textContent('#oChestTxt')).includes('🎁'), 'chest progress on the over screen');
+
+  // record chase: passing the record during a run
+  await page.evaluate(() => { window.__dopamin.save.mutators = []; });
+  await page.click('#againBtn');
+  await page.evaluate(() => { const r = window.__dopamin.run; r.player.lives = 99; r.score = window.__dopamin.save.best.score + 1; });
+  await page.waitForTimeout(300);
+  ok(await page.evaluate(() => window.__dopamin.run.recordHit), 'new record noticed during the run');
+  await kill();
+  await page.waitForTimeout(3800);
+
+  // the chest
+  await page.click('#menuBtn');
+  await page.evaluate(() => { window.__dopamin.save.chest = 130; });
+  await page.click('#calmBtn'); await page.click('#calmBtn'); // refreshes the title
+  ok(await visible('tChestBtn'), 'full chest offered on the title screen');
+  await page.locator('#tChestBtn').click({ force: true }); // it throbs, so it never stands still
+  ok(await visible('chest'), 'chest screen');
+  const pre = await page.evaluate(() => ({ c: window.__dopamin.save.crystals, s: window.__dopamin.save.skins.length + window.__dopamin.save.trails.length }));
+  for (let i = 0; i < 3; i++) { await page.locator('#chestBox').click({ force: true }); await page.waitForTimeout(250); }
+  await page.waitForTimeout(700);
+  const after = await page.evaluate(() => ({ c: window.__dopamin.save.crystals, s: window.__dopamin.save.skins.length + window.__dopamin.save.trails.length, n: window.__dopamin.save.stats.chests, left: window.__dopamin.save.chest }));
+  ok(after.n === 1 && after.left === 10 && (after.c > pre.c || after.s > pre.s), 'chest opened and paid');
+  ok((await page.textContent('#chestText')).length > 2 && (await visible('chestBack')), 'reward shown');
+  await shot('12-chest');
+  await page.click('#chestBack');
+  ok((await screen()) === 'title' && !(await visible('tChestBtn')), 'back, chest gone');
+
+  // trails in the shop
+  await page.evaluate(() => { window.__dopamin.save.crystals = 2000; window.__dopamin.save.trails = ['glow']; window.__dopamin.save.trail = 'glow'; });
+  await page.click('#shopBtn');
+  await page.click('#tabStyle');
+  ok((await page.locator('#metaList h3').count()) === 2, 'skins and trails sections');
+  await page.locator('#metaList .mrow').nth(7).locator('button').click();
+  ok((await page.evaluate(() => window.__dopamin.save.trail)) === 'comet', 'trail bought and chosen');
+  await shot('13-trails');
+  await page.click('#shopBack');
+
+  // daily run twice: the second time the first one is a ghost to beat
+  await page.click('#dailyBtn');
+  await page.evaluate(() => { window.__dopamin.run.player.lives = 99; window.__dopamin.run.score = 50; });
+  await page.waitForTimeout(2500);
+  await kill();
+  await page.waitForTimeout(3800);
+  ok(await page.evaluate(() => window.__dopamin.save.daily.ghost?.track.length > 10), 'daily ghost saved');
+  await page.click('#againBtn');
+  ok(await page.evaluate(() => !!window.__dopamin.run.ghost?.track), 'ghost in the next daily run');
+  ok((await page.evaluate(() => window.__dopamin.run.trailStyle)) === 'comet', 'run uses the trail');
+  await page.evaluate(() => { window.__dopamin.run.player.lives = 99; });
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => { const r = window.__dopamin.run; r.score = window.__dopamin.save.daily.best + 10; r.player.tx = 60; r.player.ty = 300; });
+  await page.waitForTimeout(500);
+  await shot('14-ghost');
+  await kill();
+  await page.waitForTimeout(3800);
+  ok((await page.evaluate(() => window.__dopamin.save.stats.ghosts)) === 1, 'ghost beaten counted');
   ok(errors.length === 0, 'no browser errors ' + JSON.stringify(errors));
   console.log('e2e passed');
 } finally {

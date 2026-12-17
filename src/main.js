@@ -10,6 +10,8 @@ import { dailyMissions } from './content/missions.js';
 import { SKINS, SKIN_BY_ID } from './content/skins.js';
 import { MUTATORS, UNLOCK_RUNS, mutatorBonus } from './content/mutators.js';
 import { ACHIEVEMENTS, unlockAchievements } from './content/achievements.js';
+import { TRAILS } from './content/trails.js';
+import { CHEST_GOAL, openChest } from './content/chest.js';
 import { makeTr } from './i18n.js';
 import { fmt, fmtTime, dayKey, daySeed, prevDay } from './util.js';
 import { burst } from './fx.js';
@@ -76,7 +78,7 @@ function checkAchievements() {
 }
 
 // ---------- screens ----------
-const OVERLAYS = ['title', 'levelup', 'pause', 'over', 'shop', 'ach'];
+const OVERLAYS = ['title', 'levelup', 'pause', 'over', 'shop', 'ach', 'chest'];
 function setScreen(name) {
   screen = name;
   if (name === 'title') setTimeout(reloadIfIdle, 0);
@@ -109,6 +111,7 @@ function refreshTitle() {
   t('musBtn', save.music, '🎵', 'music');
   t('vibBtn', save.vibrate, '📳', 'vibrate');
   t('calmBtn', save.calm, '🧘', 'calm');
+  show('tChestBtn', save.chest >= CHEST_GOAL);
   show('howto', save.runs < 3);
   $('tAch').textContent = `${save.ach.length}/${ACHIEVEMENTS.length}`;
   renderMutators();
@@ -175,6 +178,12 @@ function startRun(m = 'normal') {
   run.day = day;
   run.keys = keys;
   run.skin = SKIN_BY_ID[save.skin] || SKINS[0];
+  run.trailStyle = save.trail;
+  // Record chase: compare with the record run (normal) or today's best daily run, which also shows as a ghost.
+  const today = save.daily.day === day;
+  run.ghost = m === 'daily' ? (today ? save.daily.ghost : null) : save.best.pace.length > 1 ? { pace: save.best.pace } : null;
+  run.recordTarget = m === 'daily' ? (today ? save.daily.best : 0) : save.best.score;
+  if (run.ghost?.track) setTimeout(() => { if (run?.mode === 'daily' && screen === 'play') banner(tr('ghostHint'), 'cyan'); }, 900);
   run.missionsDone = [];
   dying = 0;
   if (save.runs < 3) { show('hint', false); void $('hint').offsetWidth; show('hint', true); setTimeout(() => show('hint', false), 6000); }
@@ -233,6 +242,17 @@ $('rerollBtn').onclick = () => { const c = reroll(run); if (c) { choices = c; au
 function startDying() {
   const r = run.result, prev = save.best.score;
   r.record = r.score > prev;
+  if (r.record) save.best.pace = r.pace;
+  if (run.mode === 'daily') {
+    if (save.daily.day !== run.day) save.daily = { day: run.day, best: 0, ghost: null };
+    if (r.score > save.daily.best) {
+      if (save.daily.ghost) save.stats.ghosts++;
+      save.daily.best = r.score;
+      save.daily.ghost = { track: r.track, pace: r.pace };
+    }
+  }
+  r.chestFrom = save.chest;
+  save.chest += r.crystals;
   save.runs++;
   save.crystals += r.crystals;
   save.best.score = Math.max(prev, r.score);
@@ -245,10 +265,6 @@ function startDying() {
   st.dashNear += r.dashNear; st.od += r.od; st.time += r.time; st.legend += r.legend;
   st.mutantBest = Math.max(st.mutantBest, r.mutators);
   r.newAch = unlockAchievements(save);
-  if (run.mode === 'daily') {
-    if (save.daily.day !== run.day) save.daily = { day: run.day, best: 0 };
-    save.daily.best = Math.max(save.daily.best, r.score);
-  }
   writeSave(save);
   screen = 'dying';
   show('pauseBtn', false);
@@ -275,6 +291,7 @@ function showOver() {
   const r = run.result;
   show('oRecord', false);
   $('oCrystals').textContent = '';
+  chestRow(Math.min(r.chestFrom, CHEST_GOAL), false);
   const dl = $('oStats');
   dl.textContent = '';
   const rows = [['time', fmtTime(r.time)], ['level', r.level], ['maxCombo', r.maxCombo], ['nearMisses', r.near], ['smashed', r.smashed]];
@@ -310,11 +327,82 @@ function showOver() {
       c = Math.min(r.crystals, c + Math.max(1, Math.ceil(r.crystals / 20)));
       $('oCrystals').textContent = `+${c} 💎`;
       audio.sfx.coin(c);
-      if (c >= r.crystals) clearInterval(iv);
+      if (c >= r.crystals) { clearInterval(iv); chestRow(save.chest, true); }
     }, 45);
   };
   requestAnimationFrame(tick);
 }
+
+// Live during a run: the moment the record (or today's daily best) is passed.
+function checkLiveRecord() {
+  if (run.recordHit || run.recordTarget <= 0 || run.score <= run.recordTarget) return;
+  run.recordHit = true;
+  const ghostRun = run.mode === 'daily' && run.ghost;
+  banner(tr(ghostRun ? 'ghostBeaten' : 'recordLive'), 'gold');
+  audio.sfx.record();
+  vib([40, 40, 40, 40, 120]);
+  const p = run.player;
+  burst(run.fx, p.x, p.y, '255,210,63', 50, 420, 4);
+  burst(run.fx, p.x, p.y, '255,61,139', 30, 300, 3);
+}
+
+// ---------- the chest ----------
+function chestRow(value, fill) {
+  const k = Math.min(1, value / CHEST_GOAL);
+  $('oChestBar').style.width = `${k * 100}%`;
+  $('oChestTxt').textContent = `🎁 ${tr(k >= 1 ? 'chest' : 'chestMore')} · ${Math.min(value, CHEST_GOAL)}/${CHEST_GOAL} 💎`;
+  show('oChestBtn', fill && save.chest >= CHEST_GOAL);
+  if (fill && save.chest >= CHEST_GOAL) setTimeout(() => audio.sfx.levelUp(), 500);
+}
+let chestTaps = 0, chestFrom = 'title';
+function startChest(from) {
+  audio.init(); audio.sfx.ui();
+  chestFrom = from; chestTaps = 0;
+  setScreen('chest');
+  const box = $('chestBox');
+  box.className = 'chestbox'; box.textContent = '🎁'; box.disabled = false;
+  $('chestText').textContent = tr('chestTap');
+  show('chestBack', false);
+}
+$('chestBox').onclick = () => {
+  const box = $('chestBox'), rc = box.getBoundingClientRect(), cx = rc.x + rc.width / 2, cy = rc.y + rc.height / 2;
+  const fxRun = run || demo;
+  chestTaps++;
+  box.className = 'chestbox'; void box.offsetWidth;
+  if (chestTaps < 3) {
+    box.className = 'chestbox shake';
+    audio.sfx.tick(chestTaps * 8); vib(20 * chestTaps);
+    burst(fxRun.fx, cx, cy, '255,210,63', 10 * chestTaps, 200, 3);
+    return;
+  }
+  box.disabled = true;
+  const rw = openChest(save);
+  writeSave(save);
+  box.className = 'chestbox open';
+  vib([40, 30, 40, 30, 200]);
+  const colors = ['255,210,63', '255,61,139', '125,249,255', '80,255,200'];
+  for (let i = 0; i < 6; i++) setTimeout(() => burst(fxRun.fx, cx + (Math.random() - 0.5) * 120, cy + (Math.random() - 0.5) * 80, colors[i % 4], 40, 420, 4), i * 90);
+  if (rw.type === 'crystals') {
+    box.textContent = '💎';
+    $('chestText').textContent = `${rw.jackpot ? tr('chestJackpot') + ' ' : ''}+${rw.n} 💎`;
+    audio.sfx.pick(rw.jackpot ? 'legendary' : 'epic');
+  } else {
+    if (rw.type === 'skin') save.skin = rw.id; else save.trail = rw.id; // wear the new look at once
+    writeSave(save);
+    box.textContent = rw.type === 'skin' ? '🌟' : TRAILS.find((t) => t.id === rw.id).icon;
+    $('chestText').textContent = tr('chestNew', { name: tr(`${rw.type === 'skin' ? 'skins' : 'trails'}.${rw.id}`) });
+    audio.sfx.pick('legendary');
+  }
+  checkAchievements();
+  setTimeout(() => show('chestBack', true), 600);
+};
+$('chestBack').onclick = () => {
+  audio.sfx.ui();
+  if (chestFrom === 'over' && run?.result) { setScreen('over'); chestRow(save.chest, true); $('oCrystals').textContent = `💎 ${fmt(save.crystals)}`; }
+  else setScreen('title');
+};
+$('oChestBtn').onclick = () => startChest('over');
+$('tChestBtn').onclick = () => startChest('title');
 
 // ---------- shop: permanent upgrades and skins ----------
 function shopRow(icon, title, lines, btnText, { disabled = false, on = false, onClick } = {}) {
@@ -343,6 +431,7 @@ function renderShop() {
     }
     return;
   }
+  list.append(el('h3', null, tr('skinsHead')));
   for (const s of SKINS) {
     const owned = save.skins.includes(s.id), active = save.skin === s.id;
     const sw = el('div', 'swatch' + (s.rainbow ? ' rainbow' : ''));
@@ -353,6 +442,23 @@ function renderShop() {
       onClick: () => {
         if (!owned) { if (save.crystals < s.cost) return; save.crystals -= s.cost; save.skins.push(s.id); }
         save.skin = s.id;
+        bought();
+        checkAchievements();
+      },
+    }));
+  }
+  renderTrails(list, bought);
+}
+function renderTrails(list, bought) {
+  list.append(el('h3', null, tr('trailsHead')));
+  for (const t of TRAILS) {
+    const owned = save.trails.includes(t.id), active = save.trail === t.id;
+    list.append(shopRow(el('div', 'icon', t.icon), tr('trails.' + t.id), [], active ? tr('active') : owned ? tr('select') : `${fmt(t.cost)} 💎`, {
+      on: active,
+      disabled: active || (!owned && save.crystals < t.cost),
+      onClick: () => {
+        if (!owned) { if (save.crystals < t.cost) return; save.crystals -= t.cost; save.trails.push(t.id); }
+        save.trail = t.id;
         bought();
         checkAchievements();
       },
@@ -497,7 +603,7 @@ function frame(now) {
     for (let i = 0; i < n; i++) step(run, dt / n);
     handleEvents(run);
     if (run.over) startDying();
-    else if (run.pendingLevels > 0) openLevelUp();
+    else { checkLiveRecord(); if (run.pendingLevels > 0) openLevelUp(); }
     shown = run;
   } else if (screen === 'dying') {
     step(run, dt * 0.5);
@@ -532,7 +638,7 @@ window.__dopamin = { get run() { return run; }, get screen() { return screen; },
 // fetch the game's files fresh and compare them with what was loaded; if they differ the page reloads - at
 // once on the title screen, otherwise as soon as the player is back there (never in the middle of a run).
 const APP_FILES = ['index.html', 'styles.css', ...['audio', 'config', 'fx', 'game', 'i18n', 'main', 'render', 'rng', 'save', 'util'].map((n) => `src/${n}.js`),
-  ...['achievements', 'bosses', 'events', 'hazards', 'meta', 'missions', 'mutators', 'perks', 'skins'].map((n) => `src/content/${n}.js`)];
+  ...['achievements', 'bosses', 'events', 'hazards', 'meta', 'missions', 'mutators', 'perks', 'skins', 'trails', 'chest'].map((n) => `src/content/${n}.js`)];
 let baseline = null, updatePending = false, lastCheck = 0;
 async function fingerprint() {
   const parts = await Promise.all(APP_FILES.map((f) => fetch(f, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''))));

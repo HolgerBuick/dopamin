@@ -14,6 +14,19 @@ import { clamp } from './util.js';
 
 export const MILESTONES = [10, 25, 50, 100, 200];
 export const xpFor = (l) => Math.round(TUNE.xpBase + TUNE.xpStep * (l - 1) + 0.8 * (l - 1) ** 2);
+// Replays: `pace` is the score every TUNE.paceStep seconds, `track` the path as x,y pairs (0..1000 of the screen)
+// every TUNE.trackStep seconds. These read them at any time t, in between by straight lines.
+function lerpAt(arr, i, stride, k) {
+  const a = Math.min(Math.floor(i), arr.length / stride - 1), b = Math.min(a + 1, arr.length / stride - 1), f = Math.min(1, i - a);
+  return arr[a * stride + k] + (arr[b * stride + k] - arr[a * stride + k]) * f;
+}
+export const paceAt = (pace, t) => (pace?.length ? lerpAt(pace, t / TUNE.paceStep, 1, 0) : 0);
+export function ghostAt(track, t, W, H) {
+  if (!track?.length || t / TUNE.trackStep > track.length / 2 - 1) return null; // the ghost's run ended
+  const i = t / TUNE.trackStep;
+  return { x: (lerpAt(track, i, 2, 0) / 1000) * W, y: (lerpAt(track, i, 2, 1) / 1000) * H };
+}
+
 export const multiplier = (run) => (1 + Math.min(run.combo, 180) * 0.05) * (run.od > 0 ? 2 : 1) * run.mods.scoreMult;
 export const crystalsFor = (run) => Math.round((Math.floor(run.score / 150) + run.level * 2 + Math.floor(run.near / 2) + run.bossKills * 15) * (1 + mutatorBonus(run.mutators)));
 
@@ -27,6 +40,7 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
     score: 0, combo: 0, comboT: 0, maxCombo: 0, lastMs: 0, near: 0, smashed: 0, sparksGot: 0,
     goldGot: 0, odCount: 0, dashNear: 0, bossKills: 0, bossN: 0, boss: null, bossT: TUNE.bossFirst,
     missions: missions.map((m) => ({ ...m, done: false })), mutators: mutators.filter((id) => MUTATOR_BY_ID[id]), legendTaken: 0,
+    pace: [0], paceT: TUNE.paceStep, track: [], trackT: 0,
     xp: 0, level: 1, xpNext: xpFor(1), pendingLevels: 0, rerolls: meta.reroll || 0,
     adren: 0, od: 0, slow: 0, hitstop: 0, intensity: 1, speedF: 1,
     perks: {}, mods: null, keys: { x: 0, y: 0 },
@@ -65,6 +79,7 @@ export function step(run, dt) {
   run.speedF = Math.min(2.3, 0.85 + run.t / 80);
 
   movePlayer(run, dt);
+  record(run);
 
   if (p.inv > 0) p.inv -= dt;
   if (run.dashCd > 0) run.dashCd -= dt;
@@ -113,6 +128,15 @@ export function step(run, dt) {
   checkMissions(run);
 }
 
+function record(run) {
+  while (run.t >= run.paceT) { run.pace.push(Math.round(run.score)); run.paceT += TUNE.paceStep; }
+  while (run.t >= run.trackT && run.trackT <= TUNE.trackMax) {
+    const p = run.player;
+    run.track.push(Math.round((p.x / run.W) * 1000), Math.round((p.y / run.H) * 1000));
+    run.trackT += TUNE.trackStep;
+  }
+}
+
 function checkMissions(run) {
   for (const m of run.missions) {
     if (!m.done && MISSION_BY_ID[m.id].stat(run) >= m.target) { m.done = true; emit(run, 'mission', { mission: m }); }
@@ -154,7 +178,7 @@ function addHazard(run, h) {
 }
 
 const eventApi = (run) => ({
-  bullet: (x, y, a, speed) => addHazard(run, { kind: 'body', type: 'bullet', x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 7, ttl: 9, entered: true }),
+  bullet: (x, y, a, speed, extra) => addHazard(run, { kind: 'body', type: 'bullet', x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 7, ttl: 9, entered: true, ...extra }),
   add: (h) => addHazard(run, h),
   spark: (x, y, gold) => addSpark(run, x, y, gold),
   later: (s, fn) => run.queue.push({ at: run.t + s, fn }),
@@ -350,6 +374,7 @@ function die(run) {
     score: run.score, time: run.t, level: run.level, maxCombo: run.maxCombo, near: run.near, smashed: run.smashed, bossKills: run.bossKills,
     sparks: run.sparksGot, gold: run.goldGot, dashNear: run.dashNear, od: run.odCount, legend: run.legendTaken,
     mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), crystals: crystalsFor(run),
+    pace: [...run.pace, Math.round(run.score)], track: run.track,
   };
   burst(run.fx, p.x, p.y, '255,255,255', 60, 500, 4);
   burst(run.fx, p.x, p.y, '125,249,255', 60, 300, 3);

@@ -7,6 +7,7 @@ export const BOSSES = [
   { id: 'warden', color: '200,70,255', hp: 6, patterns: ['ring', 'aimed', 'ring', 'aimed'] },
   { id: 'spinner', color: '255,70,160', hp: 7, patterns: ['spiral', 'ring', 'aimed', 'spiral'] },
   { id: 'hydra', color: '255,130,40', hp: 8, patterns: ['aimed', 'lasers', 'ring', 'spiral'] },
+  { id: 'weaver', color: '60,230,255', hp: 9, patterns: ['seekers', 'curtain', 'aimed', 'seekers', 'curtain', 'spiral'] },
 ];
 
 const TAU = Math.PI * 2;
@@ -32,6 +33,19 @@ export const PATTERNS = {
       const a = start + dir * k * 0.42;
       api.bullet(b.x, b.y, a, 165 * run.speedF);
       api.bullet(b.x, b.y, a + Math.PI, 165 * run.speedF);
+    });
+  },
+  // five slow bullets that curve after the player for a moment, then fly straight on
+  seekers(run, b, rng, api) {
+    const a0 = Math.atan2(run.player.y - b.y, run.player.x - b.x);
+    for (let i = 0; i < 5; i++) api.bullet(b.x, b.y, a0 + (i - 2) * 0.7, 125 * run.speedF, { type: 'seeker', r: 9, steer: 2.4, life: 1.7 });
+  },
+  // two falling walls of bullets, each with a gap somewhere else
+  curtain(run, b, rng, api) {
+    const n = Math.ceil(run.W / 34) + 1;
+    for (let k = 0; k < 2; k++) api.later(k * 0.9, () => {
+      const gap = rng.int(1, n - 4);
+      for (let i = 0; i < n; i++) if (i < gap || i > gap + 2) api.bullet(i * 34, b.y + 20, Math.PI / 2, 120 * run.speedF);
     });
   },
   lasers(run, b, rng, api) {

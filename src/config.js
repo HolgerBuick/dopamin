@@ -25,6 +25,9 @@ export const BASE = {
 // Pace and feel of a run.
 export const TUNE = {
   playerR: 10,
+  paceStep: 2,               // the score is noted every 2 s of run time (compared with the record run)
+  trackStep: 0.2,            // the player's path is noted every 0.2 s (the ghost in the daily run)
+  trackMax: 600,             // seconds of path kept at most
   intensityPerSec: 1 / 40,   // intensity = 1 + t/40: more and faster hazards over time
   hazardEvery: 1.3,          // seconds between hazards at intensity 1
   minHazardEvery: 0.26,

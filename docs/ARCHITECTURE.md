@@ -15,6 +15,8 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 | `src/content/bosses.js` | Bosses (hp, colour, order of attack patterns) and the patterns themselves |
 | `src/content/missions.js` | Daily missions: what they count, targets per tier, rewards; `dailyMissions(day)` |
 | `src/content/skins.js` | Looks for the player's core (colours, rainbow, sparkle) |
+| `src/content/trails.js` | Trails behind the player (drawn by `style` in render.js `playerGlow`) |
+| `src/content/chest.js` | The chest: filled by earned crystals, `openChest(save)` picks the reward |
 | `src/content/mutators.js` | Optional challenges before a run: `mod` + crystal `bonus` |
 | `src/content/achievements.js` | Lifetime trophies: `stat(save)`, `goal`, `reward`; `unlockAchievements(save)` |
 | `src/render.js` | Canvas drawing and the in-game HUD |
@@ -44,6 +46,14 @@ to hurt it (the player bounces off); touching it otherwise hurts the player. Aft
 Three per day from `dailyMissions(day)` (seeded by the date). `createRun({ missions })` gets the ones not done yet;
 `checkMissions` in game.js emits `mission` as soon as `stat(run)` reaches the target, and main.js pays the reward
 at once and marks it done in the save.
+
+## Record chase and ghost
+
+Every run notes its score every `TUNE.paceStep` s (`run.pace`) and its path every `TUNE.trackStep` s
+(`run.track`, 0..1000 of the screen, so it fits any screen size). The record run's pace is kept in
+`save.best.pace`; today's best daily run as `save.daily.ghost = { track, pace }`. main.js gives the run
+`run.ghost` and `run.recordTarget`: the HUD shows ▲/▼ against the pace (`paceAt`), the daily run draws the
+ghost (`ghostAt`), and passing the target gives a banner during the run (`checkLiveRecord`).
 
 ## Automatic updates
 
@@ -79,6 +89,7 @@ after the daily reward and buying a skin). "Calm effects" (`save.calm`) tones do
   needs a new number, count it in the run in game.js.
 - **a skin:** a row in `SKINS` (+ `skins.<id>` text).
 - **a legendary perk:** a row in `PERKS` with `rarity: 'legendary'`, `max: 1` and `needs` (+ `perks.<id>` text).
+- **a trail:** a row in `TRAILS` (+ `trails.<id>`), and its drawing as a `style` branch in `playerGlow`.
 - **a mutator:** a row in `MUTATORS` (+ `mutators.<id>: [name, description]`).
 - **a trophy:** a row in `ACHIEVEMENTS` (+ `ach.<id>: [name, description with {n}]`). A new lifetime number goes
   into `save.stats` (newSave + it is merged on load) and is added up in `startDying` in main.js.
