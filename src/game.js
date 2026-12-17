@@ -1,0 +1,375 @@
+// One run of the game: pure simulation, no DOM or audio. main.js feeds input and reads `run.out`
+// (events for sound, banners and vibration); render.js draws the run.
+import { BASE, TUNE } from './config.js';
+import { PERKS, PERK_BY_ID, RARITY_WEIGHT } from './content/perks.js';
+import { HAZARDS, HAZARD_BY_ID } from './content/hazards.js';
+import { EVENTS } from './content/events.js';
+import { META } from './content/meta.js';
+import { makeRng } from './rng.js';
+import { newFx, updateFx, burst, text, ring as fxRing, flash } from './fx.js';
+import { clamp } from './util.js';
+
+export const MILESTONES = [10, 25, 50, 100, 200];
+export const xpFor = (l) => Math.round(TUNE.xpBase + TUNE.xpStep * (l - 1) + 0.8 * (l - 1) ** 2);
+export const multiplier = (run) => (1 + Math.min(run.combo, 180) * 0.05) * (run.od > 0 ? 2 : 1);
+export const crystalsFor = (run) => Math.floor(run.score / 150) + run.level * 2 + Math.floor(run.near / 2);
+
+const emit = (run, type, data = {}) => run.out.push({ type, ...data });
+
+export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo = false } = {}) {
+  const run = {
+    W, H, demo, meta, rng: makeRng(seed), t: 0,
+    score: 0, combo: 0, comboT: 0, maxCombo: 0, lastMs: 0, near: 0, smashed: 0, sparksGot: 0,
+    xp: 0, level: 1, xpNext: xpFor(1), pendingLevels: 0, rerolls: meta.reroll || 0,
+    adren: 0, od: 0, slow: 0, hitstop: 0, intensity: 1, speedF: 1,
+    perks: {}, mods: null, keys: { x: 0, y: 0 },
+    hazards: [], sparks: [], queue: [], out: [], fx: newFx(),
+    hzT: demo ? 0.4 : 2.2, spT: 0.2, evT: TUNE.firstEvent, shieldT: 0,
+    over: false, result: null,
+    player: { x: W / 2, y: H * 0.62, tx: W / 2, ty: H * 0.62, r: TUNE.playerR, inv: 0, shield: 0, lives: 1, trail: [] },
+  };
+  recompute(run);
+  run.player.shield = run.mods.shieldMax;
+  run.player.lives = run.mods.lives;
+  if (!demo) for (let i = 0; i < 6; i++) addSpark(run, run.rng.range(40, W - 40), run.rng.range(H * 0.3, H * 0.85), false);
+  return run;
+}
+
+// run.mods = BASE changed by meta upgrades, then by the perks taken this run.
+export function recompute(run) {
+  const m = { ...BASE };
+  for (const u of META) { const l = run.meta[u.id] || 0; if (l > 0) u.mod(m, l); }
+  for (const [id, n] of Object.entries(run.perks)) for (let i = 0; i < n; i++) PERK_BY_ID[id].mod(m);
+  run.mods = m;
+}
+
+export function step(run, dt) {
+  updateFx(run.fx, dt);
+  if (run.over || run.pendingLevels > 0) return;
+  if (run.hitstop > 0) { run.hitstop -= dt; return; }
+  const p = run.player, m = run.mods, rng = run.rng;
+
+  // Close calls slow the world for a moment; overdrive slows it too. The player always moves at full speed.
+  if (run.slow > 0) run.slow -= dt;
+  const wdt = dt * (run.slow > 0 ? TUNE.slowScale : 1) * (run.od > 0 ? TUNE.odScale : 1);
+  run.t += wdt;
+  run.intensity = 1 + run.t * TUNE.intensityPerSec;
+  run.speedF = Math.min(2.3, 0.85 + run.t / 80);
+
+  movePlayer(run, dt);
+
+  if (p.inv > 0) p.inv -= dt;
+  if (run.od > 0) { run.od -= dt; if (run.od <= 0) { run.od = 0; emit(run, 'odEnd'); } }
+  if (run.combo > 0) {
+    run.comboT -= wdt;
+    if (run.comboT <= 0) { if (run.combo >= 10) emit(run, 'comboLost', { combo: run.combo }); run.combo = 0; run.lastMs = 0; }
+  }
+  if (p.shield < m.shieldMax) {
+    run.shieldT += dt;
+    if (run.shieldT >= m.shieldRegen) { run.shieldT = 0; p.shield++; emit(run, 'shieldUp'); fxRing(run.fx, p.x, p.y, '125,249,255', 40, 0.4, 3); }
+  } else run.shieldT = 0;
+
+  // spawning
+  run.hzT -= wdt;
+  if (run.hzT <= 0) {
+    run.hzT = Math.max(TUNE.minHazardEvery, TUNE.hazardEvery / Math.pow(run.intensity, 0.9)) * rng.range(0.7, 1.3);
+    if (run.hazards.length < 60) spawnHazard(run);
+  }
+  run.spT -= wdt;
+  if (run.spT <= 0) {
+    run.spT = TUNE.sparkEvery * rng.range(0.6, 1.4);
+    if (run.sparks.length < TUNE.maxSparks) addSpark(run, rng.range(30, run.W - 30), rng.range(110, run.H - 60));
+  }
+  if (!run.demo) {
+    run.evT -= wdt;
+    if (run.evT <= 0) { run.evT = TUNE.eventEvery; startEvent(run); }
+  }
+  for (let i = run.queue.length - 1; i >= 0; i--) {
+    if (run.queue[i].at <= run.t) run.queue.splice(i, 1)[0].fn(run);
+  }
+
+  for (const h of run.hazards) updateHazard(run, h, wdt);
+  run.hazards = run.hazards.filter((h) => !h.dead);
+  for (const s of run.sparks) updateSpark(run, s, dt, wdt);
+  run.sparks = run.sparks.filter((s) => !s.dead);
+}
+
+function movePlayer(run, dt) {
+  const p = run.player, k = run.keys;
+  if (k.x || k.y) { p.tx += k.x * 520 * dt; p.ty += k.y * 520 * dt; }
+  p.tx = clamp(p.tx, 12, run.W - 12);
+  p.ty = clamp(p.ty, 12, run.H - 12);
+  const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), max = run.mods.speed * dt;
+  if (d > max) { p.x += (dx / d) * max; p.y += (dy / d) * max; } else { p.x = p.tx; p.y = p.ty; }
+  p.trail.push(p.x, p.y);
+  if (p.trail.length > 28) p.trail.splice(0, 2);
+}
+
+export function spawnHazard(run, id) {
+  const pool = HAZARDS.filter((h) => run.t >= h.from && (!run.demo || h.demo));
+  const def = id ? HAZARD_BY_ID[id] : run.rng.weighted(pool, (h) => h.weight);
+  const h = { ...def.spawn(run, run.rng), type: def.id };
+  addHazard(run, h);
+  return h;
+}
+
+function addHazard(run, h) {
+  run.hazards.push(h);
+  if (h.kind !== 'body' && !run.demo) emit(run, 'warn');
+}
+
+const eventApi = (run) => ({
+  add: (h) => addHazard(run, h),
+  spark: (x, y, gold) => addSpark(run, x, y, gold),
+  later: (s, fn) => run.queue.push({ at: run.t + s, fn }),
+});
+
+export function startEvent(run, id) {
+  const pool = EVENTS.filter((e) => run.t >= e.from);
+  if (!pool.length) return;
+  const ev = id ? EVENTS.find((e) => e.id === id) : run.rng.weighted(pool, (e) => e.weight);
+  emit(run, 'event', { id: ev.id });
+  ev.run(run, run.rng, eventApi(run));
+}
+
+function segDist(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy || 1;
+  const t = clamp(((px - x1) * dx + (py - y1) * dy) / l2, 0, 1);
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function updateHazard(run, h, dt) {
+  const p = run.player;
+  let gap; // distance between the edges; below 0 means touching
+  if (h.kind === 'body') {
+    if (h.steer) {
+      const want = Math.atan2(p.y - h.y, p.x - h.x), cur = Math.atan2(h.vy, h.vx);
+      const diff = Math.atan2(Math.sin(want - cur), Math.cos(want - cur));
+      const a = cur + clamp(diff, -h.steer * dt, h.steer * dt), sp = Math.hypot(h.vx, h.vy);
+      h.vx = Math.cos(a) * sp; h.vy = Math.sin(a) * sp;
+      h.life -= dt;
+      if (h.life <= 0) h.steer = 0; // gives up and flies off
+    }
+    h.x += h.vx * dt; h.y += h.vy * dt; h.spin = (h.spin || 0) + dt * 3;
+    h.ttl -= dt;
+    const inside = h.x > -h.r && h.x < run.W + h.r && h.y > -h.r && h.y < run.H + h.r;
+    if (inside) h.entered = true;
+    if ((h.entered && !inside) || h.ttl <= 0) { h.dead = true; finishClose(run, h); return; }
+    gap = Math.hypot(h.x - p.x, h.y - p.y) - h.r - p.r;
+  } else if (h.kind === 'laser') {
+    h.t += dt;
+    if (h.t < h.warn) return;
+    if (h.t > h.warn + h.on) { h.dead = true; finishClose(run, h); return; }
+    if (!h.fired) { h.fired = true; emit(run, 'laser'); run.fx.shake = Math.max(run.fx.shake, 4); }
+    gap = segDist(p.x, p.y, h.x1, h.y1, h.x2, h.y2) - h.w / 2 - p.r;
+  } else if (h.kind === 'ring') {
+    h.t += dt;
+    if (h.t < h.warn) return;
+    if (!h.fired) { h.fired = true; emit(run, 'boom'); run.fx.shake = Math.max(run.fx.shake, 6); }
+    h.R += h.speed * dt;
+    if (h.R > h.maxR) { h.dead = true; finishClose(run, h); return; }
+    gap = Math.abs(Math.hypot(p.x - h.x, p.y - h.y) - h.R) - h.w / 2 - p.r;
+  }
+  if (run.demo) return;
+  if (gap < 0) { if (!h.hit) contact(run, h); }
+  else if (gap < run.mods.near) { if (!h.hit) h.close = true; }
+  else finishClose(run, h);
+}
+
+// A close call counts when a hazard was near and is gone again without touching.
+function finishClose(run, h) {
+  if (h.close && !h.hit && !h.nearDone && !run.over && !run.demo) { h.nearDone = true; nearMiss(run, h); }
+  h.close = false;
+}
+
+function bumpCombo(run, n) {
+  run.combo += n;
+  run.comboT = run.mods.comboWin;
+  if (run.combo > run.maxCombo) run.maxCombo = run.combo;
+  for (const ms of MILESTONES) {
+    if (run.lastMs < ms && run.combo >= ms) {
+      run.lastMs = ms;
+      emit(run, 'milestone', { n: ms });
+      flash(run.fx, '255,210,63', 0.35);
+      run.fx.shake = Math.max(run.fx.shake, 10);
+    }
+  }
+}
+
+function nearMiss(run) {
+  const p = run.player, m = run.mods, rng = run.rng;
+  run.near++;
+  bumpCombo(run, m.chain ? 3 : 1);
+  const pts = Math.round(10 * m.value * multiplier(run));
+  run.score += pts;
+  if (run.od <= 0) run.adren = Math.min(1, run.adren + 0.13 * m.adren * (m.chain ? 2 : 1));
+  run.slow = TUNE.nearSlowmo * (m.warp ? 2.2 : 1);
+  text(run.fx, p.x, p.y - 30, { key: 'near' }, '#7df9ff', 22);
+  text(run.fx, p.x, p.y - 8, '+' + pts, '#ffffff', 15);
+  burst(run.fx, p.x, p.y, '125,249,255', 10, 200, 3);
+  fxRing(run.fx, p.x, p.y, '125,249,255', 55, 0.35, 3);
+  emit(run, 'near', { combo: run.combo });
+  for (let i = 0; i < 2; i++) addSpark(run, p.x + rng.range(-70, 70), p.y + rng.range(-70, 70), false);
+  checkOverdrive(run);
+}
+
+function checkOverdrive(run) {
+  if (run.adren < 1 || run.od > 0) return;
+  const p = run.player;
+  run.adren = 0;
+  run.od = run.mods.odTime;
+  emit(run, 'od');
+  flash(run.fx, '255,214,120', 0.7);
+  run.fx.shake = Math.max(run.fx.shake, 14);
+  fxRing(run.fx, p.x, p.y, '255,214,120', 300, 0.7, 10);
+  burst(run.fx, p.x, p.y, '255,214,120', 40, 420, 4);
+}
+
+function contact(run, h) {
+  const p = run.player, fx = run.fx;
+  h.hit = true; h.close = false;
+  if (run.od > 0) { if (h.kind === 'body') smash(run, h); return; }
+  if (p.inv > 0) return;
+  run.hitstop = 0.09;
+  if (h.kind === 'body') { h.dead = true; burst(fx, h.x, h.y, '255,55,85', 20, 300, 3); }
+  if (p.shield > 0) {
+    p.shield--;
+    p.inv = 1.2;
+    emit(run, 'shield');
+    text(fx, p.x, p.y - 30, { key: 'shield' }, '#7df9ff', 22);
+    fxRing(fx, p.x, p.y, '125,249,255', 90, 0.45, 8);
+    flash(fx, '125,249,255', 0.35);
+    fx.shake = Math.max(fx.shake, 12);
+  } else {
+    p.lives--;
+    run.combo = 0; run.lastMs = 0;
+    if (p.lives <= 0) { die(run); return; }
+    p.inv = 2;
+    emit(run, 'hit');
+    flash(fx, '255,30,60', 0.6);
+    fx.shake = Math.max(fx.shake, 22);
+    burst(fx, p.x, p.y, '255,255,255', 30, 350, 3);
+  }
+  if (run.mods.nova) nova(run);
+}
+
+function smash(run, h) {
+  h.dead = true;
+  run.smashed++;
+  bumpCombo(run, 1);
+  const pts = Math.round(25 * run.mods.value * multiplier(run));
+  run.score += pts;
+  burst(run.fx, h.x, h.y, '130,180,255', 24, 380, 4);
+  burst(run.fx, h.x, h.y, '255,255,255', 8, 250, 2);
+  text(run.fx, h.x, h.y, '+' + pts, '#ffd23f', 22);
+  run.fx.shake = Math.max(run.fx.shake, 7);
+  run.hitstop = Math.max(run.hitstop, 0.025);
+  emit(run, 'smash');
+  if (run.rng() < 0.5) addSpark(run, h.x, h.y, run.rng() < 0.15);
+}
+
+// Blast everything near the player away (epic perk).
+function nova(run) {
+  const p = run.player;
+  for (const h of run.hazards) {
+    if (h.dead) continue;
+    if (h.kind === 'body') { if (Math.hypot(h.x - p.x, h.y - p.y) < 240) smash(run, h); }
+    else h.dead = true;
+  }
+  fxRing(run.fx, p.x, p.y, '255,255,255', 240, 0.6, 14);
+  flash(run.fx, '255,255,255', 0.5);
+  emit(run, 'nova');
+}
+
+function die(run) {
+  const p = run.player;
+  run.over = true;
+  run.result = { score: run.score, time: run.t, level: run.level, maxCombo: run.maxCombo, near: run.near, smashed: run.smashed, crystals: crystalsFor(run) };
+  burst(run.fx, p.x, p.y, '255,255,255', 60, 500, 4);
+  burst(run.fx, p.x, p.y, '125,249,255', 60, 300, 3);
+  fxRing(run.fx, p.x, p.y, '255,30,60', 400, 1, 16);
+  flash(run.fx, '255,30,60', 0.8);
+  run.fx.shake = 30;
+  emit(run, 'death');
+}
+
+export function addSpark(run, x, y, gold) {
+  const rng = run.rng;
+  run.sparks.push({
+    x: clamp(x, 16, run.W - 16), y: clamp(y, 16, run.H - 16), vx: rng.range(-20, 20), vy: rng.range(-20, 20),
+    gold: gold ?? rng() < run.mods.gold, life: TUNE.sparkLife, rot: rng() * 6, born: 0,
+  });
+}
+
+function updateSpark(run, s, dt, wdt) {
+  const p = run.player;
+  s.life -= wdt; s.born += dt; s.rot += dt * 3;
+  if (s.life <= 0) { s.dead = true; return; }
+  const dx = p.x - s.x, dy = p.y - s.y, d = Math.hypot(dx, dy) || 1;
+  const mag = run.mods.magnet * (run.od > 0 ? 2.5 : 1);
+  if (!run.demo && d < mag) {
+    const pull = 1400 * (1 - d / mag) + 300;
+    s.vx = s.vx * (1 - 4 * dt) + (dx / d) * pull * dt;
+    s.vy = s.vy * (1 - 4 * dt) + (dy / d) * pull * dt;
+  }
+  s.x += s.vx * dt; s.y += s.vy * dt;
+  if (!run.demo && d < p.r + 12) collect(run, s);
+}
+
+function collect(run, s) {
+  const m = run.mods, fx = run.fx;
+  s.dead = true;
+  run.sparksGot++;
+  bumpCombo(run, 1);
+  const pts = Math.round((s.gold ? m.goldMult : 1) * 5 * m.value * multiplier(run));
+  run.score += pts;
+  run.xp += (s.gold ? 5 : 1) * m.xp;
+  if (run.od <= 0) run.adren = Math.min(1, run.adren + 0.012 * m.adren * (s.gold ? 4 : 1));
+  text(fx, s.x, s.y - 10, '+' + pts, s.gold ? '#ffd23f' : '#ffffff', s.gold ? 26 : 15 + Math.min(run.combo / 5, 10));
+  burst(fx, s.x, s.y, s.gold ? '255,210,63' : '80,255,200', s.gold ? 24 : 8, s.gold ? 320 : 160, 3);
+  if (s.gold) { fxRing(fx, s.x, s.y, '255,210,63', 70, 0.4, 5); flash(fx, '255,210,63', 0.2); fx.shake = Math.max(fx.shake, 5); }
+  emit(run, 'spark', { combo: run.combo, gold: s.gold });
+  if (m.split && run.rng() < 0.3) addSpark(run, s.x + run.rng.range(-60, 60), s.y + run.rng.range(-60, 60));
+  checkOverdrive(run);
+  while (run.xp >= run.xpNext) {
+    run.xp -= run.xpNext;
+    run.level++;
+    run.xpNext = xpFor(run.level);
+    run.pendingLevels++;
+    emit(run, 'levelup', { level: run.level });
+  }
+}
+
+// Three different perks for a level-up; rarer ones get likelier with the meta upgrade 'luck'.
+export function rollChoices(run, n = 3) {
+  const luck = run.meta.luck || 0;
+  const w = { common: RARITY_WEIGHT.common, rare: RARITY_WEIGHT.rare + luck * 3, epic: RARITY_WEIGHT.epic + luck * 3 };
+  const pool = PERKS.filter((p) => (run.perks[p.id] || 0) < p.max);
+  const out = [];
+  while (out.length < n && pool.length) {
+    const p = run.rng.weighted(pool, (x) => w[x.rarity]);
+    out.push(p.id);
+    pool.splice(pool.indexOf(p), 1);
+  }
+  return out;
+}
+
+export function pickPerk(run, id) {
+  const def = PERK_BY_ID[id];
+  if (!def || (run.perks[id] || 0) >= def.max || run.pendingLevels <= 0) return false;
+  run.perks[id] = (run.perks[id] || 0) + 1;
+  recompute(run);
+  def.gain?.(run);
+  run.pendingLevels--;
+  const p = run.player;
+  p.inv = Math.max(p.inv, 1);
+  fxRing(run.fx, p.x, p.y, '255,210,63', 120, 0.6, 8);
+  burst(run.fx, p.x, p.y, '255,210,63', 30, 320, 3);
+  return true;
+}
+
+export function reroll(run) {
+  if (run.rerolls <= 0) return null;
+  run.rerolls--;
+  return rollChoices(run);
+}

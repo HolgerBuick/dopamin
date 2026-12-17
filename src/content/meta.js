@@ -1,0 +1,31 @@
+// Permanent upgrades bought with crystals between runs. `mod(m, level)` changes the run's starting numbers.
+// Texts: meta.<id> in i18n.js. 'luck' and 'reroll' are read directly by game.js.
+export const META = [
+  { id: 'shield', icon: '🛡️', base: 60, growth: 2.4, max: 2, mod: (m, l) => { m.shieldMax += l; } },
+  { id: 'magnet', icon: '🧲', base: 25, growth: 1.6, max: 5, mod: (m, l) => { m.magnet *= 1 + 0.15 * l; } },
+  { id: 'value', icon: '💎', base: 30, growth: 1.5, max: 10, mod: (m, l) => { m.value *= 1 + 0.12 * l; } },
+  { id: 'adren', icon: '💉', base: 40, growth: 1.7, max: 5, mod: (m, l) => { m.adren *= 1 + 0.1 * l; } },
+  { id: 'luck', icon: '🍀', base: 80, growth: 1.9, max: 5, mod: () => {} },
+  { id: 'reroll', icon: '🎲', base: 100, growth: 2.5, max: 3, mod: () => {} },
+  { id: 'heart', icon: '❤️', base: 400, growth: 1, max: 1, mod: (m, l) => { m.lives += l; } },
+];
+
+export const META_BY_ID = Object.fromEntries(META.map((u) => [u.id, u]));
+
+export function metaCost(id, level) {
+  const u = META_BY_ID[id];
+  return Math.floor(u.base * Math.pow(u.growth, level));
+}
+
+export function canBuyMeta(save, id) {
+  const l = save.meta[id] || 0;
+  return l < META_BY_ID[id].max && save.crystals >= metaCost(id, l);
+}
+
+export function buyMeta(save, id) {
+  if (!canBuyMeta(save, id)) return false;
+  const l = save.meta[id] || 0;
+  save.crystals -= metaCost(id, l);
+  save.meta[id] = l + 1;
+  return true;
+}

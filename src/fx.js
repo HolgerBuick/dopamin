@@ -1,0 +1,36 @@
+// Visual-only effects. They live in the run so the renderer can draw them; they never change the rules.
+// Colours are 'r,g,b' strings so alpha can be added cheaply.
+export const newFx = () => ({ parts: [], texts: [], rings: [], shake: 0, flash: 0, flashColor: '255,255,255' });
+
+export function burst(fx, x, y, color, n, speed = 220, size = 3) {
+  for (let i = 0; i < n; i++) {
+    if (fx.parts.length > 700) fx.parts.shift();
+    const a = Math.random() * Math.PI * 2, v = speed * (0.25 + Math.random() * 0.9), life = 0.35 + Math.random() * 0.5;
+    fx.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, color, size: size * (0.6 + Math.random() * 0.9) });
+  }
+}
+
+// `str` is a plain string or { key } for a translated text.
+export function text(fx, x, y, str, color = '#fff', size = 18) {
+  if (fx.texts.length > 40) fx.texts.shift();
+  fx.texts.push({ x, y, str, color, size, life: 0.9, max: 0.9 });
+}
+
+export function ring(fx, x, y, color, maxR = 120, life = 0.5, width = 6) {
+  fx.rings.push({ x, y, color, maxR, life, max: life, width });
+}
+
+export function flash(fx, color, amount) {
+  if (amount >= fx.flash) { fx.flash = amount; fx.flashColor = color; }
+}
+
+export function updateFx(fx, dt) {
+  for (const p of fx.parts) { p.life -= dt; p.vx *= 1 - 2.5 * dt; p.vy *= 1 - 2.5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+  fx.parts = fx.parts.filter((p) => p.life > 0);
+  for (const t of fx.texts) { t.life -= dt; t.y -= 45 * dt; }
+  fx.texts = fx.texts.filter((t) => t.life > 0);
+  for (const r of fx.rings) r.life -= dt;
+  fx.rings = fx.rings.filter((r) => r.life > 0);
+  fx.shake = Math.max(0, fx.shake - dt * 45);
+  fx.flash = Math.max(0, fx.flash - dt * 2.2);
+}

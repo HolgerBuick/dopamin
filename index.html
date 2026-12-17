@@ -3,40 +3,59 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#120a24">
+<meta name="theme-color" content="#0b0716">
+<meta name="description" content="Dopamin – ein Finger, pures Adrenalin.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="styles.css">
 <title>Dopamin</title>
-<style>
-  :root { color-scheme: dark; --bg:#120a24; --card:#221542; --ink:#f4eeff; --dim:#a898d0; --acc:#ff4fa3; --gold:#ffd23f; }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
-  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:16px/1.3 system-ui,sans-serif; overflow:hidden; touch-action:none; }
-  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
-  #hud { position:fixed; top:0; left:0; right:0; padding:calc(10px + env(safe-area-inset-top)) 14px 0; pointer-events:none; text-align:center; }
-  #pts { font-size:44px; font-weight:800; letter-spacing:-1px; text-shadow:0 2px 12px #ff4fa3aa; }
-  #sub { color:var(--dim); font-size:13px; min-height:18px; }
-  #combo { font-size:22px; font-weight:800; color:var(--gold); min-height:28px; }
-  #bar { margin:6px auto 0; width:min(320px,80%); height:10px; background:#ffffff18; border-radius:6px; overflow:hidden; }
-  #fill { height:100%; width:0; background:linear-gradient(90deg,#ff4fa3,#ffd23f); }
-  #banner { position:fixed; left:0; right:0; top:34%; text-align:center; font-size:56px; font-weight:900; pointer-events:none; opacity:0; text-shadow:0 0 24px #ff4fa3; }
-  #dock { position:fixed; left:0; right:0; bottom:0; display:flex; gap:10px; justify-content:center; padding:10px 14px calc(12px + env(safe-area-inset-bottom)); }
-  button { font:inherit; font-weight:700; color:var(--ink); background:var(--card); border:1px solid #ffffff22; border-radius:14px; padding:12px 18px; }
-  button.main { background:var(--acc); border-color:transparent; flex:1; max-width:260px; }
-  #shop { position:fixed; left:0; right:0; bottom:0; max-height:72%; overflow:auto; background:#1a0f33f2; border-radius:20px 20px 0 0; padding:14px 14px calc(16px + env(safe-area-inset-bottom)); transform:translateY(105%); transition:transform .25s; touch-action:pan-y; }
-  #shop.open { transform:none; }
-  .row { display:flex; align-items:center; gap:10px; background:var(--card); border-radius:14px; padding:10px 12px; margin:8px 0; }
-  .row b { display:block; } .row small { color:var(--dim); }
-  .row .t { flex:1; } .row button { min-width:92px; padding:10px; }
-  .row button:disabled { opacity:.4; }
-  h2 { margin:0 0 4px; font-size:18px; }
-</style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hud"><div id="pts">0</div><div id="sub"></div><div id="combo"></div><div id="bar"><div id="fill"></div></div></div>
+<div id="sa"></div>
+<button id="pauseBtn" class="hidden" aria-label="Pause">❚❚</button>
 <div id="banner"></div>
-<div id="dock"><button id="mute" aria-label="Sound">🔊</button><button id="open" class="main"></button></div>
-<div id="shop"><h2 id="shopTitle"></h2><div id="list"></div><button id="close" style="width:100%"></button></div>
+
+<section id="title" class="screen">
+  <div class="logo">DOPAMIN</div>
+  <div class="tag" data-t="tagline"></div>
+  <div class="stats"><span id="tBest"></span><span id="tCrystals"></span></div>
+  <button id="playBtn" class="big" data-t="play"></button>
+  <button id="shopBtn" data-t="shop"></button>
+  <p class="howto" data-t="howto"></p>
+  <div class="toggles"><button id="sndBtn"></button><button id="musBtn"></button><button id="vibBtn"></button></div>
+</section>
+
+<section id="levelup" class="screen hidden">
+  <h1 id="luTitle"></h1>
+  <p class="sub" data-t="choose"></p>
+  <div id="cards"></div>
+  <button id="rerollBtn"></button>
+</section>
+
+<section id="pause" class="screen hidden">
+  <h1 data-t="paused"></h1>
+  <button id="resumeBtn" class="big" data-t="resume"></button>
+  <button id="quitBtn" data-t="menu"></button>
+</section>
+
+<section id="over" class="screen hidden">
+  <h1 class="go" data-t="gameOver"></h1>
+  <div id="oScore" class="bigscore">0</div>
+  <div id="oRecord" class="record hidden" data-t="newRecord"></div>
+  <dl id="oStats"></dl>
+  <div id="oCrystals"></div>
+  <button id="againBtn" class="big" data-t="again"></button>
+  <button id="menuBtn" data-t="menu"></button>
+</section>
+
+<section id="shop" class="screen hidden">
+  <h1 data-t="shop"></h1>
+  <div id="sCrystals" class="crystals"></div>
+  <div id="metaList"></div>
+  <button id="shopBack" data-t="back"></button>
+</section>
+
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

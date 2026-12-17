@@ -1,0 +1,189 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { createRun, step, rollChoices, pickPerk, reroll, xpFor, multiplier } from '../src/game.js';
+import { PERKS } from '../src/content/perks.js';
+import { META, metaCost, buyMeta } from '../src/content/meta.js';
+import { EVENTS } from '../src/content/events.js';
+import { HAZARDS } from '../src/content/hazards.js';
+import { en, de } from '../src/i18n.js';
+import { loadSave, writeSave, newSave } from '../src/save.js';
+
+// A run with nothing spawning on its own, so a test can place exactly what it needs.
+function quietRun(opts = {}) {
+  const run = createRun({ seed: 7, ...opts });
+  run.sparks = [];
+  run.hzT = run.spT = run.evT = 1e9;
+  return run;
+}
+const tick = (run, seconds) => { for (let i = 0; i < seconds * 60; i++) step(run, 1 / 60); };
+
+test('a long run with a moving bot stays sane and reaches every hazard type', () => {
+  const run = createRun({ seed: 42 });
+  run.player.lives = 999; // a bot cannot dodge; we want to see the late game
+  const seen = new Set();
+  for (let i = 0; i < 60 * 200; i++) {
+    const t = i / 60;
+    run.player.tx = run.W / 2 + Math.cos(t * 1.3) * 150;
+    run.player.ty = run.H / 2 + Math.sin(t * 0.9) * 250;
+    step(run, 1 / 60);
+    if (run.pendingLevels) pickPerk(run, rollChoices(run)[0]);
+    for (const h of run.hazards) seen.add(h.type);
+    run.out.length = 0;
+    assert.ok(Number.isFinite(run.player.x) && Number.isFinite(run.score));
+  }
+  assert.ok(run.t > 100, 'time passes');
+  for (const h of HAZARDS) assert.ok(seen.has(h.id), 'saw ' + h.id);
+  assert.ok(run.level > 3, 'levelled up');
+  assert.ok(run.hazards.length <= 60);
+});
+
+test('standing still gets you killed and gives a result', () => {
+  const run = createRun({ seed: 3 });
+  for (let i = 0; i < 60 * 300 && !run.over; i++) step(run, 1 / 60);
+  assert.ok(run.over);
+  assert.ok(run.result.crystals >= 2);
+  assert.ok(run.out.some((e) => e.type === 'death'));
+});
+
+test('a hazard passing close is a close call: combo, adrenaline, slow motion', () => {
+  const run = quietRun();
+  const p = run.player;
+  run.hazards.push({ kind: 'body', type: 'drifter', x: p.x - 150, y: p.y + 32, vx: 300, vy: 0, r: 12, ttl: 5 });
+  let slowSeen = false;
+  for (let i = 0; i < 120; i++) { step(run, 1 / 60); if (run.slow > 0) slowSeen = true; }
+  assert.equal(run.near, 1);
+  assert.ok(run.adren > 0.1);
+  assert.ok(run.combo >= 1);
+  assert.ok(slowSeen);
+  assert.equal(p.lives, 1);
+});
+
+test('a hit takes the shield first, then the life', () => {
+  const run = quietRun({ meta: { shield: 1 } });
+  const p = run.player;
+  assert.equal(p.shield, 1);
+  run.hazards.push({ kind: 'body', type: 'drifter', x: p.x, y: p.y, vx: 0, vy: 0, r: 12, ttl: 5 });
+  tick(run, 0.2);
+  assert.equal(p.shield, 0);
+  assert.equal(p.lives, 1);
+  tick(run, 1.5);
+  run.mods.shieldRegen = 1e9;
+  run.hazards.push({ kind: 'body', type: 'drifter', x: p.x, y: p.y, vx: 0, vy: 0, r: 12, ttl: 5 });
+  tick(run, 0.2);
+  assert.ok(run.over);
+});
+
+test('overdrive starts when adrenaline is full and smashes hazards', () => {
+  const run = quietRun();
+  const p = run.player;
+  run.adren = 0.95;
+  run.hazards.push({ kind: 'body', type: 'drifter', x: p.x - 150, y: p.y + 32, vx: 300, vy: 0, r: 12, ttl: 5 });
+  tick(run, 1);
+  assert.ok(run.od > 0, 'overdrive on');
+  assert.equal(run.adren, 0);
+  run.hazards.push({ kind: 'body', type: 'drifter', x: p.x, y: p.y, vx: 0, vy: 0, r: 12, ttl: 5 });
+  tick(run, 0.2);
+  assert.equal(run.smashed, 1);
+  assert.equal(p.lives, 1);
+  assert.ok(multiplier(run) >= 2);
+});
+
+test('lasers and rings warn first and hurt only when active', () => {
+  const run = quietRun();
+  const p = run.player;
+  run.hazards.push({ kind: 'laser', type: 'laser', t: 0, warn: 0.5, on: 0.3, w: 16, x1: 0, y1: p.y, x2: run.W, y2: p.y });
+  tick(run, 0.4);
+  assert.equal(p.lives, 1, 'warning does not hurt');
+  tick(run, 0.3);
+  assert.ok(run.over, 'active beam does');
+
+  const run2 = quietRun();
+  const q = run2.player;
+  run2.hazards.push({ kind: 'ring', type: 'ring', x: q.x, y: q.y + 60, t: 0, warn: 0.3, R: 0, maxR: 150, speed: 300, w: 12 });
+  q.ty = q.y - 250; // run away from the shock wave
+  tick(run2, 1.5);
+  assert.ok(!run2.over);
+});
+
+test('collecting sparks levels up and pauses for a choice; perks apply', () => {
+  const run = quietRun();
+  run.xp = xpFor(1) - 1;
+  run.sparks.push({ x: run.player.x, y: run.player.y, vx: 0, vy: 0, gold: false, life: 5, rot: 0, born: 1 });
+  step(run, 1 / 60);
+  assert.equal(run.level, 2);
+  assert.equal(run.pendingLevels, 1);
+  const t = run.t;
+  step(run, 1 / 60);
+  assert.equal(run.t, t, 'paused while choosing');
+  const magnet = run.mods.magnet;
+  assert.ok(pickPerk(run, 'magnet'));
+  assert.ok(run.mods.magnet > magnet);
+  assert.equal(run.pendingLevels, 0);
+  assert.equal(pickPerk(run, 'magnet'), false, 'no pick without a level-up');
+});
+
+test('choices are different, respect max levels, and reroll needs the meta upgrade', () => {
+  const run = quietRun({ meta: { reroll: 1 } });
+  for (let i = 0; i < 50; i++) {
+    const c = rollChoices(run);
+    assert.equal(new Set(c).size, c.length);
+  }
+  for (const p of PERKS) run.perks[p.id] = p.max;
+  run.perks.value = 0;
+  assert.deepEqual(rollChoices(run), ['value']);
+  assert.ok(reroll(run));
+  assert.equal(reroll(run), null);
+});
+
+test('every event can start', () => {
+  for (const ev of EVENTS) {
+    const run = quietRun();
+    run.t = 100;
+    ev.run(run, run.rng, { add: (h) => run.hazards.push(h), spark: () => {}, later: (s, fn) => fn() });
+    tick(run, 3);
+  }
+});
+
+test('meta upgrades cost crystals and change the start', () => {
+  const save = newSave();
+  assert.equal(buyMeta(save, 'magnet'), false);
+  save.crystals = 1000;
+  assert.ok(buyMeta(save, 'magnet'));
+  assert.equal(save.crystals, 1000 - metaCost('magnet', 0));
+  assert.ok(metaCost('magnet', 3) > metaCost('magnet', 1));
+  const plain = createRun({ seed: 1 }), boosted = createRun({ seed: 1, meta: save.meta });
+  assert.ok(boosted.mods.magnet > plain.mods.magnet);
+  assert.equal(createRun({ meta: { heart: 1 } }).player.lives, 2);
+});
+
+test('saves load, fill in new fields and survive garbage', () => {
+  const mem = new Map();
+  const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  assert.equal(loadSave(store).crystals, 0);
+  mem.set('dopamin.v2', JSON.stringify({ v: 2, crystals: 5, meta: { luck: 1 }, best: { score: 9 } }));
+  const s = loadSave(store);
+  assert.equal(s.crystals, 5);
+  assert.equal(s.best.combo, 0);
+  assert.equal(s.sound, true);
+  writeSave(s, store);
+  mem.set('dopamin.v2', '{broken');
+  assert.equal(loadSave(store).crystals, 0);
+});
+
+test('English and German have the same texts, and every perk, upgrade and event has one', () => {
+  const keys = (o, pre = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? keys(v, pre + k + '.') : [pre + k])).sort();
+  assert.deepEqual(keys(de), keys(en));
+  for (const p of PERKS) assert.ok(en.perks[p.id], p.id);
+  for (const u of META) assert.ok(en.meta[u.id], u.id);
+  for (const e of EVENTS) assert.ok(en.events[e.id], e.id);
+});
+
+test('all source files parse', () => {
+  const files = ['src', 'src/content'].flatMap((d) => readdirSync(new URL('../' + d, import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => d + '/' + f));
+  for (const f of files) {
+    const r = spawnSync(process.execPath, ['--check', f], { cwd: new URL('..', import.meta.url) });
+    assert.equal(r.status, 0, f + ': ' + r.stderr);
+  }
+});

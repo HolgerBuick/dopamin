@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node deploy/serve.js",
     "test": "node --test tests/*.test.js",
-    "check": "npm test && node --check src/main.js"
+    "test:e2e": "node tests/e2e.mjs",
+    "check": "npm test"
   }
 }

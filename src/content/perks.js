@@ -1,0 +1,22 @@
+// Powers offered on level-up during a run (pick 1 of 3). `mod(m)` changes the run's numbers (see BASE in
+// config.js) once per level taken; `gain(run)` runs once when picked. Texts: perks.<id> in i18n.js.
+export const PERKS = [
+  { id: 'magnet', rarity: 'common', max: 5, icon: '🧲', mod: (m) => { m.magnet *= 1.3; } },
+  { id: 'value', rarity: 'common', max: 8, icon: '💎', mod: (m) => { m.value *= 1.25; } },
+  { id: 'near', rarity: 'common', max: 5, icon: '😬', mod: (m) => { m.near += 8; } },
+  { id: 'adren', rarity: 'common', max: 5, icon: '💉', mod: (m) => { m.adren *= 1.25; } },
+  { id: 'combo', rarity: 'common', max: 5, icon: '⛓️', mod: (m) => { m.comboWin += 0.6; } },
+  { id: 'xp', rarity: 'common', max: 5, icon: '📈', mod: (m) => { m.xp *= 1.2; } },
+  { id: 'shield', rarity: 'rare', max: 3, icon: '🛡️', mod: (m) => { m.shieldMax += 1; }, gain: (run) => { run.player.shield++; } },
+  { id: 'gold', rarity: 'rare', max: 4, icon: '🌟', mod: (m) => { m.gold += 0.04; } },
+  { id: 'od', rarity: 'rare', max: 4, icon: '⚡', mod: (m) => { m.odTime += 1.5; } },
+  { id: 'heart', rarity: 'rare', max: 2, icon: '❤️', mod: () => {}, gain: (run) => { run.player.lives++; } },
+  { id: 'nova', rarity: 'epic', max: 1, icon: '💥', mod: (m) => { m.nova = 1; } },
+  { id: 'chain', rarity: 'epic', max: 1, icon: '🔗', mod: (m) => { m.chain = 1; } },
+  { id: 'midas', rarity: 'epic', max: 1, icon: '👑', mod: (m) => { m.gold *= 2; m.goldMult *= 2; } },
+  { id: 'warp', rarity: 'epic', max: 1, icon: '⏳', mod: (m) => { m.warp = 1; m.odTime += 2; } },
+  { id: 'split', rarity: 'epic', max: 1, icon: '✨', mod: (m) => { m.split = 1; } },
+];
+
+export const PERK_BY_ID = Object.fromEntries(PERKS.map((p) => [p.id, p]));
+export const RARITY_WEIGHT = { common: 60, rare: 28, epic: 6 };

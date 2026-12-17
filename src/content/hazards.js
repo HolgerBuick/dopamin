@@ -1,0 +1,55 @@
+// Dangers. Builders return plain objects; game.js moves them and checks hits by `kind`:
+//   body  – a moving round thing (x, y, vx, vy, r); during overdrive it can be smashed
+//   laser – a line that warns for `warn` seconds, then burns for `on` seconds
+//   ring  – a shockwave that warns, then grows from (x, y) up to maxR
+// `from` is the run time (seconds) from which a hazard appears, `weight` how often.
+
+export function body(x, y, vx, vy, r, extra = {}) {
+  return { kind: 'body', x, y, vx, vy, r, ttl: 20, ...extra };
+}
+
+// Enters from a screen edge and flies at the player (chance `aim`) or across the screen.
+export function fromEdge(run, rng, { r, speed, aim = 0.5, edge }) {
+  const { W, H, player: p } = run;
+  const e = edge ?? rng.int(0, 3);
+  let x, y;
+  if (e === 0) { x = rng.range(0, W); y = -r - 10; }
+  else if (e === 1) { x = W + r + 10; y = rng.range(0, H); }
+  else if (e === 2) { x = rng.range(0, W); y = H + r + 10; }
+  else { x = -r - 10; y = rng.range(0, H); }
+  const aimed = !run.demo && rng() < aim;
+  const tx = aimed ? p.x + rng.range(-40, 40) : rng.range(W * 0.2, W * 0.8);
+  const ty = aimed ? p.y + rng.range(-40, 40) : rng.range(H * 0.2, H * 0.8);
+  const d = Math.hypot(tx - x, ty - y) || 1;
+  return body(x, y, ((tx - x) / d) * speed, ((ty - y) / d) * speed, r);
+}
+
+export function laser(run, rng, { dir, offset } = {}) {
+  const { W, H, player: p } = run;
+  const d = dir ?? rng.pick(['h', 'v', 'd']);
+  const base = { kind: 'laser', t: 0, warn: Math.max(0.55, 1.05 - run.t / 300), on: 0.35, w: 16 };
+  if (d === 'h') { const y = p.y + (offset ?? rng.range(-50, 50)); return { ...base, x1: -20, y1: y, x2: W + 20, y2: y }; }
+  if (d === 'v') { const x = p.x + (offset ?? rng.range(-50, 50)); return { ...base, x1: x, y1: -20, x2: x, y2: H + 20 }; }
+  const cx = p.x + rng.range(-50, 50), cy = p.y + rng.range(-50, 50);
+  const a = rng.pick([1, -1]) * rng.range(0.5, 1.0), L = W + H;
+  return { ...base, x1: cx - Math.cos(a) * L, y1: cy - Math.sin(a) * L, x2: cx + Math.cos(a) * L, y2: cy + Math.sin(a) * L };
+}
+
+// The warning shows the full danger zone: get out before the wave reaches you.
+export function ring(run, rng, { x, y } = {}) {
+  const p = run.player;
+  return { kind: 'ring', x: x ?? p.x + rng.range(-60, 60), y: y ?? p.y + rng.range(-60, 60), t: 0, warn: 0.95, R: 0, maxR: rng.range(120, 170), speed: 300, w: 12 };
+}
+
+export const HAZARDS = [
+  { id: 'drifter', from: 0, weight: 3, demo: true,
+    spawn: (run, rng) => fromEdge(run, rng, { r: rng.range(11, 18), speed: rng.range(110, 180) * run.speedF, aim: 0.55 }) },
+  { id: 'chaser', from: 15, weight: 1.2,
+    spawn: (run, rng) => ({ ...fromEdge(run, rng, { r: 10, speed: 160 * run.speedF, aim: 1 }), steer: 2.4, life: 5 }) },
+  { id: 'laser', from: 25, weight: 1, spawn: (run, rng) => laser(run, rng) },
+  { id: 'ring', from: 40, weight: 0.7, spawn: (run, rng) => ring(run, rng) },
+  { id: 'giant', from: 60, weight: 0.5,
+    spawn: (run, rng) => fromEdge(run, rng, { r: 34, speed: 90 * run.speedF, aim: 0.8 }) },
+];
+
+export const HAZARD_BY_ID = Object.fromEntries(HAZARDS.map((h) => [h.id, h]));
