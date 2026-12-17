@@ -5,8 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b0716">
 <meta name="description" content="Dopamin – ein Finger, pures Adrenalin.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dopamin">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="styles.css">
 <title>Dopamin</title>
 </head>
@@ -15,15 +20,53 @@
 <div id="sa"></div>
 <button id="pauseBtn" class="hidden" aria-label="Pause">❚❚</button>
 <div id="banner"></div>
+<div id="hint" class="hidden" data-t="hint"></div>
 
 <section id="title" class="screen">
   <div class="logo">DOPAMIN</div>
   <div class="tag" data-t="tagline"></div>
   <div class="stats"><span id="tBest"></span><span id="tCrystals"></span></div>
   <button id="playBtn" class="big" data-t="play"></button>
-  <button id="shopBtn" data-t="shop"></button>
+  <div class="grid2">
+    <button id="dailyBtn"><span data-t="daily"></span><small id="tDaily"></small></button>
+    <button id="duelBtn" data-t="duel"></button>
+    <button id="boardBtn" data-t="board"></button>
+    <button id="shopBtn" data-t="shop"></button>
+  </div>
+  <button id="installBtn" class="install hidden" data-t="install"></button>
+  <p id="iosHint" class="howto hidden" data-t="iosInstall"></p>
   <p class="howto" data-t="howto"></p>
   <div class="toggles"><button id="sndBtn"></button><button id="musBtn"></button><button id="vibBtn"></button></div>
+</section>
+
+<section id="name" class="screen hidden">
+  <h1 data-t="nameTitle"></h1>
+  <p class="sub" data-t="nameHint"></p>
+  <input id="nameInput" maxlength="16" autocomplete="nickname" spellcheck="false">
+  <button id="nameOk" class="big" data-t="ok"></button>
+  <button id="nameBack" data-t="back"></button>
+</section>
+
+<section id="board" class="screen hidden">
+  <h1 data-t="board"></h1>
+  <div class="tabs"><button id="tabDay" data-t="today"></button><button id="tabAll" data-t="allTime"></button></div>
+  <ol id="boardList"></ol>
+  <button id="boardBack" data-t="back"></button>
+</section>
+
+<section id="duel" class="screen hidden">
+  <h1 data-t="duel"></h1>
+  <p class="howto" data-t="duelHow"></p>
+  <div id="duelStatus" class="status"></div>
+  <div id="duelCode" class="code hidden"></div>
+  <div id="duelMenu" class="col">
+    <button id="quickBtn" class="big" data-t="quick"></button>
+    <button id="createBtn" data-t="createRoom"></button>
+    <div class="row"><input id="codeInput" maxlength="4" autocapitalize="characters" spellcheck="false"><button id="joinBtn" data-t="join"></button></div>
+  </div>
+  <button id="duelCancel" class="hidden" data-t="cancel"></button>
+  <button id="duelBack" data-t="back"></button>
+  <div id="duelOnline" class="sub"></div>
 </section>
 
 <section id="levelup" class="screen hidden">
@@ -40,12 +83,16 @@
 </section>
 
 <section id="over" class="screen hidden">
-  <h1 class="go" data-t="gameOver"></h1>
+  <div id="oDuel" class="duelres hidden"></div>
+  <h1 id="oTitle" class="go" data-t="gameOver"></h1>
   <div id="oScore" class="bigscore">0</div>
   <div id="oRecord" class="record hidden" data-t="newRecord"></div>
+  <div id="oRank" class="rank"></div>
   <dl id="oStats"></dl>
   <div id="oCrystals"></div>
   <button id="againBtn" class="big" data-t="again"></button>
+  <button id="duelAgainBtn" class="big hidden" data-t="newDuel"></button>
+  <button id="rankBtn" class="hidden" data-t="board"></button>
   <button id="menuBtn" data-t="menu"></button>
 </section>
 

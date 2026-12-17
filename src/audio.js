@@ -73,6 +73,7 @@ export function createAudio() {
       noise(t, 0.28, { freq: 500, to: 6000, vol: 0.22, q: 2 });
       tone(1320, t + 0.03, 0.14, { vol: 0.07 });
     },
+    dash(t) { noise(t, 0.16, { freq: 1200, to: 4000, vol: 0.16, q: 1.5 }); tone(500, t, 0.1, { type: 'triangle', to: 900, vol: 0.05 }); },
     smash(t) {
       tone(200, t, 0.2, { type: 'square', to: 45, vol: 0.18, filter: 1400 });
       noise(t, 0.14, { freq: 2600, vol: 0.22 });

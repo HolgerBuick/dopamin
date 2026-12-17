@@ -24,9 +24,9 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
     adren: 0, od: 0, slow: 0, hitstop: 0, intensity: 1, speedF: 1,
     perks: {}, mods: null, keys: { x: 0, y: 0 },
     hazards: [], sparks: [], queue: [], out: [], fx: newFx(),
-    hzT: demo ? 0.4 : 2.2, spT: 0.2, evT: TUNE.firstEvent, shieldT: 0,
+    hzT: demo ? 0.4 : 2.2, spT: 0.2, evT: TUNE.firstEvent, shieldT: 0, dashCd: 0, mode: 'normal',
     over: false, result: null,
-    player: { x: W / 2, y: H * 0.62, tx: W / 2, ty: H * 0.62, r: TUNE.playerR, inv: 0, shield: 0, lives: 1, trail: [] },
+    player: { x: W / 2, y: H * 0.62, tx: W / 2, ty: H * 0.62, r: TUNE.playerR, inv: 0, shield: 0, lives: 1, trail: [], dir: { x: 0, y: -1 }, dashT: 0, dashGrace: 0 },
   };
   recompute(run);
   run.player.shield = run.mods.shieldMax;
@@ -59,6 +59,8 @@ export function step(run, dt) {
   movePlayer(run, dt);
 
   if (p.inv > 0) p.inv -= dt;
+  if (run.dashCd > 0) run.dashCd -= dt;
+  if (p.dashGrace > 0) p.dashGrace -= dt;
   if (run.od > 0) { run.od -= dt; if (run.od <= 0) { run.od = 0; emit(run, 'odEnd'); } }
   if (run.combo > 0) {
     run.comboT -= wdt;
@@ -96,11 +98,21 @@ export function step(run, dt) {
 
 function movePlayer(run, dt) {
   const p = run.player, k = run.keys;
+  if (p.dashT > 0) {
+    p.dashT -= dt;
+    p.x = clamp(p.x + p.dir.x * TUNE.dashSpeed * dt, 12, run.W - 12);
+    p.y = clamp(p.y + p.dir.y * TUNE.dashSpeed * dt, 12, run.H - 12);
+    p.tx = p.x; p.ty = p.y;
+    p.trail.push(p.x, p.y);
+    if (p.trail.length > 28) p.trail.splice(0, 2);
+    return;
+  }
   if (k.x || k.y) { p.tx += k.x * 520 * dt; p.ty += k.y * 520 * dt; }
   p.tx = clamp(p.tx, 12, run.W - 12);
   p.ty = clamp(p.ty, 12, run.H - 12);
   const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), max = run.mods.speed * dt;
   if (d > max) { p.x += (dx / d) * max; p.y += (dy / d) * max; } else { p.x = p.tx; p.y = p.ty; }
+  if (d > 2) { p.dir.x = dx / d; p.dir.y = dy / d; } // the dash goes where the player last moved
   p.trail.push(p.x, p.y);
   if (p.trail.length > 28) p.trail.splice(0, 2);
 }
@@ -124,12 +136,27 @@ const eventApi = (run) => ({
   later: (s, fn) => run.queue.push({ at: run.t + s, fn }),
 });
 
-export function startEvent(run, id) {
+// `id` starts a certain event (e.g. an attack from the duel opponent, then `attacked` is true).
+export function startEvent(run, id, attacked = false) {
   const pool = EVENTS.filter((e) => run.t >= e.from);
-  if (!pool.length) return;
-  const ev = id ? EVENTS.find((e) => e.id === id) : run.rng.weighted(pool, (e) => e.weight);
-  emit(run, 'event', { id: ev.id });
+  const ev = id ? EVENTS.find((e) => e.id === id) : pool.length && run.rng.weighted(pool, (e) => e.weight);
+  if (!ev || run.over) return;
+  emit(run, 'event', { id: ev.id, attacked });
   ev.run(run, run.rng, eventApi(run));
+}
+
+// A short burst of speed in the direction of movement. Hazards touched during it are passed through,
+// and that counts as a close call.
+export function dash(run) {
+  const p = run.player;
+  if (run.over || run.pendingLevels > 0 || run.dashCd > 0 || run.demo) return false;
+  run.dashCd = run.mods.dashCd;
+  p.dashT = TUNE.dashTime;
+  p.dashGrace = TUNE.dashTime + TUNE.dashGrace;
+  emit(run, 'dash');
+  burst(run.fx, p.x, p.y, '125,249,255', 14, 180, 3);
+  fxRing(run.fx, p.x, p.y, '125,249,255', 36, 0.25, 3);
+  return true;
 }
 
 function segDist(px, py, x1, y1, x2, y2) {
@@ -227,6 +254,7 @@ function checkOverdrive(run) {
 
 function contact(run, h) {
   const p = run.player, fx = run.fx;
+  if (p.dashGrace > 0 && run.od <= 0) { h.close = true; h.dashed = true; return; }
   h.hit = true; h.close = false;
   if (run.od > 0) { if (h.kind === 'body') smash(run, h); return; }
   if (p.inv > 0) return;

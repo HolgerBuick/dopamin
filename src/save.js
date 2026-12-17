@@ -6,6 +6,7 @@ export const newSave = () => ({
   v: 2, crystals: 0, meta: {}, runs: 0,
   best: { score: 0, combo: 0, time: 0, level: 0 },
   sound: true, music: true, vibrate: true,
+  playerId: '', name: '', daily: { day: '', best: 0 }, duels: { won: 0, played: 0 },
 });
 
 export function loadSave(store = globalThis.localStorage) {
@@ -17,7 +18,7 @@ export function loadSave(store = globalThis.localStorage) {
     try { const old = JSON.parse(store?.getItem('dopamin.save') || 'null'); if (old?.total) s.crystals = Math.min(300, Math.floor(old.total / 100)); } catch {}
   }
   const base = newSave();
-  return { ...base, ...s, best: { ...base.best, ...s.best }, meta: { ...s.meta } };
+  return { ...base, ...s, best: { ...base.best, ...s.best }, meta: { ...s.meta }, daily: { ...base.daily, ...s.daily }, duels: { ...base.duels, ...s.duels } };
 }
 
 export function writeSave(s, store = globalThis.localStorage) {

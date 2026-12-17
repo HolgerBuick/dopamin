@@ -1,0 +1,27 @@
+# The game server (leaderboard, duels, and the game itself) + Caddy for HTTPS.
+# Needs a .env file next to this one with DOMAIN=<your domain> (see docs/OPERATIONS.md).
+services:
+  game:
+    build: .
+    restart: unless-stopped
+    volumes:
+      - data:/data
+    # On a machine where another Caddy already uses ports 80/443 (e.g. the island game), start only this
+    # service and let that Caddy forward to it: docker compose up -d --build game (see docs/OPERATIONS.md)
+    ports:
+      - "127.0.0.1:${GAME_PORT:-3100}:3000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [game]
+
+volumes:
+  data:
+  caddy_data:

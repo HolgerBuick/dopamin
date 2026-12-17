@@ -187,3 +187,27 @@ test('all source files parse', () => {
     assert.equal(r.status, 0, f + ': ' + r.stderr);
   }
 });
+
+test('a dash passes through a hazard and counts as a close call; it has a cooldown', async () => {
+  const { dash } = await import('../src/game.js');
+  const run = quietRun();
+  const p = run.player;
+  p.dir = { x: 1, y: 0 };
+  run.hazards.push({ kind: 'body', type: 'drifter', x: p.x + 60, y: p.y, vx: 0, vy: 0, r: 14, ttl: 5 });
+  assert.ok(dash(run));
+  assert.equal(dash(run), false, 'cooldown');
+  tick(run, 0.5);
+  assert.equal(p.lives, 1);
+  assert.ok(!run.over);
+  assert.ok(p.x > run.W / 2 + 100, 'moved through');
+  assert.equal(run.near, 1);
+  assert.ok(run.out.some((e) => e.type === 'dash'));
+});
+
+test('an attack from the opponent starts that event', async () => {
+  const { startEvent } = await import('../src/game.js');
+  const run = quietRun();
+  startEvent(run, 'cage', true);
+  assert.equal(run.hazards.length, 4);
+  assert.ok(run.out.some((e) => e.type === 'event' && e.attacked && e.id === 'cage'));
+});

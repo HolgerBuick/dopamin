@@ -50,7 +50,8 @@ export function createRenderer(canvas, tr, probe) {
   const flicker = (p, time) => p.inv > 0 && Math.floor(time * 18) % 2 === 0;
   const bodyColor = (h, od) => (od ? COL.fragile : COL[h.type] || COL.drifter);
 
-  function draw(run, { time = 0, pulse = 0, hud = false } = {}) {
+  // ghost: the duel opponent { x, y (0..1 of the screen), name, s (score), od } or null
+  function draw(run, { time = 0, pulse = 0, hud = false, ghost = null } = {}) {
     const fx = run.fx, od = run.od > 0;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.lineCap = 'round';
@@ -66,6 +67,7 @@ export function createRenderer(canvas, tr, probe) {
     ctx.globalCompositeOperation = 'lighter';
     for (const s of run.sparks) if (!blink(s)) g(s.gold ? COL.gold : COL.spark, s.x, s.y, (s.gold ? 30 : 18) * Math.min(1, s.born * 5), 0.9);
     for (const h of run.hazards) hazardGlow(h, od);
+    if (ghost) g(ghost.od ? COL.od : '255,90,200', ghost.x * W, ghost.y * H, 34, 0.55);
     if (!run.demo) playerGlow(run, time);
     for (const q of fx.parts) { ctx.globalAlpha = Math.max(0, q.life / q.max); ctx.fillStyle = `rgb(${q.color})`; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); }
     ctx.globalAlpha = 1;
@@ -75,12 +77,19 @@ export function createRenderer(canvas, tr, probe) {
     ctx.globalCompositeOperation = 'source-over';
     for (const s of run.sparks) if (!blink(s)) diamond(s);
     for (const h of run.hazards) hazardShape(h, od, time);
+    if (ghost) {
+      const gx = ghost.x * W, gy = ghost.y * H;
+      ctx.globalAlpha = 0.6; ctx.fillStyle = '#ffb3ec';
+      ctx.beginPath(); ctx.arc(gx, gy, 8, 0, TAU); ctx.fill();
+      ctx.font = '800 11px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText(ghost.name, gx, gy - 16);
+      ctx.globalAlpha = 1;
+    }
     if (!run.demo) playerShape(run, time);
     texts(fx);
     ctx.restore();
 
     overlays(run, time);
-    if (hud) drawHud(run, time);
+    if (hud) drawHud(run, time, ghost);
   }
 
   function grid(time, pulse, od, hue) {
@@ -155,6 +164,11 @@ export function createRenderer(canvas, tr, probe) {
     ctx.fillStyle = '#fff';
     ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (run.od > 0 ? 1.25 : 1), 0, TAU); ctx.fill();
     for (let i = 0; i < p.shield; i++) circle(p.x, p.y, p.r + 7 + i * 5, `rgba(${COL.player},0.85)`, 2);
+    // dash recharging: a thin arc that closes when the dash is ready again
+    if (run.dashCd > 0) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 4, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - run.dashCd / run.mods.dashCd)); ctx.stroke();
+    }
     ctx.globalAlpha = 1;
   }
 
@@ -185,7 +199,7 @@ export function createRenderer(canvas, tr, probe) {
     if (fx.flash > 0) { ctx.fillStyle = `rgba(${fx.flashColor},${fx.flash * 0.45})`; ctx.fillRect(0, 0, W, H); }
   }
 
-  function drawHud(run, time) {
+  function drawHud(run, time, ghost) {
     const p = run.player, m = run.mods, y = top, font = 'system-ui,sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(0, y, W, 4);
     ctx.fillStyle = `rgb(${COL.spark})`; ctx.fillRect(0, y, W * Math.min(1, run.xp / run.xpNext), 4);
@@ -202,6 +216,10 @@ export function createRenderer(canvas, tr, probe) {
       ctx.fillRect(14, y + 67, ctx.measureText(txt).width * Math.max(0, run.comboT / m.comboWin), 3);
     }
 
+    if (ghost) {
+      ctx.textAlign = 'center'; ctx.font = `800 14px ${font}`; ctx.fillStyle = '#ff8ad8';
+      ctx.fillText(`⚔ ${ghost.name} · ${fmt(ghost.s)}`, W / 2, y + 30);
+    }
     // right side, below the pause button: level, shields, lives
     ctx.textAlign = 'right';
     let rx = W - 14;

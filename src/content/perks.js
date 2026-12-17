@@ -7,6 +7,7 @@ export const PERKS = [
   { id: 'adren', rarity: 'common', max: 5, icon: '💉', mod: (m) => { m.adren *= 1.25; } },
   { id: 'combo', rarity: 'common', max: 5, icon: '⛓️', mod: (m) => { m.comboWin += 0.6; } },
   { id: 'xp', rarity: 'common', max: 5, icon: '📈', mod: (m) => { m.xp *= 1.2; } },
+  { id: 'dash', rarity: 'common', max: 3, icon: '💨', mod: (m) => { m.dashCd *= 0.75; } },
   { id: 'shield', rarity: 'rare', max: 3, icon: '🛡️', mod: (m) => { m.shieldMax += 1; }, gain: (run) => { run.player.shield++; } },
   { id: 'gold', rarity: 'rare', max: 4, icon: '🌟', mod: (m) => { m.gold += 0.04; } },
   { id: 'od', rarity: 'rare', max: 4, icon: '⚡', mod: (m) => { m.odTime += 1.5; } },

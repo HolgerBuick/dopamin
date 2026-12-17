@@ -13,6 +13,7 @@ export const BASE = {
   shieldRegen: 18,  // seconds per recharged shield
   xp: 1,
   lives: 1,
+  dashCd: 2.4,      // seconds between dashes
   nova: 0, chain: 0, warp: 0, split: 0,  // epic perk switches
 };
 
@@ -31,4 +32,11 @@ export const TUNE = {
   slowScale: 0.3,
   odScale: 0.6,              // world speed during overdrive
   xpBase: 10, xpStep: 7,
+  dashTime: 0.13,            // a dash moves fast for this long ...
+  dashSpeed: 1100,           // ... at this speed (≈ 140 px)
+  dashGrace: 0.1,            // after the dash, hazards still pass through for this long
 };
+
+// Address of the game server for online features (leaderboard, duels), e.g. 'https://dopamin.example.org'.
+// Empty: the game uses the server that serves the page, if there is one; otherwise it plays offline.
+export const ONLINE_URL = '';
