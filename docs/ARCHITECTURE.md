@@ -20,7 +20,8 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 | `src/content/mutators.js` | Optional challenges before a run: `mod` + crystal `bonus` |
 | `src/content/achievements.js` | Lifetime trophies: `stat(save)`, `goal`, `reward`; `unlockAchievements(save)` |
 | `src/render.js` | Canvas drawing and the in-game HUD |
-| `src/audio.js` | WebAudio sound effects and the step-sequencer music (tempo follows intensity) |
+| `src/audio.js` | WebAudio sound effects; starts the music |
+| `src/music.js` | Adaptive music: synthesizer + step sequencer. Layers come in with the run's intensity, overdrive opens the filters, bosses get a darker progression, pause/level-up/death muffle it; a new song (key, progression, arpeggio, hook) every run |
 | `src/fx.js` | Particles, floating texts, rings, shake, flash (visual only, kept in `run.fx`) |
 | `src/i18n.js` | English + German texts |
 | `src/save.js` | localStorage progress (crystals, upgrades, records, lifetime stats, trophies, mutators, missions, streak, skins, options) |
@@ -93,6 +94,7 @@ after the daily reward and buying a skin). "Calm effects" (`save.calm`) tones do
 - **a mutator:** a row in `MUTATORS` (+ `mutators.<id>: [name, description]`).
 - **a trophy:** a row in `ACHIEVEMENTS` (+ `ach.<id>: [name, description with {n}]`). A new lifetime number goes
   into `save.stats` (newSave + it is merged on load) and is added up in `startDying` in main.js.
+- **a music layer or progression:** `playStep` in `music.js` decides what plays on each sixteenth (`heat` = intensity); progressions are in `PROGRESSIONS`. Check the cost with an OfflineAudioContext render – phones must keep up.
 - **a sound:** a function in `fx` in `audio.js`, called from `handleEvents` in `main.js`.
 - **a text:** both dictionaries in `i18n.js`.
 

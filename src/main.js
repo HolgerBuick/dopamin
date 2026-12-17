@@ -622,7 +622,9 @@ function frame(now) {
     demo.out.length = 0;
   }
   const inRun = shown === run && !!run;
-  audio.music(['play', 'levelup', 'pause'].includes(screen) ? 'run' : screen === 'dying' ? 'off' : 'menu', (run?.intensity ?? 1) + (run?.boss ? 0.6 : 0), !!(inRun && (run.od > 0 || run.boss)));
+  // the music muffles on the pause and level-up screens and fades out with a falling filter when you die
+  audio.music(['play', 'levelup', 'pause'].includes(screen) ? 'run' : screen === 'dying' ? 'dying' : 'menu', run?.intensity ?? 1,
+    { od: !!(inRun && run.od > 0), boss: !!(inRun && run.boss), muffle: screen === 'pause' ? 1 : screen === 'levelup' ? 0.45 : 0 });
   renderer.draw(shown, { time, pulse: audio.pulse(), hud: inRun && screen !== 'over' && screen !== 'dying', calm: save.calm });
   requestAnimationFrame(frame);
 }
@@ -637,7 +639,7 @@ window.__dopamin = { get run() { return run; }, get screen() { return screen; },
 // An installed app can stay open for days. When it comes back to the foreground (at most every 5 minutes) we
 // fetch the game's files fresh and compare them with what was loaded; if they differ the page reloads - at
 // once on the title screen, otherwise as soon as the player is back there (never in the middle of a run).
-const APP_FILES = ['index.html', 'styles.css', ...['audio', 'config', 'fx', 'game', 'i18n', 'main', 'render', 'rng', 'save', 'util'].map((n) => `src/${n}.js`),
+const APP_FILES = ['index.html', 'styles.css', ...['audio', 'config', 'fx', 'game', 'i18n', 'main', 'music', 'render', 'rng', 'save', 'util'].map((n) => `src/${n}.js`),
   ...['achievements', 'bosses', 'events', 'hazards', 'meta', 'missions', 'mutators', 'perks', 'skins', 'trails', 'chest'].map((n) => `src/content/${n}.js`)];
 let baseline = null, updatePending = false, lastCheck = 0;
 async function fingerprint() {
