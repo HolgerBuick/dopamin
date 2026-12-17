@@ -388,3 +388,11 @@ test('achievements unlock once, pay crystals and all have texts', async () => {
     assert.ok(en.ach[a.id] && de.ach[a.id], a.id);
   }
 });
+
+test('the auto-update check lists every game file', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  for (const d of ['src', 'src/content']) for (const f of readdirSync(new URL(`../${d}/`, import.meta.url)).filter((x) => x.endsWith('.js'))) {
+    assert.ok(src.includes(`'${f.replace('.js', '')}'`), `${d}/${f} is checked for updates`);
+  }
+});

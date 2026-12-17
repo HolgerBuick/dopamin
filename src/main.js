@@ -79,6 +79,7 @@ function checkAchievements() {
 const OVERLAYS = ['title', 'levelup', 'pause', 'over', 'shop', 'ach'];
 function setScreen(name) {
   screen = name;
+  if (name === 'title') setTimeout(reloadIfIdle, 0);
   for (const s of OVERLAYS) show(s, s === name);
   show('pauseBtn', name === 'play');
   if (name !== 'play') show('hint', false);
@@ -525,5 +526,33 @@ requestAnimationFrame(frame);
 
 // Hooks for the browser test (tests/e2e.mjs).
 window.__dopamin = { get run() { return run; }, get screen() { return screen; }, save };
+
+// ---------- automatic updates ----------
+// An installed app can stay open for days. When it comes back to the foreground (at most every 5 minutes) we
+// fetch the game's files fresh and compare them with what was loaded; if they differ the page reloads - at
+// once on the title screen, otherwise as soon as the player is back there (never in the middle of a run).
+const APP_FILES = ['index.html', 'styles.css', ...['audio', 'config', 'fx', 'game', 'i18n', 'main', 'render', 'rng', 'save', 'util'].map((n) => `src/${n}.js`),
+  ...['achievements', 'bosses', 'events', 'hazards', 'meta', 'missions', 'mutators', 'perks', 'skins'].map((n) => `src/content/${n}.js`)];
+let baseline = null, updatePending = false, lastCheck = 0;
+async function fingerprint() {
+  const parts = await Promise.all(APP_FILES.map((f) => fetch(f, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''))));
+  let h = 0;
+  for (const c of parts.join('\u0000')) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
+  return h;
+}
+function reloadIfIdle() { if (updatePending && screen === 'title') location.reload(); }
+async function checkForUpdate() {
+  if (Date.now() - lastCheck < 300000 || !navigator.onLine) return;
+  lastCheck = Date.now();
+  try {
+    const fp = await fingerprint();
+    if (baseline === null) baseline = fp;
+    else if (fp !== baseline) { updatePending = true; reloadIfIdle(); }
+  } catch { /* offline: try again later */ }
+}
+if (location.protocol === 'https:' || location.hostname === 'localhost') {
+  checkForUpdate();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
+}
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -45,6 +45,13 @@ Three per day from `dailyMissions(day)` (seeded by the date). `createRun({ missi
 `checkMissions` in game.js emits `mission` as soon as `stat(run)` reaches the target, and main.js pays the reward
 at once and marks it done in the save.
 
+## Automatic updates
+
+`sw.js` is network-first with `cache: 'no-store'`, so every load gets the newest files. For an app that stays
+open, `main.js` fingerprints all game files (`APP_FILES`; a test checks the list is complete) when it returns to
+the foreground and reloads on the title screen if they changed - never during a run. A new file in `src/` must be
+added to `APP_FILES`.
+
 ## Legendary perks
 
 A legendary perk has `needs: [a, b]`. It never comes from the random pool (weight 0); as soon as both parts are
