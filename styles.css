@@ -5,7 +5,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; t
 #sa { position: fixed; top: 0; padding-top: env(safe-area-inset-top, 0px); visibility: hidden; pointer-events: none; }
 .hidden { display: none !important; }
 
-.screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+.screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px;
   padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)); text-align: center; overflow: auto; }
 #levelup, #pause, #over, #shop { background: rgba(8, 4, 18, 0.8); }
 #title { background: radial-gradient(circle at 50% 40%, rgba(255, 61, 139, 0.12), rgba(8, 4, 18, 0.55) 70%); }
@@ -90,23 +90,20 @@ button.install { background: linear-gradient(135deg, #1fa37a, #50ffc8); color: #
 #hint { position: fixed; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom)); text-align: center; font-weight: 800; color: #fff;
   text-shadow: 0 0 12px #000; pointer-events: none; animation: hint 6s ease-in forwards; }
 @keyframes hint { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
-input { font: inherit; font-size: 22px; font-weight: 800; text-align: center; color: var(--ink); background: #120a24; border: 2px solid #ffffff33;
-  border-radius: 14px; padding: 12px; width: min(300px, 100%); user-select: text; -webkit-user-select: text; }
-input:focus { outline: none; border-color: var(--pink); }
 .tabs { display: flex; gap: 8px; }
 .tabs button.on { background: var(--pink); border-color: transparent; }
-#boardList { list-style: none; padding: 0; margin: 0; width: min(380px, 100%); max-height: 60vh; overflow: auto; }
-#boardList li { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; padding: 9px 12px; border-radius: 12px; margin: 4px 0; background: var(--card); text-align: left; font-weight: 700; }
-#boardList li .r { color: var(--dim); }
-#boardList li:nth-child(1) .r { color: var(--gold); } #boardList li:nth-child(2) .r { color: #dfe6f0; } #boardList li:nth-child(3) .r { color: #e3a06b; }
-#boardList li.me { background: linear-gradient(90deg, #5a1a46, var(--card)); border: 1px solid var(--pink); }
-#boardList li.note { display: block; text-align: center; background: none; color: var(--dim); }
-.col { display: flex; flex-direction: column; gap: 10px; align-items: center; }
-.row { display: flex; gap: 8px; align-items: center; }
-.row input { width: 130px; letter-spacing: 6px; text-transform: uppercase; }
-.status { font-weight: 800; min-height: 22px; color: var(--cyan); }
-.code { font-size: 56px; font-weight: 900; letter-spacing: 10px; color: var(--gold); text-shadow: 0 0 24px #ff9d00; }
-.rank { font-size: 20px; font-weight: 900; color: var(--cyan); min-height: 26px; text-shadow: 0 0 14px #00c8ff; }
-.duelres { font-size: 52px; font-weight: 900; animation: pop 0.5s; }
-.duelres.win { color: var(--gold); text-shadow: 0 0 30px #ff9d00; }
-.duelres.lose { color: #ff5070; text-shadow: 0 0 24px #ff0030; }
+
+.gift { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 16px; font-weight: 800;
+  background: linear-gradient(135deg, #5a2a08, #2a1238); border: 1px solid #ffb30066; box-shadow: 0 0 24px rgba(255, 157, 0, 0.35); animation: pop 0.5s; }
+.gift button { padding: 9px 14px; background: linear-gradient(135deg, #ffd23f, #ff9d00); color: #2a1300; border: none; }
+.missions { width: min(340px, 100%); background: rgba(29, 18, 56, 0.85); border-radius: 16px; padding: 8px 12px; text-align: left; }
+.mtitle { font-size: 12px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: var(--dim); margin-bottom: 2px; }
+#missionList { list-style: none; margin: 0; padding: 0; }
+#missionList li { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; padding: 4px 0; font-size: 14px; font-weight: 700; align-items: center; }
+#missionList li .rw { color: var(--mint); font-size: 13px; }
+#missionList li.done { color: var(--dim); }
+#missionList li.done .tx { text-decoration: line-through; }
+.omissions { color: var(--mint); font-weight: 800; min-height: 0; }
+.swatch { width: 40px; height: 40px; border-radius: 50%; flex: none; box-shadow: 0 0 14px 4px var(--c); background: radial-gradient(circle, #fff 0 30%, var(--c) 31%); }
+.swatch.rainbow { background: conic-gradient(#ff3d3d, #ffd23f, #50ff7a, #3dc8ff, #a03dff, #ff3d8b, #ff3d3d); box-shadow: 0 0 14px 4px #ff3d8b88; }
+.mrow button.on { background: var(--mint); color: #072018; border: none; }

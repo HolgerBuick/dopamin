@@ -1,0 +1,40 @@
+import { laser } from './hazards.js';
+
+// Bosses appear every few minutes (TUNE.bossFirst / bossEvery). They fire patterns in turn; you hurt them by
+// dashing into them (1 damage) or ramming them in overdrive (2). Text: bosses.<id> in i18n.js.
+// hp grows with every boss of the run (see spawnBoss in game.js).
+export const BOSSES = [
+  { id: 'warden', color: '200,70,255', hp: 6, patterns: ['ring', 'aimed', 'ring', 'aimed'] },
+  { id: 'spinner', color: '255,70,160', hp: 7, patterns: ['spiral', 'ring', 'aimed', 'spiral'] },
+  { id: 'hydra', color: '255,130,40', hp: 8, patterns: ['aimed', 'lasers', 'ring', 'spiral'] },
+];
+
+const TAU = Math.PI * 2;
+
+// api.bullet(x, y, angle, speed), api.add(hazard), api.later(seconds, fn)
+export const PATTERNS = {
+  // a ring of bullets with a gap to slip through
+  ring(run, b, rng, api) {
+    const n = 16, gap = rng.int(0, n - 1), off = rng() * TAU;
+    for (let i = 0; i < n; i++) if (i !== gap && i !== (gap + 1) % n) api.bullet(b.x, b.y, off + (i * TAU) / n, 150 * run.speedF);
+  },
+  // three quick fans of three bullets at the player
+  aimed(run, b, rng, api) {
+    for (let k = 0; k < 3; k++) api.later(k * 0.28, () => {
+      const p = run.player, a = Math.atan2(p.y - b.y, p.x - b.x);
+      for (const s of [-0.22, 0, 0.22]) api.bullet(b.x, b.y, a + s, 230 * run.speedF);
+    });
+  },
+  // two arms turning around the boss
+  spiral(run, b, rng, api) {
+    const dir = rng() < 0.5 ? 1 : -1, start = rng() * TAU;
+    for (let k = 0; k < 22; k++) api.later(k * 0.09, () => {
+      const a = start + dir * k * 0.42;
+      api.bullet(b.x, b.y, a, 165 * run.speedF);
+      api.bullet(b.x, b.y, a + Math.PI, 165 * run.speedF);
+    });
+  },
+  lasers(run, b, rng, api) {
+    for (let k = 0; k < 3; k++) api.later(k * 0.6, () => api.add({ ...laser(run, rng), type: 'laser' }));
+  },
+};

@@ -2,14 +2,16 @@
 // Glows are pre-rendered sprites drawn additively ('lighter'): cheap enough for phones.
 import { fmt } from './util.js';
 import { multiplier } from './game.js';
+import { SKINS } from './content/skins.js';
 
 const TAU = Math.PI * 2;
 const COL = {
   player: '125,249,255', od: '255,214,120', spark: '80,255,200', gold: '255,210,63',
   drifter: '255,55,85', swarm: '255,90,90', chaser: '255,140,40', giant: '190,70,255',
-  laser: '255,50,80', ring: '255,60,140', fragile: '130,180,255',
+  laser: '255,50,80', ring: '255,60,140', fragile: '130,180,255', bullet: '255,90,200',
 };
 const easeOut = (k) => 1 - (1 - k) * (1 - k);
+const DEFAULT_SKIN = SKINS[0];
 
 export function createRenderer(canvas, tr, probe) {
   const ctx = canvas.getContext('2d');
@@ -50,8 +52,8 @@ export function createRenderer(canvas, tr, probe) {
   const flicker = (p, time) => p.inv > 0 && Math.floor(time * 18) % 2 === 0;
   const bodyColor = (h, od) => (od ? COL.fragile : COL[h.type] || COL.drifter);
 
-  // ghost: the duel opponent { x, y (0..1 of the screen), name, s (score), od } or null
-  function draw(run, { time = 0, pulse = 0, hud = false, ghost = null } = {}) {
+  // run.skin (from content/skins.js) decides how the player looks.
+  function draw(run, { time = 0, pulse = 0, hud = false } = {}) {
     const fx = run.fx, od = run.od > 0;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.lineCap = 'round';
@@ -67,7 +69,7 @@ export function createRenderer(canvas, tr, probe) {
     ctx.globalCompositeOperation = 'lighter';
     for (const s of run.sparks) if (!blink(s)) g(s.gold ? COL.gold : COL.spark, s.x, s.y, (s.gold ? 30 : 18) * Math.min(1, s.born * 5), 0.9);
     for (const h of run.hazards) hazardGlow(h, od);
-    if (ghost) g(ghost.od ? COL.od : '255,90,200', ghost.x * W, ghost.y * H, 34, 0.55);
+    if (run.boss) g(run.boss.def.color, run.boss.x, run.boss.y, run.boss.r * 2.6, run.boss.hurt > 0 ? 1 : 0.7);
     if (!run.demo) playerGlow(run, time);
     for (const q of fx.parts) { ctx.globalAlpha = Math.max(0, q.life / q.max); ctx.fillStyle = `rgb(${q.color})`; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); }
     ctx.globalAlpha = 1;
@@ -77,19 +79,13 @@ export function createRenderer(canvas, tr, probe) {
     ctx.globalCompositeOperation = 'source-over';
     for (const s of run.sparks) if (!blink(s)) diamond(s);
     for (const h of run.hazards) hazardShape(h, od, time);
-    if (ghost) {
-      const gx = ghost.x * W, gy = ghost.y * H;
-      ctx.globalAlpha = 0.6; ctx.fillStyle = '#ffb3ec';
-      ctx.beginPath(); ctx.arc(gx, gy, 8, 0, TAU); ctx.fill();
-      ctx.font = '800 11px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText(ghost.name, gx, gy - 16);
-      ctx.globalAlpha = 1;
-    }
+    if (run.boss) bossShape(run, run.boss, time);
     if (!run.demo) playerShape(run, time);
     texts(fx);
     ctx.restore();
 
     overlays(run, time);
-    if (hud) drawHud(run, time, ghost);
+    if (hud) drawHud(run, time);
   }
 
   function grid(time, pulse, od, hue) {
@@ -151,9 +147,21 @@ export function createRenderer(canvas, tr, probe) {
     }
   }
 
+  function skinColor(skin, time, i = 0) {
+    if (!skin.rainbow) return skin.glow;
+    const h = ((time * 120 + i * 25) % 360) / 60, x = Math.round(255 * (1 - Math.abs((h % 2) - 1)));
+    const rgb = [[255, x, 0], [x, 255, 0], [0, 255, x], [0, x, 255], [x, 0, 255], [255, 0, x]][Math.floor(h) % 6];
+    return rgb.join(',');
+  }
+
   function playerGlow(run, time) {
-    const p = run.player, c = run.od > 0 ? COL.od : COL.player, tr = p.trail, n = tr.length / 2;
-    for (let i = 0; i < n; i++) g(c, tr[i * 2], tr[i * 2 + 1], p.r * (0.6 + (i / n) * 1.4), (i / n) * 0.35);
+    const p = run.player, skin = run.skin || DEFAULT_SKIN, tr = p.trail, n = tr.length / 2;
+    const c = run.od > 0 ? COL.od : skinColor(skin, time);
+    for (let i = 0; i < n; i++) {
+      const x = tr[i * 2], y = tr[i * 2 + 1];
+      g(run.od > 0 ? c : skinColor(skin, time, n - i), x, y, p.r * (0.6 + (i / n) * 1.4), (i / n) * 0.35);
+      if (skin.sparkle && i % 3 === 0 && Math.random() < 0.5) { ctx.fillStyle = '#fff'; ctx.fillRect(x + (Math.random() - 0.5) * 14, y + (Math.random() - 0.5) * 14, 2, 2); }
+    }
     g(c, p.x, p.y, run.od > 0 ? 70 + Math.sin(time * 20) * 8 : 40, flicker(p, time) ? 0.4 : 1);
   }
 
@@ -161,7 +169,7 @@ export function createRenderer(canvas, tr, probe) {
     const p = run.player;
     if (run.over) return;
     ctx.globalAlpha = flicker(p, time) ? 0.35 : 1;
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = (run.skin || DEFAULT_SKIN).core;
     ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (run.od > 0 ? 1.25 : 1), 0, TAU); ctx.fill();
     for (let i = 0; i < p.shield; i++) circle(p.x, p.y, p.r + 7 + i * 5, `rgba(${COL.player},0.85)`, 2);
     // dash recharging: a thin arc that closes when the dash is ready again
@@ -199,7 +207,7 @@ export function createRenderer(canvas, tr, probe) {
     if (fx.flash > 0) { ctx.fillStyle = `rgba(${fx.flashColor},${fx.flash * 0.45})`; ctx.fillRect(0, 0, W, H); }
   }
 
-  function drawHud(run, time, ghost) {
+  function drawHud(run, time) {
     const p = run.player, m = run.mods, y = top, font = 'system-ui,sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(0, y, W, 4);
     ctx.fillStyle = `rgb(${COL.spark})`; ctx.fillRect(0, y, W * Math.min(1, run.xp / run.xpNext), 4);
@@ -216,10 +224,6 @@ export function createRenderer(canvas, tr, probe) {
       ctx.fillRect(14, y + 67, ctx.measureText(txt).width * Math.max(0, run.comboT / m.comboWin), 3);
     }
 
-    if (ghost) {
-      ctx.textAlign = 'center'; ctx.font = `800 14px ${font}`; ctx.fillStyle = '#ff8ad8';
-      ctx.fillText(`⚔ ${ghost.name} · ${fmt(ghost.s)}`, W / 2, y + 30);
-    }
     // right side, below the pause button: level, shields, lives
     ctx.textAlign = 'right';
     let rx = W - 14;
@@ -242,6 +246,34 @@ export function createRenderer(canvas, tr, probe) {
     }
     ctx.font = `800 9px ${font}`; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,0.9)';
     ctx.fillText(tr(od ? 'overdriveBar' : 'adrenaline'), W / 2, by + 10);
+
+    const b = run.boss;
+    if (b && b.phase !== 'leave') {
+      const yy = by + 22, k = Math.max(0, b.hp / b.maxHp);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)'; roundRect(bx, yy, bw, 10, 5); ctx.fill();
+      ctx.fillStyle = b.hurt > 0 ? '#ffffff' : `rgb(${b.def.color})`; roundRect(bx, yy, Math.max(10, bw * k), 10, 5); ctx.fill();
+      ctx.font = `900 11px ${font}`; ctx.fillStyle = '#fff';
+      ctx.fillText(`${tr('bosses.' + b.def.id)} · ${Math.ceil(b.life)}s`, W / 2, yy + 24);
+    }
+  }
+
+  // A big spiky core with an eye that follows the player; flashes white when hit.
+  function bossShape(run, b, time) {
+    const p = run.player, c = b.hurt > 0 ? '255,255,255' : b.def.color;
+    ctx.fillStyle = `rgb(${c})`;
+    ctx.beginPath();
+    for (let i = 0; i < 24; i++) {
+      const a = b.spin + (i * TAU) / 24, rr = b.r * (i % 2 ? 0.82 : 1.12 + 0.06 * Math.sin(time * 8 + i));
+      ctx[i ? 'lineTo' : 'moveTo'](b.x + Math.cos(a) * rr, b.y + Math.sin(a) * rr);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#1a0614'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.6, 0, TAU); ctx.fill();
+    const a = Math.atan2(p.y - b.y, p.x - b.x), pr = b.r * 0.22;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(b.x + Math.cos(a) * b.r * 0.25, b.y + Math.sin(a) * b.r * 0.25, pr, 0, TAU); ctx.fill();
+    // remaining health as a ring
+    circle(b.x, b.y, b.r + 10, 'rgba(255,255,255,0.15)', 3);
+    ctx.strokeStyle = `rgba(${b.def.color},0.9)`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 10, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0, b.hp / b.maxHp)); ctx.stroke();
   }
 
   return { resize, draw, size: () => ({ W, H }) };

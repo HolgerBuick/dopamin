@@ -158,6 +158,23 @@ test('meta upgrades cost crystals and change the start', () => {
   assert.equal(createRun({ meta: { heart: 1 } }).player.lives, 2);
 });
 
+test('old online saves lose their online fields; skins and missions are filled in', () => {
+  const mem = new Map([['dopamin.v2', JSON.stringify({ v: 2, crystals: 7, name: 'X', playerId: 'abc', duels: { won: 1 } })]]);
+  const s = loadSave({ getItem: (k) => mem.get(k) ?? null });
+  assert.equal(s.crystals, 7);
+  assert.equal(s.name, undefined);
+  assert.equal(s.playerId, undefined);
+  assert.deepEqual(s.skins, ['classic']);
+  assert.equal(s.skin, 'classic');
+  assert.deepEqual(s.streak, { last: '', n: 0 });
+});
+
+test('every skin has a colour and a text, and the first one is free', async () => {
+  const { SKINS } = await import('../src/content/skins.js');
+  assert.equal(SKINS[0].cost, 0);
+  for (const sk of SKINS) { assert.match(sk.glow, /^\d+,\d+,\d+$/); assert.ok(en.skins[sk.id] && de.skins[sk.id]); }
+});
+
 test('saves load, fill in new fields and survive garbage', () => {
   const mem = new Map();
   const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
@@ -172,12 +189,16 @@ test('saves load, fill in new fields and survive garbage', () => {
   assert.equal(loadSave(store).crystals, 0);
 });
 
-test('English and German have the same texts, and every perk, upgrade and event has one', () => {
+test('English and German have the same texts, and every perk, upgrade, event, boss and mission has one', async () => {
   const keys = (o, pre = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? keys(v, pre + k + '.') : [pre + k])).sort();
   assert.deepEqual(keys(de), keys(en));
   for (const p of PERKS) assert.ok(en.perks[p.id], p.id);
   for (const u of META) assert.ok(en.meta[u.id], u.id);
   for (const e of EVENTS) assert.ok(en.events[e.id], e.id);
+  const { BOSSES } = await import('../src/content/bosses.js');
+  const { MISSIONS } = await import('../src/content/missions.js');
+  for (const b of BOSSES) assert.ok(en.bosses[b.id], b.id);
+  for (const m of MISSIONS) assert.ok(en.missions[m.id].includes('{n}'), m.id);
 });
 
 test('all source files parse', () => {
@@ -204,10 +225,97 @@ test('a dash passes through a hazard and counts as a close call; it has a cooldo
   assert.ok(run.out.some((e) => e.type === 'dash'));
 });
 
-test('an attack from the opponent starts that event', async () => {
+test('an event can be started on purpose', async () => {
   const { startEvent } = await import('../src/game.js');
   const run = quietRun();
-  startEvent(run, 'cage', true);
+  startEvent(run, 'cage');
   assert.equal(run.hazards.length, 4);
-  assert.ok(run.out.some((e) => e.type === 'event' && e.attacked && e.id === 'cage'));
+  assert.ok(run.out.some((e) => e.type === 'event' && e.id === 'cage'));
+});
+
+test('a boss comes, fires, can be beaten by dashing into it and pays out', async () => {
+  const { spawnBoss, dash } = await import('../src/game.js');
+  const run = quietRun();
+  run.player.lives = 99;
+  const b = spawnBoss(run);
+  assert.ok(run.out.some((e) => e.type === 'boss'));
+  tick(run, 2);
+  assert.equal(b.phase, 'fight');
+  tick(run, 2.5);
+  assert.ok(run.hazards.some((h) => h.type === 'bullet'), 'it shoots');
+  const hp = b.hp;
+  // dash into it
+  const p = run.player;
+  run.hazards = [];
+  p.x = p.tx = b.x; p.y = p.ty = b.y + 70; p.dir = { x: 0, y: -1 }; p.inv = 0;
+  assert.ok(dash(run));
+  tick(run, 0.3);
+  assert.equal(b.hp, hp - 1, 'dash hurts the boss');
+  assert.equal(run.player.lives, 99, 'and not the player');
+  assert.ok(Math.hypot(p.x - b.x, p.y - b.y) > b.r + p.r, 'bounced off');
+  // overdrive ramming does the rest
+  for (let i = 0; i < 50 && run.boss; i++) {
+    run.od = 3; run.hazards = [];
+    p.x = p.tx = run.boss.x; p.y = p.ty = run.boss.y + 40;
+    tick(run, 0.6);
+  }
+  assert.equal(run.boss, null);
+  assert.equal(run.bossKills, 1);
+  assert.ok(run.out.some((e) => e.type === 'bossDown'));
+  assert.ok(run.sparks.length >= 10, 'drops sparks');
+});
+
+test('touching a boss without dash or overdrive hurts; an unbeaten boss escapes', async () => {
+  const { spawnBoss } = await import('../src/game.js');
+  const run = quietRun();
+  run.player.lives = 5;
+  const b = spawnBoss(run);
+  tick(run, 2);
+  run.hazards = [];
+  const p = run.player;
+  p.x = p.tx = b.x; p.y = p.ty = b.y;
+  step(run, 1 / 60);
+  assert.equal(p.lives, 4);
+  b.life = 0.1;
+  tick(run, 2);
+  assert.equal(run.boss, null);
+  assert.ok(run.out.some((e) => e.type === 'bossGone'));
+  assert.equal(run.bossKills, 0);
+});
+
+test('daily missions: three per day, same for everyone, checked during the run', async () => {
+  const { dailyMissions, MISSION_BY_ID } = await import('../src/content/missions.js');
+  const a = dailyMissions('2026-12-17');
+  assert.equal(a.length, 3);
+  assert.deepEqual(a, dailyMissions('2026-12-17'));
+  assert.equal(new Set(a.map((m) => m.id)).size, 3);
+  assert.deepEqual(a.map((m) => m.tier), [0, 1, 2]);
+  for (const m of a) assert.ok(MISSION_BY_ID[m.id].tiers[m.tier] === m.target);
+  const days = new Set(Array.from({ length: 10 }, (_, i) => dailyMissions(`2026-12-${10 + i}`).map((m) => m.id).join()));
+  assert.ok(days.size > 5, 'they change from day to day');
+  const run = quietRun({ missions: [{ id: 'near', target: 1, index: 0 }, { id: 'score', target: 1e9, index: 1 }] });
+  const p = run.player;
+  run.hazards.push({ kind: 'body', type: 'drifter', x: p.x - 150, y: p.y + 32, vx: 300, vy: 0, r: 12, ttl: 5 });
+  tick(run, 2);
+  const ev = run.out.filter((e) => e.type === 'mission');
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0].mission.index, 0);
+});
+
+test('the stats missions read are counted', async () => {
+  const { dash } = await import('../src/game.js');
+  const run = quietRun();
+  const p = run.player;
+  run.sparks.push({ x: p.x, y: p.y, vx: 0, vy: 0, gold: true, life: 5, rot: 0, born: 1 });
+  p.dir = { x: 1, y: 0 };
+  run.hazards.push({ kind: 'body', type: 'drifter', x: p.x + 60, y: p.y, vx: 0, vy: 0, r: 14, ttl: 5 });
+  run.mods.gold = 0;
+  dash(run);
+  tick(run, 0.6);
+  run.adren = 0.99;
+  run.sparks.push({ x: p.x, y: p.y, vx: 0, vy: 0, gold: false, life: 5, rot: 0, born: 1 });
+  tick(run, 0.2);
+  assert.equal(run.goldGot, 1);
+  assert.equal(run.dashNear, 1);
+  assert.equal(run.odCount, 1);
 });

@@ -4,6 +4,8 @@ import { BASE, TUNE } from './config.js';
 import { PERKS, PERK_BY_ID, RARITY_WEIGHT } from './content/perks.js';
 import { HAZARDS, HAZARD_BY_ID } from './content/hazards.js';
 import { EVENTS } from './content/events.js';
+import { BOSSES, PATTERNS } from './content/bosses.js';
+import { MISSION_BY_ID } from './content/missions.js';
 import { META } from './content/meta.js';
 import { makeRng } from './rng.js';
 import { newFx, updateFx, burst, text, ring as fxRing, flash } from './fx.js';
@@ -12,14 +14,17 @@ import { clamp } from './util.js';
 export const MILESTONES = [10, 25, 50, 100, 200];
 export const xpFor = (l) => Math.round(TUNE.xpBase + TUNE.xpStep * (l - 1) + 0.8 * (l - 1) ** 2);
 export const multiplier = (run) => (1 + Math.min(run.combo, 180) * 0.05) * (run.od > 0 ? 2 : 1);
-export const crystalsFor = (run) => Math.floor(run.score / 150) + run.level * 2 + Math.floor(run.near / 2);
+export const crystalsFor = (run) => Math.floor(run.score / 150) + run.level * 2 + Math.floor(run.near / 2) + run.bossKills * 15;
 
 const emit = (run, type, data = {}) => run.out.push({ type, ...data });
 
-export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo = false } = {}) {
+// missions: today's missions not yet done ({ id, target, ... }); they are checked during the run.
+export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo = false, missions = [] } = {}) {
   const run = {
     W, H, demo, meta, rng: makeRng(seed), t: 0,
     score: 0, combo: 0, comboT: 0, maxCombo: 0, lastMs: 0, near: 0, smashed: 0, sparksGot: 0,
+    goldGot: 0, odCount: 0, dashNear: 0, bossKills: 0, bossN: 0, boss: null, bossT: TUNE.bossFirst,
+    missions: missions.map((m) => ({ ...m, done: false })),
     xp: 0, level: 1, xpNext: xpFor(1), pendingLevels: 0, rerolls: meta.reroll || 0,
     adren: 0, od: 0, slow: 0, hitstop: 0, intensity: 1, speedF: 1,
     perks: {}, mods: null, keys: { x: 0, y: 0 },
@@ -75,16 +80,18 @@ export function step(run, dt) {
   run.hzT -= wdt;
   if (run.hzT <= 0) {
     run.hzT = Math.max(TUNE.minHazardEvery, TUNE.hazardEvery / Math.pow(run.intensity, 0.9)) * rng.range(0.7, 1.3);
-    if (run.hazards.length < 60) spawnHazard(run);
+    if (run.hazards.length < 60 && (!run.boss || rng() < 0.3)) spawnHazard(run); // calmer during a boss
   }
   run.spT -= wdt;
   if (run.spT <= 0) {
     run.spT = TUNE.sparkEvery * rng.range(0.6, 1.4);
     if (run.sparks.length < TUNE.maxSparks) addSpark(run, rng.range(30, run.W - 30), rng.range(110, run.H - 60));
   }
-  if (!run.demo) {
+  if (!run.demo && !run.boss) {
     run.evT -= wdt;
     if (run.evT <= 0) { run.evT = TUNE.eventEvery; startEvent(run); }
+    run.bossT -= wdt;
+    if (run.bossT <= 0) spawnBoss(run);
   }
   for (let i = run.queue.length - 1; i >= 0; i--) {
     if (run.queue[i].at <= run.t) run.queue.splice(i, 1)[0].fn(run);
@@ -92,8 +99,16 @@ export function step(run, dt) {
 
   for (const h of run.hazards) updateHazard(run, h, wdt);
   run.hazards = run.hazards.filter((h) => !h.dead);
+  if (run.boss) updateBoss(run, run.boss, wdt);
   for (const s of run.sparks) updateSpark(run, s, dt, wdt);
   run.sparks = run.sparks.filter((s) => !s.dead);
+  checkMissions(run);
+}
+
+function checkMissions(run) {
+  for (const m of run.missions) {
+    if (!m.done && MISSION_BY_ID[m.id].stat(run) >= m.target) { m.done = true; emit(run, 'mission', { mission: m }); }
+  }
 }
 
 function movePlayer(run, dt) {
@@ -131,17 +146,18 @@ function addHazard(run, h) {
 }
 
 const eventApi = (run) => ({
+  bullet: (x, y, a, speed) => addHazard(run, { kind: 'body', type: 'bullet', x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 7, ttl: 9, entered: true }),
   add: (h) => addHazard(run, h),
   spark: (x, y, gold) => addSpark(run, x, y, gold),
   later: (s, fn) => run.queue.push({ at: run.t + s, fn }),
 });
 
-// `id` starts a certain event (e.g. an attack from the duel opponent, then `attacked` is true).
-export function startEvent(run, id, attacked = false) {
+// `id` starts a certain event; without it one is chosen at random.
+export function startEvent(run, id) {
   const pool = EVENTS.filter((e) => run.t >= e.from);
   const ev = id ? EVENTS.find((e) => e.id === id) : pool.length && run.rng.weighted(pool, (e) => e.weight);
   if (!ev || run.over) return;
-  emit(run, 'event', { id: ev.id, attacked });
+  emit(run, 'event', { id: ev.id });
   ev.run(run, run.rng, eventApi(run));
 }
 
@@ -205,7 +221,7 @@ function updateHazard(run, h, dt) {
 
 // A close call counts when a hazard was near and is gone again without touching.
 function finishClose(run, h) {
-  if (h.close && !h.hit && !h.nearDone && !run.over && !run.demo) { h.nearDone = true; nearMiss(run, h); }
+  if (h.close && !h.hit && !h.nearDone && !run.over && !run.demo) { h.nearDone = true; if (h.dashed) run.dashNear++; nearMiss(run, h); }
   h.close = false;
 }
 
@@ -245,6 +261,7 @@ function checkOverdrive(run) {
   const p = run.player;
   run.adren = 0;
   run.od = run.mods.odTime;
+  run.odCount++;
   emit(run, 'od');
   flash(run.fx, '255,214,120', 0.7);
   run.fx.shake = Math.max(run.fx.shake, 14);
@@ -258,8 +275,14 @@ function contact(run, h) {
   h.hit = true; h.close = false;
   if (run.od > 0) { if (h.kind === 'body') smash(run, h); return; }
   if (p.inv > 0) return;
-  run.hitstop = 0.09;
   if (h.kind === 'body') { h.dead = true; burst(fx, h.x, h.y, '255,55,85', 20, 300, 3); }
+  hurtPlayer(run);
+}
+
+// The player is hit: the shield takes it, else a life.
+function hurtPlayer(run) {
+  const p = run.player, fx = run.fx;
+  run.hitstop = 0.09;
   if (p.shield > 0) {
     p.shield--;
     p.inv = 1.2;
@@ -312,13 +335,94 @@ function nova(run) {
 function die(run) {
   const p = run.player;
   run.over = true;
-  run.result = { score: run.score, time: run.t, level: run.level, maxCombo: run.maxCombo, near: run.near, smashed: run.smashed, crystals: crystalsFor(run) };
+  checkMissions(run);
+  run.result = { score: run.score, time: run.t, level: run.level, maxCombo: run.maxCombo, near: run.near, smashed: run.smashed, bossKills: run.bossKills, crystals: crystalsFor(run) };
   burst(run.fx, p.x, p.y, '255,255,255', 60, 500, 4);
   burst(run.fx, p.x, p.y, '125,249,255', 60, 300, 3);
   fxRing(run.fx, p.x, p.y, '255,30,60', 400, 1, 16);
   flash(run.fx, '255,30,60', 0.8);
   run.fx.shake = 30;
   emit(run, 'death');
+}
+
+// ---------- bosses ----------
+export function spawnBoss(run) {
+  const def = BOSSES[run.bossN % BOSSES.length], n = run.bossN++;
+  const hp = def.hp + n * 3;
+  run.boss = { def, x: run.W / 2, y: -60, r: 42, hp, maxHp: hp, t: 0, patT: 2, pi: 0, inv: 0, hurt: 0, spin: 0, phase: 'enter', life: TUNE.bossTime };
+  emit(run, 'boss', { id: def.id });
+  flash(run.fx, def.color, 0.4);
+  run.fx.shake = Math.max(run.fx.shake, 12);
+  return run.boss;
+}
+
+function updateBoss(run, b, dt) {
+  const p = run.player;
+  b.t += dt; b.spin += dt * 1.5;
+  if (b.inv > 0) b.inv -= dt;
+  if (b.hurt > 0) b.hurt -= dt;
+  if (b.phase === 'enter') {
+    b.y += (run.H * 0.22 - b.y) * Math.min(1, dt * 2.5);
+    if (b.t > 1.6) { b.phase = 'fight'; b.t = 0; }
+    return;
+  }
+  if (b.phase === 'leave') {
+    b.y -= 260 * dt;
+    if (b.y < -80) { run.boss = null; run.bossT = TUNE.bossEvery; }
+    return;
+  }
+  b.x = run.W / 2 + Math.sin(b.t * 0.6) * run.W * 0.28;
+  b.y = run.H * 0.22 + Math.sin(b.t * 1.1) * 30;
+  b.life -= dt;
+  if (b.life <= 0) { b.phase = 'leave'; emit(run, 'bossGone'); return; }
+  b.patT -= dt;
+  if (b.patT <= 0) {
+    PATTERNS[b.def.patterns[b.pi % b.def.patterns.length]](run, b, run.rng, eventApi(run));
+    b.pi++;
+    b.patT = Math.max(1.4, 2.4 - b.pi * 0.05);
+  }
+  // touching the boss: dash or overdrive hurts it and bounces the player off; otherwise it hurts the player
+  const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy) || 1;
+  if (d - b.r - p.r >= 0 || run.over) return;
+  const attacking = run.od > 0 || p.dashGrace > 0;
+  if (attacking && b.inv <= 0) bossHurt(run, b, run.od > 0 ? 2 : 1);
+  else if (!attacking && p.inv <= 0) hurtPlayer(run);
+  if (run.over) return;
+  const push = b.r + p.r + 26;
+  p.x = clamp(b.x + (dx / d) * push, 12, run.W - 12);
+  p.y = clamp(b.y + (dy / d) * push, 12, run.H - 12);
+  p.tx = p.x; p.ty = p.y; p.dashT = 0;
+  p.inv = Math.max(p.inv, 0.4);
+}
+
+function bossHurt(run, b, dmg) {
+  b.hp -= dmg; b.inv = 0.45; b.hurt = 0.25;
+  run.hitstop = 0.08;
+  run.fx.shake = Math.max(run.fx.shake, 16);
+  burst(run.fx, b.x, b.y, b.def.color, 30, 420, 4);
+  text(run.fx, b.x, b.y - b.r - 10, '-' + dmg, '#ffffff', 26);
+  bumpCombo(run, 3);
+  emit(run, 'bossHit');
+  if (b.hp <= 0) bossDown(run, b);
+}
+
+function bossDown(run, b) {
+  const rng = run.rng;
+  run.bossKills++;
+  const pts = Math.round(400 * run.bossN * run.mods.value * multiplier(run));
+  run.score += pts;
+  text(run.fx, b.x, b.y, '+' + pts, '#ffd23f', 34);
+  burst(run.fx, b.x, b.y, '255,255,255', 80, 600, 5);
+  burst(run.fx, b.x, b.y, b.def.color, 80, 400, 4);
+  fxRing(run.fx, b.x, b.y, '255,210,63', 420, 1, 18);
+  flash(run.fx, '255,210,63', 0.8);
+  run.fx.shake = 34;
+  run.hitstop = 0.2;
+  for (const h of run.hazards) if (h.type === 'bullet') { h.dead = true; burst(run.fx, h.x, h.y, '255,90,200', 4, 120, 2); }
+  for (let i = 0; i < 18; i++) addSpark(run, b.x + rng.range(-120, 120), b.y + rng.range(-60, 160), rng() < 0.5);
+  run.boss = null;
+  run.bossT = TUNE.bossEvery;
+  emit(run, 'bossDown', { pts });
 }
 
 export function addSpark(run, x, y, gold) {
@@ -348,6 +452,7 @@ function collect(run, s) {
   const m = run.mods, fx = run.fx;
   s.dead = true;
   run.sparksGot++;
+  if (s.gold) run.goldGot++;
   bumpCombo(run, 1);
   const pts = Math.round((s.gold ? m.goldMult : 1) * 5 * m.value * multiplier(run));
   run.score += pts;

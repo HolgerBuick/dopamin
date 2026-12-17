@@ -1,29 +1,27 @@
 # Architecture
 
-Plain ES modules in the browser, no build step. The server is plain Node with one dependency (`ws`).
+Plain ES modules in the browser, no build step, no dependencies, no server.
 
 | File | What it is |
 |---|---|
 | `index.html`, `styles.css` | Page and the DOM screens (title, level-up cards, pause, game over, shop) |
-| `src/main.js` | Glue: screens, input (relative drag, double-tap/second finger = dash, mouse, keys), frame loop, game events → sound/vibration/banners, saving, install button, leaderboard/daily/duel flows |
-| `src/online.js` | Finds the game server (`ONLINE_URL` or the page's own origin), REST calls and the duel WebSocket |
-| `shared.js` | Used by game and server: name cleaning, daily seed, attack list |
-| `server/index.js` | HTTP server: game files, `/api/health`, `/api/top`, `/api/score`, WebSocket `/ws` |
-| `server/scores.js` | Leaderboards in `scores.json` (best per player; all-time and per day) |
-| `server/duel.js` | Matchmaking (quick or room code), relays positions/attacks, decides the winner |
+| `src/main.js` | Glue: screens, input (relative drag, double-tap/second finger = dash, mouse, keys), frame loop, game events → sound/vibration/banners, saving, daily missions and reward, shop (upgrades + skins), install button |
 | `src/game.js` | **The rules.** `createRun`, `step(run, dt)`, close calls, hits, overdrive, sparks, XP, level-up choices. Pure – no DOM |
 | `src/config.js` | `BASE` numbers of a run (changed by perks/upgrades into `run.mods`) and `TUNE` (pace) |
 | `src/content/perks.js` | Powers offered on level-up (rarity, max level, `mod`, `gain`) |
 | `src/content/meta.js` | Permanent upgrades bought with crystals |
 | `src/content/hazards.js` | Hazard builders (`body`, `laser`, `ring`) and the spawn table |
 | `src/content/events.js` | Timed events with a banner (swarm, laser storm, gold rush …) |
+| `src/content/bosses.js` | Bosses (hp, colour, order of attack patterns) and the patterns themselves |
+| `src/content/missions.js` | Daily missions: what they count, targets per tier, rewards; `dailyMissions(day)` |
+| `src/content/skins.js` | Looks for the player's core (colours, rainbow, sparkle) |
 | `src/render.js` | Canvas drawing and the in-game HUD |
 | `src/audio.js` | WebAudio sound effects and the step-sequencer music (tempo follows intensity) |
 | `src/fx.js` | Particles, floating texts, rings, shake, flash (visual only, kept in `run.fx`) |
 | `src/i18n.js` | English + German texts |
-| `src/save.js` | localStorage progress |
+| `src/save.js` | localStorage progress (crystals, upgrades, records, missions, streak, skins) |
 | `sw.js`, `manifest.webmanifest`, `icons/`, `icon.svg` | PWA: install + offline (`tools/make-icons.mjs` draws the PNGs) |
-| `Dockerfile`, `docker-compose.yml`, `Caddyfile`, `deploy/` | Server deployment (see OPERATIONS.md) |
+| `tools/serve.js` | Static file server for local play and the browser test |
 
 ## The loop of a run
 
@@ -32,12 +30,18 @@ player with real `dt`. Hazards report a *gap* to the player each frame: below 0 
 the hazard as *close*; when a close hazard leaves (or ends) without hitting, it's a close call. Everything that
 happens is pushed to `run.out` (`spark`, `near`, `od`, `levelup`, `death` …) for `main.js` to react to.
 
-## Duels
+## Bosses
 
-Both players get the same seed from the server and play their own run; ten times a second each sends its
-position and score (drawn as the opponent's "ghost"). Overdrive, combo milestones and every 6th close call send an
-attack (`ATTACK_FOR` in main.js, allowed ids in `shared.js`); the receiver starts that event with
-`startEvent(run, id, true)`. The first `dead` decides the match; leaving counts as losing. No pause in duels.
+`bossT` counts down during a run (`TUNE.bossFirst`, then `bossEvery` after a boss is gone). While a boss is there,
+normal hazards come less often and no events start. The boss fires its patterns in turn (`PATTERNS` in
+bosses.js, bullets are `body` hazards of type `bullet`, so close calls on them count). Dash or overdrive into it
+to hurt it (the player bounces off); touching it otherwise hurts the player. After `TUNE.bossTime` it escapes.
+
+## Missions
+
+Three per day from `dailyMissions(day)` (seeded by the date). `createRun({ missions })` gets the ones not done yet;
+`checkMissions` in game.js emits `mission` as soon as `stat(run)` reaches the target, and main.js pays the reward
+at once and marks it done in the save.
 
 ## How to add …
 
@@ -47,13 +51,13 @@ attack (`ATTACK_FOR` in main.js, allowed ids in `shared.js`); the receiver start
 - **a hazard:** a row in `HAZARDS` with `from`/`weight`/`spawn`. Reuse a `kind` (`body`, `laser`, `ring`); a new
   kind needs movement + gap in `updateHazard` (game.js) and drawing in `hazardGlow`/`hazardShape` (render.js).
   Give it a colour in `COL` (render.js) by its `type`.
-- **an event:** a row in `EVENTS` + `events.<id>` texts. Use `api.later(seconds, fn)` for waves. To make it a duel
-  attack, add its id to `ATTACKS` in `shared.js` and a trigger in `ATTACK_FOR` (main.js).
-- **an API route or duel message:** `server/index.js` / `server/duel.js` + a test in `tests/server.test.js`;
-  validate everything the client sends.
+- **an event:** a row in `EVENTS` + `events.<id>` texts. Use `api.later(seconds, fn)` for waves.
+- **a boss:** a row in `BOSSES` (+ `bosses.<id>` text); new attack patterns go into `PATTERNS`.
+- **a mission:** a row in `MISSIONS` with `stat(run)` and three targets (+ `missions.<id>` text with `{n}`). If it
+  needs a new number, count it in the run in game.js.
+- **a skin:** a row in `SKINS` (+ `skins.<id>` text).
 - **a sound:** a function in `fx` in `audio.js`, called from `handleEvents` in `main.js`.
 - **a text:** both dictionaries in `i18n.js`.
 
-Tests: `tests/game.test.js` (rules in node, deterministic via seed), `tests/server.test.js` (API and duels with
-real WebSocket clients) and `tests/e2e.mjs` (browsers against a real server, including a duel between two
-pages). The browser test reaches into the game through `window.__dopamin` to set up situations quickly.
+Tests: `tests/game.test.js` (rules in node, deterministic via seed) and `tests/e2e.mjs` (browser). The browser
+test reaches into the game through `window.__dopamin` to set up situations quickly.

@@ -10,3 +10,12 @@ export function fmt(n) {
 }
 
 export const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// The daily run: one world per day (UTC), the same on every device.
+export const dayKey = (date = new Date()) => date.toISOString().slice(0, 10);
+export function daySeed(day) {
+  let h = 2166136261;
+  for (const c of 'dopamin|' + day) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return h >>> 0;
+}
+export const prevDay = (day) => dayKey(new Date(Date.parse(day) - 864e5));

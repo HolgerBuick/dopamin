@@ -3,12 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server/index.js",
+    "start": "node tools/serve.js",
     "test": "node --test tests/*.test.js",
     "test:e2e": "node tests/e2e.mjs",
     "check": "npm test"
-  },
-  "dependencies": {
-    "ws": "^8.23.3"
   }
 }

@@ -1,16 +1,16 @@
 // Wires everything together: screens, input, the frame loop, game events → sound/vibration/banners,
-// saving, and the online parts (leaderboard, daily run, duels).
-import { createRun, step, rollChoices, pickPerk, reroll, dash, startEvent } from './game.js';
+// saving, daily missions, the daily reward, the shop (upgrades + skins) and installing as an app.
+import { createRun, step, rollChoices, pickPerk, reroll, dash } from './game.js';
 import { createRenderer } from './render.js';
 import { createAudio } from './audio.js';
-import { createOnline } from './online.js';
 import { loadSave, writeSave } from './save.js';
 import { META, metaCost, canBuyMeta, buyMeta } from './content/meta.js';
 import { PERK_BY_ID } from './content/perks.js';
+import { dailyMissions } from './content/missions.js';
+import { SKINS, SKIN_BY_ID } from './content/skins.js';
 import { makeTr } from './i18n.js';
-import { fmt, fmtTime } from './util.js';
-import { burst, text } from './fx.js';
-import { cleanName, dayKey, daySeed } from '../shared.js';
+import { fmt, fmtTime, dayKey, daySeed, prevDay } from './util.js';
+import { burst } from './fx.js';
 
 const lang = (navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en';
 const tr = makeTr(lang);
@@ -19,13 +19,10 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const show = (id, on) => $(id).classList.toggle('hidden', !on);
 document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = tr(e.dataset.t); });
-$('codeInput').placeholder = tr('codePh');
 
 const save = loadSave();
-if (!save.playerId) { save.playerId = crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36); writeSave(save); }
 const audio = createAudio();
 audio.set({ sound: save.sound, music: save.music });
-const online = createOnline();
 const vib = (pattern) => { if (save.vibrate) try { navigator.vibrate?.(pattern); } catch {} };
 
 const renderer = createRenderer($('c'), tr, $('sa'));
@@ -33,9 +30,7 @@ renderer.resize();
 const sz = () => renderer.size();
 
 let screen = 'title', run = null, demo = createRun({ ...sz(), demo: true });
-let dying = 0, countdown = 0, choices = [], warnAt = 0, time = 0, stateAt = 0;
-let mode = 'normal';   // 'normal' | 'daily' | 'duel'
-let duel = null;       // { opp, ghost, result } while a duel run is on
+let dying = 0, choices = [], warnAt = 0, time = 0, mode = 'normal', shopTab = 'up';
 const keys = { x: 0, y: 0 };
 
 addEventListener('resize', () => {
@@ -43,13 +38,38 @@ addEventListener('resize', () => {
   for (const r of [run, demo]) if (r) Object.assign(r, sz());
 });
 
+// ---------- daily things: missions and the reward for coming back ----------
+function todaysMissions() {
+  const day = dayKey();
+  if (save.missions.day !== day) { save.missions = { day, list: dailyMissions(day) }; writeSave(save); }
+  return save.missions.list;
+}
+// 10 crystals on day 1, 20 on day 2 … up to 70 from day 7 on; a missed day starts again at 1.
+const giftFor = (n) => 10 * Math.min(n, 7);
+function giftReady() { return save.streak.last !== dayKey(); }
+function nextStreak() { return save.streak.last === prevDay(dayKey()) ? save.streak.n + 1 : 1; }
+$('giftBtn').onclick = () => {
+  if (!giftReady()) return;
+  audio.init();
+  const n = nextStreak(), c = giftFor(n);
+  save.streak = { last: dayKey(), n };
+  save.crystals += c;
+  writeSave(save);
+  audio.sfx.record();
+  vib([30, 40, 30, 40, 80]);
+  const r = $('giftBtn').getBoundingClientRect();
+  burst(demo.fx, r.x + r.width / 2, r.y + r.height / 2, '255,210,63', 60, 420, 4);
+  burst(demo.fx, r.x + r.width / 2, r.y + r.height / 2, '80,255,200', 30, 300, 3);
+  refreshTitle();
+};
+
 // ---------- screens ----------
-const OVERLAYS = ['title', 'name', 'board', 'duel', 'levelup', 'pause', 'over', 'shop'];
+const OVERLAYS = ['title', 'levelup', 'pause', 'over', 'shop'];
 function setScreen(name) {
   screen = name;
   for (const s of OVERLAYS) show(s, s === name);
-  show('pauseBtn', name === 'play' && mode !== 'duel');
-  if (name !== 'play' && name !== 'countdown') show('hint', false);
+  show('pauseBtn', name === 'play');
+  if (name !== 'play') show('hint', false);
   if (name === 'title') refreshTitle();
   if (name === 'shop') renderShop();
 }
@@ -75,6 +95,21 @@ function refreshTitle() {
   t('musBtn', save.music, '🎵', 'music');
   t('vibBtn', save.vibrate, '📳', 'vibrate');
   show('installBtn', !standalone() && (installEvent || isIOS));
+  // daily reward
+  show('gift', giftReady());
+  if (giftReady()) {
+    const n = nextStreak();
+    $('giftText').textContent = tr('gift', { n });
+    $('giftBtn').textContent = tr('giftClaim', { c: giftFor(n) });
+  }
+  // missions
+  const list = $('missionList');
+  list.textContent = '';
+  for (const m of todaysMissions()) {
+    const li = el('li', m.done ? 'done' : null);
+    li.append(el('span', null, m.done ? '✅' : ['🟢', '🟡', '🔴'][m.tier]), el('span', 'tx', tr('missions.' + m.id, { n: fmt(m.target) })), el('span', 'rw', `+${m.reward} 💎`));
+    list.append(li);
+  }
 }
 
 let bannerT;
@@ -88,47 +123,26 @@ function banner(txt, tone = '') {
   bannerT = setTimeout(() => { b.className = ''; }, 1200);
 }
 
-// ---------- name ----------
-let afterName = null;
-function needName(then) {
-  if (save.name) return then();
-  afterName = then;
-  $('nameInput').value = '';
-  setScreen('name');
-  setTimeout(() => $('nameInput').focus(), 50);
-}
-$('nameOk').onclick = () => {
-  const n = cleanName($('nameInput').value);
-  if (!n) { $('nameInput').focus(); vib(40); return; }
-  save.name = n;
-  writeSave(save);
-  audio.sfx.ui();
-  const f = afterName;
-  afterName = null;
-  f?.();
-};
-$('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('nameOk').click(); e.stopPropagation(); });
-$('nameBack').onclick = () => { afterName = null; setScreen('title'); };
-
 // ---------- runs ----------
-function startRun(m = 'normal', seed) {
+function startRun(m = 'normal') {
   audio.init();
   audio.sfx.ui();
   mode = m;
   const day = dayKey();
-  if (m === 'daily') seed = daySeed(day);
-  run = createRun({ ...sz(), meta: save.meta, seed: seed ?? ((Date.now() ^ (Math.random() * 1e9)) >>> 0) });
+  const missions = todaysMissions().map((x, i) => ({ ...x, index: i })).filter((x) => !x.done);
+  run = createRun({ ...sz(), meta: save.meta, missions, seed: m === 'daily' ? daySeed(day) : (Date.now() ^ (Math.random() * 1e9)) >>> 0 });
   run.mode = m;
   run.day = day;
   run.keys = keys;
+  run.skin = SKIN_BY_ID[save.skin] || SKINS[0];
+  run.missionsDone = [];
   dying = 0;
   if (save.runs < 3) { show('hint', false); void $('hint').offsetWidth; show('hint', true); setTimeout(() => show('hint', false), 6000); }
-  if (m === 'duel') { countdown = 3.2; setScreen('countdown'); banner('3', 'cyan'); audio.sfx.warn(); }
-  else { setScreen('play'); banner(tr(m === 'daily' ? 'daily' : 'go'), 'cyan'); }
+  setScreen('play');
+  banner(tr(m === 'daily' ? 'daily' : 'go'), 'cyan');
 }
 
 function togglePause() {
-  if (mode === 'duel') return; // the opponent does not wait
   if (screen === 'play') { setScreen('pause'); audio.sfx.ui(); }
   else if (screen === 'pause') { setScreen('play'); audio.sfx.ui(); }
 }
@@ -184,60 +198,43 @@ function startDying() {
   save.best.combo = Math.max(save.best.combo, r.maxCombo);
   save.best.time = Math.max(save.best.time, r.time);
   save.best.level = Math.max(save.best.level, r.level);
+  save.best.bosses = Math.max(save.best.bosses, r.bossKills);
   if (run.mode === 'daily') {
     if (save.daily.day !== run.day) save.daily = { day: run.day, best: 0 };
     save.daily.best = Math.max(save.daily.best, r.score);
   }
   writeSave(save);
-  if (run.mode === 'duel') online.send({ t: 'dead', s: r.score });
-  submitScore(r);
   screen = 'dying';
   show('pauseBtn', false);
   dying = 1.3;
 }
 
-// Sends the score to the leaderboard (only with a name) and shows the rank on the game-over screen.
-function submitScore(r) {
-  r.rank = null;
-  if (!save.name || r.score <= 0) return;
-  online.submit({ id: save.playerId, name: save.name, score: r.score, time: r.time, level: r.level, daily: run.mode === 'daily', day: run.day })
-    .then((res) => { r.rank = res.rank; if (screen === 'over' && run?.result === r) showRank(r); })
-    .catch(() => {});
-}
-
-function showRank(r) {
-  const parts = [];
-  if (r.rank?.day) parts.push(tr('rankDay', { n: r.rank.day }));
-  if (r.rank?.all) parts.push(tr('rankAll', { n: r.rank.all }));
-  $('oRank').textContent = parts.join(' · ');
-  if (parts.length && (r.rank.all <= 10 || r.rank.day <= 3)) { audio.sfx.milestone(); vib(30); }
-}
-
-function showDuelResult() {
-  const o = $('oDuel');
-  show('oDuel', !!duel?.result);
-  show('oTitle', !duel?.result);
-  if (!duel?.result) return;
-  o.className = 'duelres ' + duel.result;
-  o.textContent = tr(duel.result);
+// A mission done during the run: the reward is paid at once (if it is still today's mission).
+function missionDone(m) {
+  const list = todaysMissions(), mine = list[m.index];
+  if (!mine || mine.id !== m.id || mine.done || save.missions.day !== run.day) return;
+  mine.done = true;
+  save.crystals += m.reward;
+  writeSave(save);
+  run.missionsDone.push(m);
+  banner(tr('missionDone'), 'gold');
+  audio.sfx.record();
+  vib([30, 40, 30, 40, 80]);
+  burst(run.fx, run.player.x, run.player.y, '80,255,200', 40, 380, 4);
 }
 
 function showOver() {
   setScreen('over');
-  const r = run.result, inDuel = run.mode === 'duel';
+  const r = run.result;
   show('oRecord', false);
-  show('oTitle', true);
-  show('againBtn', !inDuel);
-  show('duelAgainBtn', inDuel);
-  show('rankBtn', !save.name && online.ready && r.score > 0);
   $('oCrystals').textContent = '';
-  $('oRank').textContent = '';
-  showDuelResult();
   const dl = $('oStats');
   dl.textContent = '';
-  for (const [k, v] of [['time', fmtTime(r.time)], ['level', r.level], ['maxCombo', r.maxCombo], ['nearMisses', r.near], ['smashed', r.smashed]]) {
-    dl.append(el('dt', null, tr(k)), el('dd', null, String(v)));
-  }
+  const rows = [['time', fmtTime(r.time)], ['level', r.level], ['maxCombo', r.maxCombo], ['nearMisses', r.near], ['smashed', r.smashed]];
+  if (r.bossKills) rows.push(['bossKills', r.bossKills]);
+  for (const [k, v] of rows) dl.append(el('dt', null, tr(k)), el('dd', null, String(v)));
+  const done = run.missionsDone;
+  $('oMissions').textContent = done.length ? `✅ ${tr('missionsRun')}: ${done.length} (+${done.reduce((a, m) => a + m.reward, 0)} 💎)` : '';
   // Count the score up with ticking sounds, then the record fanfare, then the crystals.
   const t0 = performance.now(), D = 1300;
   let ticks = 0;
@@ -259,7 +256,6 @@ function showOver() {
       const colors = ['255,61,139', '255,210,63', '125,249,255', '80,255,200'];
       for (let i = 0; i < 8; i++) setTimeout(() => burst(run.fx, W * (0.15 + Math.random() * 0.7), H * (0.15 + Math.random() * 0.4), colors[i % 4], 40, 420, 4), i * 120);
     }
-    if (r.rank) showRank(r);
     let c = 0;
     const iv = setInterval(() => {
       c = Math.min(r.crystals, c + Math.max(1, Math.ceil(r.crystals / 20)));
@@ -271,145 +267,58 @@ function showOver() {
   requestAnimationFrame(tick);
 }
 
-// Without a name, the game-over screen offers to enter one and then sends the score.
-$('rankBtn').onclick = () => {
-  const r = run.result;
-  needName(() => {
-    setScreen('over');
-    show('rankBtn', false);
-    submitScore(r);
-  });
-};
-
-// ---------- leaderboard ----------
-let boardTab = 'day';
-async function openBoard(tab = boardTab) {
-  boardTab = tab;
-  setScreen('board');
-  $('tabDay').classList.toggle('on', tab === 'day');
-  $('tabAll').classList.toggle('on', tab === 'all');
-  const list = $('boardList');
-  list.textContent = '';
-  list.append(el('li', 'note', tr('loading')));
-  let data;
-  try { data = await online.top(tab, save.playerId); } catch { list.textContent = ''; list.append(el('li', 'note', tr('offline'))); return; }
-  if (screen !== 'board' || boardTab !== tab) return;
-  list.textContent = '';
-  if (!data.list.length) list.append(el('li', 'note', tr('noScores')));
-  const row = (rank, e, me) => { const li = el('li', me ? 'me' : null); li.append(el('span', 'r', '#' + rank), el('span', null, e.name), el('span', null, fmt(e.score))); return li; };
-  data.list.forEach((e, i) => list.append(row(i + 1, e, e.id === save.playerId)));
-  if (data.me && data.me.rank > data.list.length) { list.append(el('li', 'note', '…')); list.append(row(data.me.rank, { name: save.name, score: data.me.score }, true)); }
-}
-$('tabDay').onclick = () => { audio.sfx.ui(); openBoard('day'); };
-$('tabAll').onclick = () => { audio.sfx.ui(); openBoard('all'); };
-$('boardBack').onclick = () => { audio.sfx.ui(); setScreen('title'); };
-
-// ---------- duel ----------
-function duelUi({ status = '', code = null, waiting = false } = {}) {
-  $('duelStatus').textContent = status;
-  show('duelCode', !!code);
-  $('duelCode').textContent = code || '';
-  show('duelMenu', !waiting);
-  show('duelCancel', waiting);
-}
-async function openDuel() {
-  audio.init();
-  setScreen('duel');
-  duelUi({ status: tr('loading'), waiting: true });
-  show('duelCancel', false);
-  const ok = await online.connect(save.name);
-  if (screen !== 'duel') return;
-  if (!ok) { duelUi({ status: tr('offline') }); show('duelMenu', false); return; }
-  duelUi();
-}
-online.on('welcome', (m) => { $('duelOnline').textContent = tr('online', { n: m.online }); });
-online.on('waiting', () => duelUi({ status: tr('searching'), waiting: true }));
-online.on('room', (m) => duelUi({ status: tr('roomCode'), code: m.code, waiting: true }));
-online.on('error', (m) => { if (m.msg === 'noRoom') { duelUi({ status: tr('noRoom') }); vib(60); } });
-online.on('closed', () => { if (screen === 'duel') duelUi({ status: tr('offline') }); if (duel) duel.ghost = null; });
-online.on('start', (m) => {
-  duel = { opp: m.opp, ghost: null, result: null };
-  audio.sfx.alarm();
-  vib([50, 50, 50]);
-  startRun('duel', m.seed);
-});
-online.on('opp', (m) => {
-  if (!duel) return;
-  const g = duel.ghost || (duel.ghost = { x: m.x, y: m.y });
-  Object.assign(g, { tx: m.x, ty: m.y, s: m.s, od: m.od, name: duel.opp });
-});
-online.on('attack', (m) => {
-  if (duel && run?.mode === 'duel' && !run.over) { startEvent(run, m.kind, true); vib([60, 40, 60]); }
-});
-online.on('end', (m) => {
-  if (!duel || duel.result) return;
-  duel.result = m.win ? 'win' : 'lose';
-  save.duels.played++;
-  if (m.win) save.duels.won++;
-  writeSave(save);
-  if (m.win && run && !run.over) {
-    banner(tr(m.left ? 'oppLeft' : 'win'), 'gold');
-    audio.sfx.record();
-    vib([60, 40, 60, 40, 150]);
-    burst(run.fx, run.player.x, run.player.y, '255,210,63', 60, 450, 4);
-  }
-  if (screen === 'over') showDuelResult();
-});
-online.on('oppGone', () => { if (duel) duel.ghost = null; });
-
-$('quickBtn').onclick = () => { audio.sfx.ui(); online.send({ t: 'quick' }); };
-$('createBtn').onclick = () => { audio.sfx.ui(); online.send({ t: 'create' }); };
-$('joinBtn').onclick = () => {
-  const code = $('codeInput').value.toUpperCase().replace(/[^A-Z]/g, '');
-  if (code.length !== 4) { $('codeInput').focus(); vib(40); return; }
-  audio.sfx.ui();
-  online.send({ t: 'join', code });
-};
-$('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joinBtn').click(); e.stopPropagation(); });
-$('duelCancel').onclick = () => { audio.sfx.ui(); online.send({ t: 'cancel' }); duelUi(); };
-$('duelBack').onclick = () => { audio.sfx.ui(); online.send({ t: 'cancel' }); setScreen('title'); };
-
-// Things that hurt the opponent: overdrive, combo milestones, every 6th close call.
-const ATTACK_FOR = { od: 'lasers', 25: 'swarm', 50: 'rings', 100: 'cage', 200: 'cage' };
-function sendAttack(kind) {
-  if (!duel || duel.result || run.mode !== 'duel') return;
-  online.send({ t: 'attack', kind });
-  text(run.fx, run.player.x, run.player.y - 46, { key: 'sent' }, '#ff8ad8', 16);
+// ---------- shop: permanent upgrades and skins ----------
+function shopRow(icon, title, lines, btnText, { disabled = false, on = false, onClick } = {}) {
+  const row = el('div', 'mrow'), t = el('div', 't');
+  t.append(el('b', null, title), ...lines.map((l) => el('small', null, l)));
+  const b = el('button', on ? 'on' : null, btnText);
+  b.disabled = disabled;
+  b.onclick = onClick;
+  row.append(icon, t, b);
+  return row;
 }
 
-// ---------- shop ----------
 function renderShop() {
   $('sCrystals').textContent = `💎 ${fmt(save.crystals)}`;
+  $('tabUp').classList.toggle('on', shopTab === 'up');
+  $('tabStyle').classList.toggle('on', shopTab === 'style');
   const list = $('metaList');
   list.textContent = '';
-  for (const u of META) {
-    const l = save.meta[u.id] || 0, maxed = l >= u.max;
-    const row = el('div', 'mrow'), t = el('div', 't');
-    t.append(el('b', null, tr(`meta.${u.id}.0`)), el('small', null, tr(`meta.${u.id}.1`)), el('small', null, tr('owned', { n: l, m: u.max })));
-    const b = el('button', null, maxed ? tr('maxed') : `${fmt(metaCost(u.id, l))} 💎`);
-    b.disabled = maxed || !canBuyMeta(save, u.id);
-    b.onclick = () => {
-      if (!buyMeta(save, u.id)) return;
-      writeSave(save);
-      audio.sfx.pick('rare');
-      vib(25);
-      renderShop();
-    };
-    row.append(el('div', 'icon', u.icon), t, b);
-    list.append(row);
+  const bought = () => { writeSave(save); audio.sfx.pick('rare'); vib(25); renderShop(); };
+  if (shopTab === 'up') {
+    for (const u of META) {
+      const l = save.meta[u.id] || 0, maxed = l >= u.max;
+      list.append(shopRow(el('div', 'icon', u.icon), tr(`meta.${u.id}.0`), [tr(`meta.${u.id}.1`), tr('owned', { n: l, m: u.max })],
+        maxed ? tr('maxed') : `${fmt(metaCost(u.id, l))} 💎`,
+        { disabled: maxed || !canBuyMeta(save, u.id), onClick: () => { if (buyMeta(save, u.id)) bought(); } }));
+    }
+    return;
+  }
+  for (const s of SKINS) {
+    const owned = save.skins.includes(s.id), active = save.skin === s.id;
+    const sw = el('div', 'swatch' + (s.rainbow ? ' rainbow' : ''));
+    sw.style.setProperty('--c', `rgb(${s.glow})`);
+    list.append(shopRow(sw, tr('skins.' + s.id), [], active ? tr('active') : owned ? tr('select') : `${fmt(s.cost)} 💎`, {
+      on: active,
+      disabled: active || (!owned && save.crystals < s.cost),
+      onClick: () => {
+        if (!owned) { if (save.crystals < s.cost) return; save.crystals -= s.cost; save.skins.push(s.id); }
+        save.skin = s.id;
+        bought();
+      },
+    }));
   }
 }
+$('tabUp').onclick = () => { shopTab = 'up'; audio.sfx.ui(); renderShop(); };
+$('tabStyle').onclick = () => { shopTab = 'style'; audio.sfx.ui(); renderShop(); };
 
 // ---------- buttons ----------
 $('playBtn').onclick = () => startRun('normal');
 $('dailyBtn').onclick = () => startRun('daily');
-$('againBtn').onclick = () => startRun(mode === 'daily' ? 'daily' : 'normal');
-$('duelBtn').onclick = () => { audio.init(); audio.sfx.ui(); needName(openDuel); };
-$('duelAgainBtn').onclick = () => { duel = null; audio.sfx.ui(); openDuel(); };
-$('boardBtn').onclick = () => { audio.init(); audio.sfx.ui(); openBoard(); };
+$('againBtn').onclick = () => startRun(mode);
 $('shopBtn').onclick = () => { audio.init(); audio.sfx.ui(); setScreen('shop'); };
 $('shopBack').onclick = () => { audio.sfx.ui(); setScreen('title'); };
-$('menuBtn').onclick = () => { audio.sfx.ui(); if (mode === 'duel') { online.send({ t: 'cancel' }); duel = null; } setScreen('title'); };
+$('menuBtn').onclick = () => { audio.sfx.ui(); setScreen('title'); };
 $('quitBtn').onclick = () => { audio.sfx.ui(); run = null; setScreen('title'); };
 $('resumeBtn').onclick = togglePause;
 $('pauseBtn').onclick = togglePause;
@@ -458,31 +367,37 @@ addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === 'escape' || k === 'p') togglePause();
   else if (k === ' ' || k === 'shift') { e.preventDefault(); tryDash(); }
-  else if (k === 'enter' && (screen === 'title' || screen === 'over') && mode !== 'duel') startRun(mode === 'daily' ? 'daily' : 'normal');
+  else if (k === 'enter' && (screen === 'title' || screen === 'over')) startRun(mode);
   held.add(k); updKeys();
 });
 addEventListener('keyup', (e) => { held.delete(e.key.toLowerCase()); updKeys(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play' && mode !== 'duel') setScreen('pause'); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') setScreen('pause'); });
 
-// ---------- game events → sound, vibration, banners, duel attacks ----------
+// ---------- game events → sound, vibration, banners ----------
 function handleEvents(r) {
   for (const e of r.out) {
     switch (e.type) {
       case 'spark': audio.sfx.spark(e.combo, e.gold); vib(e.gold ? [10, 30, 10] : 5); break;
-      case 'near': audio.sfx.near(); vib(18); if (r.near % 6 === 0) sendAttack('swarm'); break;
+      case 'near': audio.sfx.near(); vib(18); break;
       case 'dash': audio.sfx.dash(); vib(10); break;
       case 'smash': audio.sfx.smash(); vib(12); break;
       case 'shield': audio.sfx.shield(); vib([30, 30, 30]); break;
       case 'shieldUp': audio.sfx.shieldUp(); break;
       case 'hit': audio.sfx.hit(); vib(150); break;
-      case 'od': audio.sfx.od(); vib([40, 30, 40, 30, 120]); banner(tr('overdrive'), 'gold'); sendAttack(ATTACK_FOR.od); break;
+      case 'od': audio.sfx.od(); vib([40, 30, 40, 30, 120]); banner(tr('overdrive'), 'gold'); break;
       case 'odEnd': audio.sfx.odEnd(); break;
       case 'levelup': audio.sfx.levelUp(); vib(40); break;
-      case 'milestone': audio.sfx.milestone(); vib(30); banner(tr('milestones.' + e.n), 'gold'); if (ATTACK_FOR[e.n]) sendAttack(ATTACK_FOR[e.n]); break;
-      case 'event':
-        audio.sfx.alarm();
-        banner((e.attacked ? tr('attacked') + ' ' : '') + tr('events.' + e.id), e.id === 'goldrush' ? 'gold' : 'red');
+      case 'milestone': audio.sfx.milestone(); vib(30); banner(tr('milestones.' + e.n), 'gold'); break;
+      case 'event': audio.sfx.alarm(); banner(tr('events.' + e.id), e.id === 'goldrush' ? 'gold' : 'red'); break;
+      case 'boss':
+        audio.sfx.bossIn(); vib([80, 60, 80, 60, 200]);
+        banner(tr('bossIn', { name: tr('bosses.' + e.id) }), 'red');
+        setTimeout(() => { if (run?.boss && screen === 'play') banner(tr('bossHint'), 'cyan'); }, 1500);
         break;
+      case 'bossHit': audio.sfx.bossHit(); vib(40); break;
+      case 'bossDown': audio.sfx.bossDown(); vib([60, 40, 60, 40, 60, 40, 250]); banner(tr('bossDown'), 'gold'); break;
+      case 'bossGone': audio.sfx.comboLost(); banner(tr('bossGone'), ''); break;
+      case 'mission': missionDone(e.mission); break;
       case 'warn': if (time - warnAt > 0.15) { warnAt = time; audio.sfx.warn(); } break;
       case 'laser': audio.sfx.laser(); break;
       case 'boom': audio.sfx.boom(); break;
@@ -507,20 +422,15 @@ function frame(now) {
     if (run.over) startDying();
     else if (run.pendingLevels > 0) openLevelUp();
     shown = run;
-  } else if (screen === 'countdown') {
-    const before = Math.ceil(countdown - 0.2);
-    countdown -= dt;
-    const after = Math.ceil(countdown - 0.2);
-    if (after !== before) { if (after > 0) { banner(String(after), 'cyan'); audio.sfx.warn(); } else { banner(tr('go'), 'gold'); audio.sfx.od(); setScreen('play'); } }
-    shown = run;
   } else if (screen === 'dying') {
     step(run, dt * 0.5);
+    handleEvents(run);
     dying -= dt;
     if (dying <= 0) showOver();
     shown = run;
   } else if (run && (screen === 'over' || screen === 'levelup')) {
     step(run, dt); // only effects move: the run is over or waiting for a choice
-    if (screen === 'levelup') handleEvents(run);
+    handleEvents(run);
     shown = run;
   } else if (run && screen === 'pause') {
     shown = run;
@@ -528,29 +438,16 @@ function frame(now) {
     step(demo, dt);
     demo.out.length = 0;
   }
-
-  // duel: send my position ten times a second, glide the opponent's ghost
-  if (duel && run && shown === run) {
-    if (!run.over && time - stateAt > 0.1) {
-      stateAt = time;
-      online.send({ t: 'state', x: run.player.x / run.W, y: run.player.y / run.H, s: run.score, od: run.od > 0, lv: run.level });
-    }
-    const g = duel.ghost;
-    if (g) { const k = Math.min(1, dt * 12); g.x += (g.tx - g.x) * k; g.y += (g.ty - g.y) * k; }
-  }
-
   const inRun = shown === run && !!run;
-  const ghost = inRun && run.mode === 'duel' && duel?.ghost && !duel.result ? duel.ghost : null;
-  audio.music(['play', 'levelup', 'pause', 'countdown'].includes(screen) ? 'run' : screen === 'dying' ? 'off' : 'menu', run?.intensity ?? 1, !!(inRun && run.od > 0));
-  renderer.draw(shown, { time, pulse: audio.pulse(), hud: inRun && screen !== 'over' && screen !== 'dying', ghost });
+  audio.music(['play', 'levelup', 'pause'].includes(screen) ? 'run' : screen === 'dying' ? 'off' : 'menu', (run?.intensity ?? 1) + (run?.boss ? 0.6 : 0), !!(inRun && (run.od > 0 || run.boss)));
+  renderer.draw(shown, { time, pulse: audio.pulse(), hud: inRun && screen !== 'over' && screen !== 'dying' });
   requestAnimationFrame(frame);
 }
 
 setScreen('title');
 requestAnimationFrame(frame);
-online.probe().then(refreshTitle);
 
 // Hooks for the browser test (tests/e2e.mjs).
-window.__dopamin = { get run() { return run; }, get screen() { return screen; }, get duel() { return duel; }, save };
+window.__dopamin = { get run() { return run; }, get screen() { return screen; }, save };
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});

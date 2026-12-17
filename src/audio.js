@@ -74,6 +74,16 @@ export function createAudio() {
       tone(1320, t + 0.03, 0.14, { vol: 0.07 });
     },
     dash(t) { noise(t, 0.16, { freq: 1200, to: 4000, vol: 0.16, q: 1.5 }); tone(500, t, 0.1, { type: 'triangle', to: 900, vol: 0.05 }); },
+    bossIn(t) {
+      [0, 0.35, 0.7].forEach((d) => { tone(110, t + d, 0.3, { type: 'sawtooth', vol: 0.14, filter: 900 }); tone(55, t + d, 0.35, { vol: 0.3 }); });
+      noise(t, 1.1, { freq: 200, to: 3000, vol: 0.15, q: 2 });
+    },
+    bossHit(t) { tone(90, t, 0.3, { type: 'square', to: 40, vol: 0.25, filter: 1200 }); noise(t, 0.25, { freq: 1500, vol: 0.3 }); },
+    bossDown(t) {
+      tone(60, t, 1, { to: 25, vol: 0.5 });
+      noise(t, 1.2, { type: 'lowpass', freq: 4000, to: 200, vol: 0.4 });
+      [0, 4, 7, 12, 16, 19, 24, 28].forEach((k, j) => tone(midi(72 + k), t + 0.3 + j * 0.06, 0.4, { type: 'triangle', vol: 0.12 }));
+    },
     smash(t) {
       tone(200, t, 0.2, { type: 'square', to: 45, vol: 0.18, filter: 1400 });
       noise(t, 0.14, { freq: 2600, vol: 0.22 });

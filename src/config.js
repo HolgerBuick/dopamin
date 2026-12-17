@@ -35,8 +35,8 @@ export const TUNE = {
   dashTime: 0.13,            // a dash moves fast for this long ...
   dashSpeed: 1100,           // ... at this speed (≈ 140 px)
   dashGrace: 0.1,            // after the dash, hazards still pass through for this long
+  bossFirst: 70,             // run time of the first boss ...
+  bossEvery: 95,             // ... and between bosses (counted after one is gone)
+  bossTime: 45,              // a boss that is not beaten in this time escapes
 };
 
-// Address of the game server for online features (leaderboard, duels), e.g. 'https://dopamin.example.org'.
-// Empty: the game uses the server that serves the page, if there is one; otherwise it plays offline.
-export const ONLINE_URL = '';

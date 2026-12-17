@@ -4,9 +4,12 @@ const KEY = 'dopamin.v2';
 
 export const newSave = () => ({
   v: 2, crystals: 0, meta: {}, runs: 0,
-  best: { score: 0, combo: 0, time: 0, level: 0 },
+  best: { score: 0, combo: 0, time: 0, level: 0, bosses: 0 },
   sound: true, music: true, vibrate: true,
-  playerId: '', name: '', daily: { day: '', best: 0 }, duels: { won: 0, played: 0 },
+  daily: { day: '', best: 0 },
+  missions: { day: '', list: [] },        // today's missions (content/missions.js) and which are done
+  streak: { last: '', n: 0 },             // daily reward: last day collected, days in a row
+  skin: 'classic', skins: ['classic'],
 });
 
 export function loadSave(store = globalThis.localStorage) {
@@ -18,7 +21,14 @@ export function loadSave(store = globalThis.localStorage) {
     try { const old = JSON.parse(store?.getItem('dopamin.save') || 'null'); if (old?.total) s.crystals = Math.min(300, Math.floor(old.total / 100)); } catch {}
   }
   const base = newSave();
-  return { ...base, ...s, best: { ...base.best, ...s.best }, meta: { ...s.meta }, daily: { ...base.daily, ...s.daily }, duels: { ...base.duels, ...s.duels } };
+  // fields of the removed online version (name, playerId, duels) are dropped
+  const { name, playerId, duels, ...rest } = s;
+  return {
+    ...base, ...rest,
+    best: { ...base.best, ...s.best }, meta: { ...s.meta }, daily: { ...base.daily, ...s.daily },
+    missions: { ...base.missions, ...s.missions }, streak: { ...base.streak, ...s.streak },
+    skins: Array.isArray(s.skins) && s.skins.length ? s.skins : base.skins,
+  };
 }
 
 export function writeSave(s, store = globalThis.localStorage) {
