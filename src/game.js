@@ -150,7 +150,9 @@ export function step(run, dt) {
     run.powT -= wdt;
     if (run.powT <= 0) { run.powT = (TUNE.powerEvery * rng.range(0.75, 1.25)) / m.powerRate; spawnPickup(run); }
     // journey stages with bounties: one every few seconds
-    if (run.bountyT != null && (run.bountyT -= wdt) <= 0) { run.bountyT = run.stage.bountyEvery; startEvent(run, 'bounty'); }
+    // ... and with the perk 'hunter'
+    const huntEvery = run.stage?.bountyEvery || (m.hunter ? TUNE.huntEvery : 0);
+    if (huntEvery) { run.bountyT ??= 6; if ((run.bountyT -= wdt) <= 0) { run.bountyT = huntEvery; startEvent(run, 'bounty'); } }
     for (const q of run.pickups) updatePickup(run, q, dt, wdt);
     run.pickups = run.pickups.filter((q) => !q.dead);
   }
@@ -304,6 +306,7 @@ function takePower(run, q) {
   if (def.time) run.buffs[def.id] = def.time * run.mods.powerTime;
   else if (def.id === 'bubble') { p.shield++; fxRing(run.fx, p.x, p.y, '125,249,255', 60, 0.5, 6); }
   else if (def.id === 'bomb') nova(run);
+  else if (def.id === 'rain') for (let i = 0; i < 14; i++) run.queue.push({ at: run.t + i * 0.07, fn: (r) => addSpark(r, r.rng.range(30, r.W - 30), r.rng.range(130, r.H - 80), true) });
   if (run.mods.jackpot) for (let i = 0; i < 6; i++) addSpark(run, q.x + run.rng.range(-70, 70), q.y + run.rng.range(-70, 70), true);
   burst(run.fx, q.x, q.y, def.color, 34, 360, 4);
   fxRing(run.fx, q.x, q.y, def.color, 110, 0.5, 8);
@@ -496,6 +499,7 @@ function contact(run, h) {
   const p = run.player, fx = run.fx;
   if (h.bounty) { catchBounty(run, h); return; }
   if (p.dashGrace > 0 && run.od <= 0) { h.close = true; h.dashed = true; return; }
+  if (run.buffs.ghost > 0 && run.od <= 0) { h.close = true; return; } // power-up 'ghost': through everything
   h.hit = true; h.close = false;
   if (run.od > 0) { if (h.kind === 'body') smash(run, h); return; }
   if (p.inv > 0) return;
@@ -571,9 +575,10 @@ function catchBounty(run, h) {
   h.dead = true; h.hit = true;
   run.bounties++;
   bumpCombo(run, 5);
-  const pts = Math.round(250 * run.mods.value * multiplier(run));
+  const heist = run.mods.heist ? 3 : 1, n = run.mods.heist ? 12 : 6; // legendary 'heist'
+  const pts = Math.round(250 * heist * run.mods.value * multiplier(run));
   run.score += pts;
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; addSpark(run, h.x + Math.cos(a) * 50, h.y + Math.sin(a) * 50, true); }
+  for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; addSpark(run, h.x + Math.cos(a) * 50, h.y + Math.sin(a) * 50, true); }
   burst(fx, h.x, h.y, '255,210,63', 50, 420, 4);
   fxRing(fx, h.x, h.y, '255,210,63', 140, 0.5, 8);
   flash(fx, '255,210,63', 0.35);
@@ -688,8 +693,19 @@ function updateBoss(run, b, dt) {
     if (b.y < -80) { run.boss = null; run.bossT = nextBossIn(run); }
     return;
   }
-  b.x = run.W / 2 + Math.sin(b.t * 0.6) * run.W * 0.28;
-  b.y = run.H * 0.22 + Math.sin(b.t * 1.1) * 30;
+  const px = run.W / 2 + Math.sin(b.t * 0.6) * run.W * 0.28, py = run.H * 0.22 + Math.sin(b.t * 1.1) * 30;
+  const c = b.charge; // pattern 'charge': wait (the spot is marked), ram it, then glide back
+  if (!c) { b.x = px; b.y = py; }
+  else {
+    c.t += dt;
+    if (c.t < c.warn) { b.x = c.sx; b.y = c.sy; }
+    else if (c.t < c.warn + 0.4) {
+      const k = (c.t - c.warn) / 0.4, e = 1 - (1 - k) ** 3;
+      b.x = c.sx + (c.tx - c.sx) * e; b.y = c.sy + (c.ty - c.sy) * e;
+      if (!c.went) { c.went = true; emit(run, 'bossCharge'); run.fx.shake = Math.max(run.fx.shake, 10); }
+    } else if (c.t < c.warn + 1.2) { const k = (c.t - c.warn - 0.4) / 0.8; b.x = c.tx + (px - c.tx) * k; b.y = c.ty + (py - c.ty) * k; }
+    else { b.charge = null; b.x = px; b.y = py; }
+  }
   b.life -= dt;
   if (b.life <= 0) {
     b.phase = 'leave';
@@ -708,7 +724,7 @@ function updateBoss(run, b, dt) {
   if (d - b.r - p.r >= 0 || run.over) return;
   const attacking = run.od > 0 || p.dashGrace > 0;
   if (attacking && b.inv <= 0) bossHurt(run, b, run.od > 0 ? 2 : 1);
-  else if (!attacking && p.inv <= 0) hurtPlayer(run);
+  else if (!attacking && p.inv <= 0 && !(run.buffs.ghost > 0)) hurtPlayer(run);
   if (run.over) return;
   const push = b.r + p.r + 26;
   p.x = clamp(b.x + (dx / d) * push, 12, run.W - 12);

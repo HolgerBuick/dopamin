@@ -1,4 +1,4 @@
-import { laser, mine, snake } from './hazards.js';
+import { laser, mine, snake, meteor } from './hazards.js';
 
 // Bosses appear every few minutes (TUNE.bossFirst / bossEvery). They fire patterns in turn; you hurt them by
 // dashing into them (1 damage) or ramming them in overdrive (2). Text: bosses.<id> in i18n.js.
@@ -10,6 +10,7 @@ export const BOSSES = [
   { id: 'weaver', color: '60,230,255', hp: 9, patterns: ['seekers', 'curtain', 'aimed', 'seekers', 'curtain', 'spiral'] },
   { id: 'prism', color: '255,235,110', hp: 10, patterns: ['sweep', 'swarm', 'aimed', 'sweep', 'ring', 'swarm'] },
   { id: 'queen', color: '150,255,90', hp: 11, patterns: ['brood', 'serpent', 'aimed', 'brood', 'ring', 'serpent'] },
+  { id: 'tempest', color: '190,215,255', hp: 12, patterns: ['charge', 'rain', 'aimed', 'charge', 'spiral', 'rain'] },
 ];
 
 const TAU = Math.PI * 2;
@@ -78,6 +79,19 @@ export const PATTERNS = {
   serpent(run, b, rng, api) {
     const angle = Math.atan2(run.player.y - b.y, run.player.x - b.x);
     for (const h of snake(run, rng, { x: b.x, y: b.y, angle })) api.add({ ...h, type: 'snake', fromBoss: true });
+  },
+  // the boss marks where the player is, waits a moment and then rams that spot (updateBoss in game.js moves it)
+  charge(run, b) {
+    const p = run.player;
+    b.charge = { sx: b.x, sy: b.y, tx: Math.min(run.W - 40, Math.max(40, p.x)), ty: Math.min(run.H - 60, Math.max(130, p.y)), t: 0, warn: 0.8 };
+  },
+  // meteors fall in a row around the player
+  rain(run, b, rng, api) {
+    const x0 = run.player.x;
+    for (let i = 0; i < 5; i++) api.later(i * 0.22, () => {
+      const x = Math.min(run.W - 20, Math.max(20, x0 + (i - 2) * 62 + rng.range(-10, 10)));
+      api.add({ ...meteor(run, rng, x), type: 'meteor', fromBoss: true });
+    });
   },
   lasers(run, b, rng, api) {
     for (let k = 0; k < 3; k++) api.later(k * 0.6, () => api.add({ ...laser(run, rng), type: 'laser' }));

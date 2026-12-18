@@ -13,7 +13,7 @@ export function body(x, y, vx, vy, r, extra = {}) {
 // harm – touching it catches it (game.js catchBounty) and pays a lot.
 export function bounty(run, rng) {
   const h = fromEdge(run, rng, { r: 13, speed: 260, aim: 0 });
-  return { ...h, bounty: true, stay: 8, ttl: 16, nearDone: true };
+  return { ...h, bounty: true, stay: run.mods.hunter ? 12 : 8, ttl: 20, nearDone: true };
 }
 
 export function fromEdge(run, rng, { r, speed, aim = 0.5, edge }) {
@@ -88,6 +88,19 @@ export function meteor(run, rng, x) {
   return body(x ?? rng.range(30, run.W - 30), -30, 0, 520 * Math.min(1.4, run.speedF), 16, { arm: 0.9, ttl: 6 });
 }
 
+// A wall: a row of blocks with one gap that slides across the screen (from the top or from a side).
+export function wall(run, rng) {
+  const sp = 105 * Math.min(1.6, run.speedF), step = 30, side = rng() < 0.35;
+  const len = side ? run.H - 120 : run.W, n = Math.ceil(len / step), gap = rng.int(1, n - 5), dir = rng() < 0.5 ? 1 : -1;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    if (i >= gap && i < gap + 4) continue; // the gap: four blocks wide
+    const a = i * step + step / 2;
+    out.push(side ? body(dir > 0 ? -14 : run.W + 14, 120 + a, sp * dir, 0, 11, { ttl: 14 }) : body(a, -14, 0, sp, 11, { ttl: 14 }));
+  }
+  return out;
+}
+
 export const HAZARDS = [
   { id: 'drifter', from: 0, weight: 3, demo: true,
     spawn: (run, rng) => fromEdge(run, rng, { r: rng.range(11, 18), speed: rng.range(110, 180) * run.speedF, aim: 0.55 }) },
@@ -102,6 +115,7 @@ export const HAZARDS = [
   { id: 'orbiter', from: 80, weight: 0.6, spawn: orbiter },
   { id: 'mine', from: 55, weight: 0.6, spawn: mine },
   { id: 'snake', from: 95, weight: 0.45, spawn: snake },
+  { id: 'wall', from: 70, weight: 0.45, spawn: wall },
   { id: 'giant', from: 60, weight: 0.5,
     spawn: (run, rng) => fromEdge(run, rng, { r: 34, speed: 90 * run.speedF, aim: 0.8 }) },
 ];

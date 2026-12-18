@@ -7,7 +7,7 @@ sharing with QR code and challenge links, player levels with ranks and level loo
 more mutators, final bursts, the weekly challenge, the score curve after a run, mines, snakes, the minefield event,
 satellite / time field / lucky powers with three legendaries, the training for new players, a language switch, the meteor shower, the sixth boss (Queen), the last runs chart, the reward calendar, phoenix / start power / dash training upgrades,
 the last-life heartbeat, the journey (50 stages in five chapters with stars), stages with starting powers, a balance bot, the bounty, the mirror and fleeting mutators, the Storm chapter with time limits
-and bosses at the start.
+and bosses at the start, walls, the seventh boss (Tempest, ramming), ghost and golden rain power-ups, hunter / heist powers.
 
 - **More bounty kinds:** one that splits in two, one that hides behind hazards.
 

@@ -11,7 +11,7 @@ const TAU = Math.PI * 2;
 const COL = {
   player: '125,249,255', od: '255,214,120', spark: '80,255,200', gold: '255,210,63',
   drifter: '255,55,85', swarm: '255,90,90', chaser: '255,140,40', giant: '190,70,255',
-  laser: '255,50,80', ring: '255,60,140', fragile: '130,180,255', bullet: '255,90,200', seeker: '60,230,255', bouncer: '255,170,40', orbiter: '255,70,200',
+  laser: '255,50,80', ring: '255,60,140', fragile: '130,180,255', bullet: '255,90,200', seeker: '60,230,255', bouncer: '255,170,40', orbiter: '255,70,200', wall: '150,120,255',
   mine: '255,120,60', snake: '120,255,110', meteor: '255,150,50',
 };
 const easeOut = (k) => 1 - (1 - k) * (1 - k);
@@ -151,6 +151,11 @@ export function createRenderer(canvas, tr, probe) {
         ctx.beginPath(); ctx.arc(h.x, h.y, h.r * pulse, 0, TAU); ctx.fill();
         ctx.fillStyle = '#7a4a00'; ctx.font = `900 ${Math.round(h.r * 1.3)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText('★', h.x, h.y + 1); ctx.textBaseline = 'alphabetic';
+      } else if (h.type === 'wall') {
+        // a block of a wall
+        ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(Math.PI / 4);
+        roundRect(-h.r * 0.85, -h.r * 0.85, h.r * 1.7, h.r * 1.7, 3); ctx.fill();
+        ctx.restore();
       } else if (h.type === 'chaser') {
         ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(Math.atan2(h.vy, h.vx));
         ctx.beginPath(); ctx.moveTo(h.r * 1.6, 0); ctx.lineTo(-h.r, h.r); ctx.lineTo(-h.r * 0.4, 0); ctx.lineTo(-h.r, -h.r); ctx.closePath(); ctx.fill();
@@ -298,7 +303,7 @@ export function createRenderer(canvas, tr, probe) {
   function playerShape(run, time) {
     const p = run.player;
     if (run.over) return;
-    ctx.globalAlpha = flicker(p, time) ? 0.35 : 1;
+    ctx.globalAlpha = flicker(p, time) ? 0.35 : run.buffs?.ghost > 0 ? 0.4 + 0.15 * Math.sin(time * 10) : 1; // power-up 'ghost': see-through
     ctx.fillStyle = (run.skin || DEFAULT_SKIN).core;
     ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (run.od > 0 ? 1.25 : 1), 0, TAU); ctx.fill();
     for (let i = 0; i < p.shield; i++) circle(p.x, p.y, p.r + 7 + i * 5, `rgba(${COL.player},0.85)`, 2);
@@ -439,7 +444,15 @@ export function createRenderer(canvas, tr, probe) {
 
   // A big spiky core with an eye that follows the player; flashes white when hit.
   function bossShape(run, b, time) {
-    const p = run.player, c = b.hurt > 0 ? '255,255,255' : b.def.color;
+    const p = run.player, c = b.hurt > 0 ? '255,255,255' : b.def.color, ch = b.charge;
+    if (ch && ch.t < ch.warn) {
+      // the charge: a blinking line to the spot it will ram, and a cross there
+      const a = 0.35 + 0.35 * Math.sin(time * 34);
+      ctx.setLineDash([12, 8]); ctx.lineDashOffset = -time * 90;
+      line({ x1: b.x, y1: b.y, x2: ch.tx, y2: ch.ty }, `rgba(255,60,90,${a})`, 3);
+      ctx.setLineDash([]);
+      circle(ch.tx, ch.ty, b.r * (1.2 - 0.3 * ch.t / ch.warn), `rgba(255,60,90,${0.4 + a})`, 3);
+    }
     ctx.fillStyle = `rgb(${c})`;
     ctx.beginPath();
     for (let i = 0; i < 24; i++) {

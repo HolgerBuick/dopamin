@@ -389,6 +389,7 @@ function showOver() {
   const rows = [...(r.mode === 'rush' ? [['mode', tr('rush')]] : []), ['time', fmtTime(r.time)], ['level', r.level], ['maxCombo', r.maxCombo], ['nearMisses', r.near], ['smashed', r.smashed]];
   if (r.zone > 1) rows.push(['zone', `${r.zone} · ${tr('zones.' + zoneOf(r.zone - 1).id)}`]);
   if (r.bossKills) rows.push(['bossKills', r.bossKills]);
+  if (r.bounties) rows.push(['bounties', r.bounties]);
   if (r.bonus) rows.push(['bonus', `+${Math.round(r.bonus * 100)} %`]);
   for (const [k, v] of rows) dl.append(el('dt', null, tr(k)), el('dd', null, String(v)));
   const done = run.missionsDone;
@@ -931,6 +932,7 @@ function handleEvents(r) {
         setTimeout(() => { if (run?.boss && screen === 'play') banner(tr('bossHint'), 'cyan'); }, 1500);
         break;
       case 'bossHit': audio.sfx.bossHit(); vib(40); break;
+      case 'bossCharge': audio.sfx.dash(); vib(60); break;
       case 'bossDown': audio.sfx.bossDown(); vib([60, 40, 60, 40, 60, 40, 250]); banner(tr('bossDown'), 'gold'); break;
       case 'bossGone': audio.sfx.comboLost(); banner(tr(run.mode === 'rush' ? 'bossGoneRush' : 'bossGone'), run.mode === 'rush' ? 'red' : ''); break;
       case 'bossPerk': audio.sfx.levelUp(); break;

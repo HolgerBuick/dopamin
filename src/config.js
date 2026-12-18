@@ -26,10 +26,12 @@ export const BASE = {
   orbits: 0, orbitCd: 2.5,  // satellites circling the player that smash what they touch, and their recharge (s)
   fieldSlow: 0, fieldR: 0,  // hazards within fieldR of the player move this much slower
   jackpot: 0,               // every power-up also drops golden sparks
+  hunter: 0, heist: 0,      // a bounty every HUNT_EVERY seconds (and it stays longer); bounties pay three times as much
 };
 
 // Pace and feel of a run.
 export const TUNE = {
+  huntEvery: 22,             // seconds between bounties with the perk 'hunter'
   playerR: 10,
   paceStep: 2,               // the score is noted every 2 s of run time (compared with the record run)
   trackStep: 0.2,            // the player's path is noted every 0.2 s (the ghost in the daily run)

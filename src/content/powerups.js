@@ -7,5 +7,7 @@ export const POWERUPS = [
   { id: 'double', icon: '⭐', color: '255,210,63', time: 8, weight: 1 },    // double points
   { id: 'bubble', icon: '🫧', color: '125,249,255', time: 0, weight: 0.8 }, // one extra shield
   { id: 'bomb', icon: '💥', color: '255,140,40', time: 0, weight: 0.7 },    // blasts everything near away
+  { id: 'ghost', icon: '👻', color: '200,190,255', time: 5, weight: 0.7 },  // you pass through everything (close calls)
+  { id: 'rain', icon: '🌧️', color: '255,210,63', time: 0, weight: 0.8 },   // golden sparks rain down
 ];
 export const POWER_BY_ID = Object.fromEntries(POWERUPS.map((p) => [p.id, p]));

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { createRun, step, rollChoices, pickPerk, reroll, xpFor, multiplier } from '../src/game.js';
+import { createRun, step, rollChoices, pickPerk, reroll, xpFor, multiplier, recompute } from '../src/game.js';
 import { PERKS } from '../src/content/perks.js';
 import { META, metaCost, buyMeta } from '../src/content/meta.js';
 import { EVENTS } from '../src/content/events.js';
@@ -483,7 +483,7 @@ test('zones: every 45 s the screen is swept, points are paid and the zone change
   step(b, 1 / 60);
   assert.equal(b.zone, 0);
   // the inferno brings more chasers than the first zone
-  const count = (zone) => { const r = quietRun(); r.t = 100; r.zone = zone; let n = 0; for (let i = 0; i < 400; i++) { if (spawnHazard(r).type === 'chaser') n++; r.hazards = []; } return n; };
+  const count = (zone) => { const r = quietRun(); r.t = 100; r.zone = zone; let n = 0; for (let i = 0; i < 1500; i++) { if (spawnHazard(r).type === 'chaser') n++; r.hazards = []; } return n; };
   assert.ok(count(1) > count(0) * 1.4, 'zone weights');
   for (const z of ZONES) assert.ok(en.zones[z.id] && de.zones[z.id], z.id);
   for (let i = 0; i < 7; i++) nextZone(run);
@@ -1014,4 +1014,74 @@ test('mutators mirror and fleeting', () => {
   run.keys = { x: 1, y: 0 };
   for (let i = 0; i < 10; i++) step(run, 1 / 60);
   assert.ok(run.player.x < x, 'right goes left');
+});
+
+test('wall: a row of blocks with one gap of four', async () => {
+  const { spawnHazard } = await import('../src/game.js');
+  for (let seed = 1; seed < 20; seed++) {
+    const run = createRun({ seed });
+    run.hazards = [];
+    spawnHazard(run, 'wall');
+    const w = run.hazards.filter((h) => h.type === 'wall');
+    const along = w[0].vy ? w.map((h) => h.x) : w.map((h) => h.y);
+    along.sort((a, b) => a - b);
+    const gaps = along.slice(1).map((v, i) => v - along[i]).filter((d) => d > 31);
+    assert.equal(gaps.length, 1); assert.ok(gaps[0] >= 140, 'room to slip through');
+  }
+});
+
+test('power-ups ghost and golden rain', async () => {
+  const { spawnPickup } = await import('../src/game.js');
+  const run = createRun({ seed: 2 });
+  run.hzT = run.evT = run.bossT = run.zoneT = run.powT = Infinity;
+  const p = run.player;
+  const take = (id) => { const q = spawnPickup(run, id); q.x = p.x; q.y = p.y; for (let i = 0; i < 30; i++) { p.tx = p.x; p.ty = p.y; step(run, 1 / 60); } };
+  take('ghost');
+  assert.ok(run.buffs.ghost > 0);
+  const lives = p.lives, near = run.near;
+  run.hazards.push({ kind: 'body', type: 'drifter', x: p.x - 60, y: p.y, vx: 400, vy: 0, r: 12, ttl: 9, entered: true });
+  for (let i = 0; i < 60; i++) { p.tx = p.x; p.ty = p.y; step(run, 1 / 60); }
+  assert.equal(p.lives, lives); assert.ok(run.near > near, 'going through counts as a close call');
+  const gold = run.sparks.filter((s) => s.gold).length;
+  take('rain');
+  for (let i = 0; i < 60; i++) { p.tx = 5; p.ty = 5; step(run, 1 / 60); }
+  assert.ok(run.sparks.filter((s) => s.gold).length >= gold + 10);
+});
+
+test('perks hunter and heist: bounties come on their own and pay three times', async () => {
+  const run = createRun({ seed: 4 });
+  run.hzT = run.evT = run.bossT = run.zoneT = run.powT = Infinity;
+  run.perks.hunter = 1; run.perks.midas = 1; run.perks.heist = 1;
+  recompute(run);
+  let b = null;
+  for (let i = 0; i < 60 * 10 && !b; i++) { step(run, 1 / 60); b = run.hazards.find((h) => h.bounty); }
+  assert.ok(b && b.stay > 8, 'a bounty that stays longer');
+  const gold = () => run.sparks.filter((s) => s.gold).length + run.goldGot;
+  const score = run.score, g0 = gold();
+  run.player.x = run.player.tx = b.x; run.player.y = run.player.ty = b.y;
+  step(run, 1 / 60);
+  assert.equal(run.bounties, 1);
+  assert.ok(run.score - score >= 750); assert.ok(gold() >= g0 + 12);
+});
+
+test('the Tempest marks a spot, rams it and glides back', async () => {
+  const { spawnBoss } = await import('../src/game.js');
+  const { BOSSES, PATTERNS } = await import('../src/content/bosses.js');
+  const run = createRun({ seed: 6 });
+  run.hzT = run.evT = run.zoneT = run.powT = Infinity;
+  run.bossN = BOSSES.findIndex((b) => b.id === 'tempest');
+  const b = spawnBoss(run);
+  for (let i = 0; i < 120; i++) step(run, 1 / 60);
+  assert.equal(b.phase, 'fight');
+  run.player.x = run.player.tx = 300; run.player.y = run.player.ty = 600; run.player.inv = 99;
+  PATTERNS.charge(run, b);
+  b.patT = 99;
+  const y0 = b.y;
+  for (let i = 0; i < 30; i++) step(run, 1 / 60);
+  assert.ok(Math.abs(b.y - y0) < 1, 'waits while the spot is marked');
+  let maxY = 0;
+  for (let i = 0; i < 40; i++) { step(run, 1 / 60); maxY = Math.max(maxY, b.y); }
+  assert.ok(maxY > 450, 'rams down to the spot');
+  for (let i = 0; i < 90; i++) step(run, 1 / 60);
+  assert.equal(b.charge, null); assert.ok(b.y < 260, 'back up');
 });

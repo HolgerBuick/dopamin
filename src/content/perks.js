@@ -20,6 +20,7 @@ export const PERKS = [
   { id: 'warp', rarity: 'epic', max: 1, icon: '⏳', mod: (m) => { m.warp = 1; m.odTime += 2; } },
   { id: 'split', rarity: 'epic', max: 1, icon: '✨', mod: (m) => { m.split = 1; } },
   { id: 'orbit', rarity: 'epic', max: 1, icon: '🛰️', mod: (m) => { m.orbits = Math.max(m.orbits, 1); } },
+  { id: 'hunter', rarity: 'epic', max: 1, icon: '🎯', mod: (m) => { m.hunter = 1; } },
   // Legendary: only offered when the perks in `needs` are taken – and then always among the three choices.
   { id: 'supernova', rarity: 'legendary', max: 1, icon: '☀️', needs: ['nova', 'od'], mod: (m) => { m.superNova = 1; m.odTime += 2; } },
   { id: 'goldenTouch', rarity: 'legendary', max: 1, icon: '🤑', needs: ['midas', 'magnet'], mod: (m) => { m.goldenTouch = 1; } },
@@ -28,6 +29,7 @@ export const PERKS = [
   { id: 'sentinel', rarity: 'legendary', max: 1, icon: '🪐', needs: ['orbit', 'shield'], mod: (m) => { m.orbits = 3; m.orbitCd = 1.6; } },
   { id: 'stasis', rarity: 'legendary', max: 1, icon: '🧊', needs: ['slowfield', 'near'], mod: (m) => { m.fieldSlow = 0.65; m.fieldR = 150; } },
   { id: 'jackpot', rarity: 'legendary', max: 1, icon: '🎰', needs: ['lucky', 'gold'], mod: (m) => { m.jackpot = 1; } },
+  { id: 'heist', rarity: 'legendary', max: 1, icon: '🏦', needs: ['hunter', 'midas'], mod: (m) => { m.heist = 1; } },
   { id: 'aegis', rarity: 'legendary', max: 1, icon: '🏛️', needs: ['shield', 'heart'], mod: (m) => { m.shieldMax += 1; m.shieldRegen *= 0.5; }, gain: (run) => { run.player.shield++; } },
 ];
 

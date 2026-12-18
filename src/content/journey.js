@@ -85,7 +85,7 @@ export const CHAPTERS = [
     S('near', [20, 40, 70], { mutators: ['mirror'] }),
     S('smash', [30, 55, 85], { limit: 75, perks: ['orbit'] }),
     S('bounty', [4, 8, 12], { bountyEvery: 7, mutators: ['turbo'] }),
-    S('time', [15, 30, 50], { only: ['laser', 'bouncer', 'chaser'], mutators: ['glass'] }),
+    S('time', [15, 30, 50], { only: ['wall', 'laser', 'chaser'] }),
     S('combo', [80, 160, 260], { limit: 90, mutators: ['dark', 'fleeting'] }),
     S('boss', [2, 3, 5], { bossAt: 1, bossEvery: 3, t0: 200, events: false, mutators: ['giants'] }),
   ] },
