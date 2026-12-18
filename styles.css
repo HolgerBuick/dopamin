@@ -282,3 +282,6 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 .pperks button small { font-size: 11px; color: var(--gold); margin-left: 2px; }
 .pperks button.legendary { border-color: var(--gold); }
 .ctile.hazard { border-color: #ff4d6d55; } .ctile.boss { border-color: #c070ff77; } .ctile.power { border-color: #ffd23f66; }
+/* after a long result the main button stays in reach at the bottom (the next stage instead, when there is one) */
+#over #againBtn, #over #nextBtn { position: sticky; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 2; box-shadow: 0 8px 28px #000a; }
+#over:has(#nextBtn:not(.hidden)) #againBtn { position: static; box-shadow: none; }
