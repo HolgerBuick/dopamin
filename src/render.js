@@ -214,6 +214,12 @@ export function createRenderer(canvas, tr, probe) {
       if (style === 'glow') g(col(i), x, y, p.r * (0.6 + k * 1.4), k * 0.35);
       else if (style === 'pixel') { const s = Math.round(3 + k * 9); ctx.globalAlpha = 0.25 + k * 0.6; ctx.fillStyle = `rgb(${col(i)})`; ctx.fillRect(Math.round(x / 6) * 6 - s / 2, Math.round(y / 6) * 6 - s / 2, s, s); ctx.globalAlpha = 1; }
       else if (style === 'stars' && i % 2 === 0) star(x, y, 4 + k * 9, time * 3 + i, col(i), 0.35 + k * 0.65);
+      else if (style === 'flame') {
+        // fire: older points rise and flicker, yellow near the player, deep orange behind
+        const up = (1 - k) * 22, jx = Math.sin(time * 23 + i * 1.7) * (1 - k) * 6;
+        g(k > 0.6 ? '255,200,60' : '255,90,20', x + jx, y - up, p.r * (0.5 + k * 1.3), 0.25 + k * 0.55);
+        if (i % 2 === 0) g('255,240,170', x + jx * 0.5, y - up * 0.6, p.r * 0.5 * k, 0.5 * k);
+      }
       if (skin.sparkle && i % 3 === 0 && Math.random() < 0.5) { ctx.fillStyle = '#fff'; ctx.fillRect(x + (Math.random() - 0.5) * 14, y + (Math.random() - 0.5) * 14, 2, 2); }
     }
     g(c, p.x, p.y, run.od > 0 ? 70 + Math.sin(time * 20) * 8 : 40, flicker(p, time) ? 0.4 : 1);

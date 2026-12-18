@@ -10,8 +10,9 @@ export function openChest(save, rng = Math.random) {
   if (save.chest < CHEST_GOAL) return null;
   save.chest -= CHEST_GOAL;
   save.stats.chests++;
-  const looks = [...SKINS.filter((s) => !save.skins.includes(s.id)).map((s) => ({ type: 'skin', id: s.id })),
-    ...TRAILS.filter((t) => !save.trails.includes(t.id)).map((t) => ({ type: 'trail', id: t.id }))];
+  // level rewards (no price) never come from a chest
+  const looks = [...SKINS.filter((s) => s.cost != null && !save.skins.includes(s.id)).map((s) => ({ type: 'skin', id: s.id })),
+    ...TRAILS.filter((t) => t.cost != null && !save.trails.includes(t.id)).map((t) => ({ type: 'trail', id: t.id }))];
   const r = rng();
   let reward;
   if (r < 0.22 && looks.length) {

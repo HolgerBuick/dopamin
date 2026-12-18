@@ -582,3 +582,42 @@ test('challenge links: score, mode and day go in, anything odd is ignored', asyn
   for (const bad of ['', '?c=abc', '?c=-5', '?c=1.5', '?c=99999999999', '?x=1']) assert.equal(parseChallenge(bad), null, bad);
   assert.equal(parseChallenge('?c=50&m=d&d=<script>').mode, 'normal', 'a broken day makes it a normal run');
 });
+
+test('player level: XP per run, a reward for every level, level looks and chests; old saves get their XP once', async () => {
+  const { addXp, levelXp, rewardFor, runXp, rankOf, LEVEL_ITEMS } = await import('../src/content/ranks.js');
+  const { SKINS } = await import('../src/content/skins.js');
+  const { TRAILS } = await import('../src/content/trails.js');
+  const { CHEST_GOAL, openChest } = await import('../src/content/chest.js');
+  assert.ok(levelXp(2) > levelXp(1));
+  assert.ok(runXp({ score: 5000, time: 60, near: 10, bossKills: 1, zone: 2 }) > runXp({ score: 5000, time: 60, near: 10, bossKills: 0, zone: 1 }));
+  assert.equal(rankOf(1).id, 'rookie'); assert.equal(rankOf(12).id, 'silver'); assert.equal(rankOf(99).id, 'legend');
+  for (const [lv, it] of Object.entries(LEVEL_ITEMS)) {
+    const list = it.type === 'skin' ? SKINS : TRAILS;
+    const x = list.find((y) => y.id === it.id);
+    assert.ok(x && x.level === +lv && x.cost == null, `${it.id} is a level look`);
+    assert.equal(rewardFor(+lv).chest, false);
+  }
+  assert.equal(rewardFor(15).chest, true);
+  const s = newSave();
+  const out = addXp(s, levelXp(1) + levelXp(2) + 5);
+  assert.deepEqual(out.from, { level: 1, xp: 0 });
+  assert.equal(s.plevel, 3); assert.equal(s.pxp, 5); assert.equal(out.ups.length, 2);
+  assert.equal(s.crystals, rewardFor(2).crystals + rewardFor(3).crystals);
+  let need = 0; for (let l = 3; l < 5; l++) need += levelXp(l);
+  addXp(s, need);
+  assert.equal(s.plevel, 5); assert.ok(s.trails.includes('flame'));
+  need = 0; for (let l = 5; l < 15; l++) need += levelXp(l);
+  const chest = s.chest; addXp(s, need);
+  assert.ok(s.skins.includes('nova')); assert.equal(s.chest, chest + CHEST_GOAL);
+  // the chest never gives a look that is a level reward
+  const fresh = newSave(); fresh.chest = CHEST_GOAL;
+  for (let i = 0; i < 200; i++) { const r = openChest({ ...fresh, chest: CHEST_GOAL, skins: ['classic'], trails: ['glow'] }, () => i / 200); if (r.type !== 'crystals') assert.ok(!['nova', 'plasma', 'legend', 'flame'].includes(r.id)); }
+  // old save without a level: backlog from its runs; a save that has a level gets none
+  const mem = { data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } };
+  mem.setItem('dopamin.v2', JSON.stringify({ v: 2, runs: 10, stats: { bosses: 2 } }));
+  const old = loadSave(mem);
+  assert.equal(old.xpBacklog, 1020); assert.deepEqual(old.seen, []); assert.equal(old.plevel, 1);
+  writeSave({ ...old, xpBacklog: 0 }, mem);
+  assert.equal(loadSave(mem).xpBacklog, 0);
+  for (const r of ['rookie', 'bronze', 'silver', 'gold', 'platinum', 'diamond', 'legend']) { assert.ok(en.ranks[r]); assert.ok(de.ranks[r]); }
+});

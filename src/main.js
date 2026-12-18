@@ -13,6 +13,8 @@ import { ACHIEVEMENTS, unlockAchievements } from './content/achievements.js';
 import { TRAILS } from './content/trails.js';
 import { CHEST_GOAL, openChest } from './content/chest.js';
 import { zoneOf } from './content/zones.js';
+import { rankOf, levelXp, runXp, addXp } from './content/ranks.js';
+import { PERKS } from './content/perks.js';
 import { challengeLink, parseChallenge, drawCard } from './share.js';
 import { qrMatrix, drawQR } from './qr.js';
 import { makeTr } from './i18n.js';
@@ -120,6 +122,9 @@ function refreshTitle() {
   if (challenge) $('chalText').textContent = tr(chalDaily() ? 'chalTextDaily' : 'chalText', { n: fmt(challenge.score) });
   show('howto', save.runs < 3);
   $('tAch').textContent = `${save.ach.length}/${ACHIEVEMENTS.length}`;
+  const rk = rankOf(save.plevel);
+  $('tRankTxt').textContent = `${rk.icon} ${tr('ranks.' + rk.id)} · ${tr('plevel', { n: save.plevel })}`;
+  $('tRankBar').style.width = `${(save.pxp / levelXp(save.plevel)) * 100}%`;
   renderMutators();
   show('installBtn', !standalone() && (installEvent || isIOS));
   // daily reward
@@ -225,6 +230,7 @@ function renderCards() {
       el('div', 'name', tr(`perks.${id}.0`)),
       el('div', 'desc', tr(`perks.${id}.1`)),
     );
+    if (!save.seen.includes(id)) b.append(el('div', 'new', tr('newPerk')));
     // a short guard so a finger that is still on the screen cannot pick by accident
     b.disabled = true;
     setTimeout(() => { b.disabled = false; }, 350);
@@ -238,6 +244,7 @@ function renderCards() {
 function choose(id) {
   const def = PERK_BY_ID[id];
   if (!pickPerk(run, id)) return;
+  if (!save.seen.includes(id)) { save.seen.push(id); writeSave(save); }
   audio.sfx.pick(def.rarity);
   vib(def.rarity === 'legendary' ? [40, 30, 40, 30, 40, 30, 200] : def.rarity === 'epic' ? [30, 40, 30, 40, 60] : 25);
   if (def.rarity === 'legendary') banner(tr('rarity.legendary').toUpperCase() + '!', 'gold');
@@ -274,6 +281,8 @@ function startDying() {
   st.mutantBest = Math.max(st.mutantBest, r.mutators);
   st.powerups += r.powerups;
   save.best.zone = Math.max(save.best.zone, r.zone);
+  r.xp = runXp(r);
+  r.lv = addXp(save, r.xp);
   r.newAch = unlockAchievements(save);
   writeSave(save);
   screen = 'dying';
@@ -301,6 +310,7 @@ function showOver() {
   const r = run.result;
   show('oRecord', false);
   $('oCrystals').textContent = '';
+  show('oLevel', false);
   chestRow(Math.min(r.chestFrom, CHEST_GOAL), false);
   const dl = $('oStats');
   dl.textContent = '';
@@ -341,10 +351,50 @@ function showOver() {
       c = Math.min(r.crystals, c + Math.max(1, Math.ceil(r.crystals / 20)));
       $('oCrystals').textContent = `+${c} 💎`;
       audio.sfx.coin(c);
-      if (c >= r.crystals) { clearInterval(iv); chestRow(save.chest, true); }
+      if (c >= r.crystals) { clearInterval(iv); chestRow(save.chest, true); setTimeout(() => levelBar(r), 300); }
     }, 45);
   };
   requestAnimationFrame(tick);
+}
+
+// After a run: the XP bar fills up, level by level, each level-up with its reward.
+function levelBar(r) {
+  if (screen !== 'over' || run?.result !== r) return;
+  const box = $('oLevel'), bar = $('oLvBar'), rewards = [];
+  show('oLevel', true);
+  $('oXp').textContent = tr('xpGain', { n: fmt(r.xp) });
+  $('oLvRewards').textContent = '';
+  let lvl = r.lv.from.level, xp = r.lv.from.xp, left = r.xp, k = 0;
+  const label = () => { const rk = rankOf(lvl); $('oRank').textContent = `${rk.icon} ${tr('ranks.' + rk.id)} · ${tr('plevel', { n: lvl })}`; };
+  bar.style.transition = 'none'; bar.style.width = `${(xp / levelXp(lvl)) * 100}%`; label();
+  const next = () => {
+    if (screen !== 'over' || run?.result !== r || left <= 0) return;
+    const need = levelXp(lvl) - xp, up = left >= need;
+    void bar.offsetWidth;
+    bar.style.transition = 'width 0.6s ease-out';
+    bar.style.width = up ? '100%' : `${((xp + left) / levelXp(lvl)) * 100}%`;
+    if (!up) { left = 0; return; }
+    left -= need;
+    setTimeout(() => {
+      const rw = r.lv.ups[k++];
+      lvl++; xp = 0;
+      label();
+      box.classList.remove('up'); void box.offsetWidth; box.classList.add('up');
+      bar.style.transition = 'none'; bar.style.width = '0%';
+      const parts = [`+${rw.crystals} 💎`];
+      if (rw.chest) parts.push(tr('rewardChest'));
+      if (rw.item) parts.push(tr('rewardItem', { name: tr(`${rw.item.type === 'skin' ? 'skins' : 'trails'}.${rw.item.id}`) }));
+      rewards.push(parts.join(' · '));
+      $('oLvRewards').textContent = rewards[rewards.length - 1];
+      banner(tr('plevelUp', { n: lvl }), 'gold');
+      audio.sfx.levelUp(); vib([30, 40, 30, 40, 80]);
+      const rc = bar.getBoundingClientRect();
+      burst(run.fx, rc.x + rc.width / 2, rc.y, '125,249,255', 40, 380, 4);
+      if (rw.chest) chestRow(save.chest, true);
+      setTimeout(next, 450);
+    }, 650);
+  };
+  setTimeout(next, 100);
 }
 
 // Live during a run: the moment the record (or today's daily best) is passed.
@@ -450,11 +500,11 @@ function renderShop() {
     const owned = save.skins.includes(s.id), active = save.skin === s.id;
     const sw = el('div', 'swatch' + (s.rainbow ? ' rainbow' : ''));
     sw.style.setProperty('--c', `rgb(${s.glow})`);
-    list.append(shopRow(sw, tr('skins.' + s.id), [], active ? tr('active') : owned ? tr('select') : `${fmt(s.cost)} 💎`, {
+    list.append(shopRow(sw, tr('skins.' + s.id), [], active ? tr('active') : owned ? tr('select') : price(s), {
       on: active,
-      disabled: active || (!owned && save.crystals < s.cost),
+      disabled: active || (!owned && (s.cost == null || save.crystals < s.cost)),
       onClick: () => {
-        if (!owned) { if (save.crystals < s.cost) return; save.crystals -= s.cost; save.skins.push(s.id); }
+        if (!owned) { if (s.cost == null || save.crystals < s.cost) return; save.crystals -= s.cost; save.skins.push(s.id); }
         save.skin = s.id;
         bought();
         checkAchievements();
@@ -463,15 +513,17 @@ function renderShop() {
   }
   renderTrails(list, bought);
 }
+// a price in crystals, or the player level that unlocks it
+const price = (x) => (x.cost == null ? tr('lockedLevel', { n: x.level }) : `${fmt(x.cost)} 💎`);
 function renderTrails(list, bought) {
   list.append(el('h3', null, tr('trailsHead')));
   for (const t of TRAILS) {
     const owned = save.trails.includes(t.id), active = save.trail === t.id;
-    list.append(shopRow(el('div', 'icon', t.icon), tr('trails.' + t.id), [], active ? tr('active') : owned ? tr('select') : `${fmt(t.cost)} 💎`, {
+    list.append(shopRow(el('div', 'icon', t.icon), tr('trails.' + t.id), [], active ? tr('active') : owned ? tr('select') : price(t), {
       on: active,
-      disabled: active || (!owned && save.crystals < t.cost),
+      disabled: active || (!owned && (t.cost == null || save.crystals < t.cost)),
       onClick: () => {
-        if (!owned) { if (save.crystals < t.cost) return; save.crystals -= t.cost; save.trails.push(t.id); }
+        if (!owned) { if (t.cost == null || save.crystals < t.cost) return; save.crystals -= t.cost; save.trails.push(t.id); }
         save.trail = t.id;
         bought();
         checkAchievements();
@@ -497,11 +549,23 @@ function renderAchievements() {
     row.append(el('div', 'icon', a.icon), t, el('span', 'rw', done ? '✅' : `+${a.reward} 💎`));
     list.append(row);
   }
+  // the codex: every power, discovered or not; legendary ones show the two powers they need
+  const seen = new Set(save.seen), grid = $('codexGrid');
+  grid.textContent = '';
+  $('codexCount').textContent = tr('codexCount', { n: PERKS.filter((p) => seen.has(p.id)).length, m: PERKS.length });
+  for (const p of PERKS) {
+    const known = seen.has(p.id);
+    const t = el('div', `ctile ${p.rarity}${known ? '' : ' unseen'}`);
+    const icon = known ? p.icon : p.needs ? p.needs.map((id) => PERKS.find((x) => x.id === id).icon).join('+') : '❔';
+    t.append(el('span', known || !p.needs ? 'i' : 'i pair', icon), el('span', null, known ? tr(`perks.${p.id}.0`) : '???'));
+    t.onclick = () => { $('codexDesc').textContent = known ? `${p.icon} ${tr(`perks.${p.id}.0`)}: ${tr(`perks.${p.id}.1`)}` : tr('codexHint'); audio.sfx.ui(); };
+    grid.append(t);
+  }
   const dl = $('statList');
   dl.textContent = '';
   const st = save.stats;
   for (const [k, v] of [['runs', save.runs], ['time', fmtTime(st.time)], ['near', st.near], ['sparks', st.sparks], ['gold', st.gold],
-    ['smashed', st.smashed], ['bosses', st.bosses], ['dashNear', st.dashNear], ['od', st.od], ['missions', st.missions], ['legend', st.legend], ['powerups', st.powerups], ['zone', save.best.zone]]) {
+    ['smashed', st.smashed], ['bosses', st.bosses], ['dashNear', st.dashNear], ['od', st.od], ['missions', st.missions], ['legend', st.legend], ['powerups', st.powerups], ['zone', save.best.zone], ['plevel', save.plevel]]) {
     dl.append(el('dt', null, tr('stats.' + k)), el('dd', null, typeof v === 'number' ? fmt(v) : v));
   }
 }
@@ -722,6 +786,15 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// Players from before player levels: XP for their past runs, once.
+if (save.xpBacklog > 0) {
+  addXp(save, save.xpBacklog);
+  save.xpBacklog = 0;
+  unlockAchievements(save);
+  writeSave(save);
+  setTimeout(() => banner(tr('xpWelcome'), 'gold'), 800);
+}
+
 setScreen('title');
 requestAnimationFrame(frame);
 
@@ -733,7 +806,7 @@ window.__dopamin = { get run() { return run; }, get screen() { return screen; },
 // fetch the game's files fresh and compare them with what was loaded; if they differ the page reloads - at
 // once on the title screen, otherwise as soon as the player is back there (never in the middle of a run).
 const APP_FILES = ['index.html', 'styles.css', ...['audio', 'config', 'fx', 'game', 'i18n', 'main', 'qr', 'render', 'rng', 'save', 'share', 'util'].map((n) => `src/${n}.js`),
-  ...['achievements', 'bosses', 'events', 'hazards', 'meta', 'missions', 'mutators', 'perks', 'skins', 'trails', 'chest', 'zones', 'powerups'].map((n) => `src/content/${n}.js`)];
+  ...['achievements', 'bosses', 'events', 'hazards', 'meta', 'missions', 'mutators', 'perks', 'skins', 'trails', 'chest', 'zones', 'powerups', 'ranks'].map((n) => `src/content/${n}.js`)];
 let baseline = null, updatePending = false, lastCheck = 0;
 async function fingerprint() {
   const parts = await Promise.all(APP_FILES.map((f) => fetch(f, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''))));

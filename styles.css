@@ -168,3 +168,21 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 .chal button { padding: 9px 12px; background: linear-gradient(135deg, #ff3d8b, #ff9d00); color: #fff; border: none; }
 .chal button.x { background: none; color: var(--dim); padding: 6px; }
 .ochal { color: #ff7fb0; font-weight: 800; }
+
+/* player level: badge on the title, XP bar after a run; the power codex */
+.rank { width: min(300px, 90%); display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 800; color: var(--gold); }
+.rank .cbar, .olevel .cbar { height: 8px; }
+.rank .cbar i, .olevel .cbar i { background: linear-gradient(90deg, #7df9ff, #a06bff); }
+.olevel { width: min(320px, 100%); display: flex; flex-direction: column; gap: 6px; }
+.olevel .lvtop { display: flex; justify-content: space-between; font-size: 14px; }
+.olevel .lvtop b { color: #b9a6ff; }
+.lvrw { color: var(--gold); font-weight: 800; font-size: 14px; min-height: 18px; text-align: center; }
+.olevel.up .cbar { box-shadow: 0 0 16px #7df9ff; }
+.codex { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(420px, 100%); }
+.ctile { background: var(--card); border-radius: 12px; padding: 8px 4px; text-align: center; font-size: 11px; font-weight: 700; border: 2px solid transparent; cursor: pointer; }
+.ctile .i { font-size: 24px; display: block; }
+.ctile .i.pair { font-size: 17px; white-space: nowrap; line-height: 29px; }
+.ctile.rare { border-color: #3d9bff88; } .ctile.epic { border-color: #c04dff99; } .ctile.legendary { border-color: #ffd23f; }
+.ctile.unseen { opacity: 0.45; filter: grayscale(1); }
+.dim { color: var(--dim); font-size: 13px; }
+.card .new { position: absolute; top: 8px; right: 10px; background: #ff3d8b; color: #fff; font-size: 11px; font-weight: 900; padding: 2px 7px; border-radius: 8px; }

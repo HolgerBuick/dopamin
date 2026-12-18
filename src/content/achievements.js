@@ -1,5 +1,9 @@
 // Lifetime goals. `stat(save)` reads the save (totals in save.stats, records in save.best); reaching `goal`
 // unlocks the achievement once and pays `reward` crystals. Text: ach.<id> = [name, description with {n}].
+import { PERKS } from './perks.js';
+
+const NORMAL_PERKS = PERKS.filter((p) => p.rarity !== 'legendary').map((p) => p.id);
+
 export const ACHIEVEMENTS = [
   { id: 'first', icon: '🎮', stat: (s) => s.runs, goal: 1, reward: 10 },
   { id: 'runs25', icon: '🔁', stat: (s) => s.runs, goal: 25, reward: 50 },
@@ -29,6 +33,9 @@ export const ACHIEVEMENTS = [
   { id: 'zone5', icon: '🌌', stat: (s) => s.best.zone, goal: 5, reward: 150 },
   { id: 'power50', icon: '🔋', stat: (s) => s.stats.powerups, goal: 50, reward: 80 },
   { id: 'share1', icon: '📤', stat: (s) => s.stats.shares, goal: 1, reward: 30 },
+  { id: 'rank10', icon: '🥈', stat: (s) => s.plevel, goal: 10, reward: 100 },
+  { id: 'rank30', icon: '💎', stat: (s) => s.plevel, goal: 30, reward: 300 },
+  { id: 'codex', icon: '📖', stat: (s) => NORMAL_PERKS.filter((id) => s.seen.includes(id)).length, goal: NORMAL_PERKS.length, reward: 150 },
 ];
 
 // Unlocks what is reached and not yet unlocked; pays the rewards. Returns the new ones.

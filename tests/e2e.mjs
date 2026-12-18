@@ -30,6 +30,7 @@ try {
   await page.goto(`http://localhost:${PORT}/`);
   await page.waitForTimeout(600);
   ok(await visible('title'), 'title screen');
+  ok((await page.textContent('#tRankTxt')).includes('Stufe 1'), 'player level on the title');
   ok((await page.textContent('#playBtn')) === 'SPIELEN', 'German texts');
   ok((await page.locator('#missionList li').count()) === 3, 'three daily missions');
   ok(await visible('gift'), 'daily reward offered');
@@ -60,10 +61,12 @@ try {
   await page.evaluate(() => { const r = window.__dopamin.run, p = r.player; r.mods.xp = 1; r.xp = r.xpNext - 0.5; r.sparks.push({ x: p.x, y: p.y, vx: 0, vy: 0, gold: true, life: 5, rot: 0, born: 1 }); });
   await page.waitForTimeout(300);
   ok(await visible('levelup') && (await page.locator('.card').count()) === 3, 'level-up with three cards');
+  ok((await page.locator('.card .new').count()) === 3, 'unknown powers are marked NEU');
   await page.waitForTimeout(400);
   await shot('3-levelup');
   await pickCards();
   ok((await screen()) === 'play', 'back in the run');
+  ok((await page.evaluate(() => window.__dopamin.save.seen.length)) >= 1, 'taken power is in the codex');
   await page.evaluate(() => { window.__dopamin.run.mods.xp = 0; });
 
   // boss
@@ -88,6 +91,10 @@ try {
   ok(await visible('oRecord'), 'first run is a record');
   ok((await page.textContent('#oMissions')).includes('Missionen'), 'missions done shown');
   ok((await page.textContent('#oAch')).includes('Erfolge'), 'first trophy shown on the over screen');
+  await page.waitForSelector('#oLevel:not(.hidden)', { timeout: 8000 });
+  ok((await page.textContent('#oXp')).includes('EP') && (await page.textContent('#oRank')).includes('Stufe'), 'XP and player level after the run');
+  ok((await page.evaluate(() => window.__dopamin.save.pxp + window.__dopamin.save.plevel)) > 1, 'XP saved');
+  await page.waitForTimeout(1500);
   await shot('6-over');
 
   // shop: skins
@@ -95,7 +102,8 @@ try {
   await page.evaluate(() => { window.__dopamin.save.crystals = 2000; });
   await page.click('#shopBtn');
   await page.click('#tabStyle');
-  ok((await page.locator('#metaList .mrow').count()) === 11, 'six skins and five trails');
+  ok((await page.locator('#metaList .mrow').count()) === 15, 'nine skins and six trails');
+  ok((await page.locator('#metaList .mrow').nth(8).textContent()).includes('Stufe 30'), 'level skin locked with its level');
   await page.locator('#metaList .mrow').nth(5).locator('button').click();
   ok((await page.evaluate(() => window.__dopamin.save.skin)) === 'rainbow', 'skin bought and chosen');
   await shot('7-skins');
@@ -118,7 +126,12 @@ try {
   ok(await visible('ach'), 'trophy screen');
   ok((await page.locator('#achList .arow.done').count()) >= 2, 'first run and a skin unlocked');
   ok((await page.locator('#statList dt').count()) >= 10, 'statistics listed');
+  ok((await page.locator('#codexGrid .ctile').count()) >= 20 && (await page.locator('#codexGrid .ctile:not(.unseen)').count()) >= 1, 'codex lists all powers, the taken one known');
+  await page.locator('#codexGrid .ctile:not(.unseen)').first().click();
+  ok((await page.textContent('#codexDesc')).length > 5, 'codex shows what a power does');
   await shot('9-trophies');
+  await page.locator('#codexGrid').scrollIntoViewIfNeeded();
+  await shot('9b-codex');
   await page.click('#achBack');
 
   // calm effects toggle, and mutators after a few runs
@@ -173,7 +186,7 @@ try {
   await page.click('#shopBtn');
   await page.click('#tabStyle');
   ok((await page.locator('#metaList h3').count()) === 2, 'skins and trails sections');
-  await page.locator('#metaList .mrow').nth(7).locator('button').click();
+  await page.locator('#metaList .mrow').nth(10).locator('button').click();
   ok((await page.evaluate(() => window.__dopamin.save.trail)) === 'comet', 'trail bought and chosen');
   await shot('13-trails');
   await page.click('#shopBack');
