@@ -165,6 +165,8 @@ export function createAudio() {
     timeUp(t) { [110, 165, 220, 330].forEach((f, j) => tone(f, t, 1.4 - j * 0.2, { type: j ? 'sine' : 'triangle', vol: 0.12 / (j + 1) })); },
     // the Eclipse appears somewhere else: a quick shimmer up and down
     blink(t) { tone(700, t, 0.16, { type: 'sine', to: 2100, vol: 0.1 }); tone(2100, t + 0.1, 0.22, { type: 'triangle', to: 500, vol: 0.06 }); },
+    // a splitter bursts: a short glassy crack
+    split(t) { noise(t, 0.12, { type: 'highpass', freq: 3000, vol: 0.12 }); tone(1500, t, 0.1, { type: 'square', to: 600, vol: 0.03, filter: 4000 }); },
     // a legendary chain: dash ready again
     refund(t) { tone(1200, t, 0.08, { type: 'triangle', to: 2400, vol: 0.06 }); },
   };

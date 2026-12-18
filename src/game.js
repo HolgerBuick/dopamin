@@ -2,7 +2,7 @@
 // (events for sound, banners and vibration); render.js draws the run.
 import { BASE, TUNE } from './config.js';
 import { PERKS, PERK_BY_ID, RARITY_WEIGHT } from './content/perks.js';
-import { HAZARDS, HAZARD_BY_ID } from './content/hazards.js';
+import { HAZARDS, HAZARD_BY_ID, body } from './content/hazards.js';
 import { EVENTS } from './content/events.js';
 import { BOSSES, PATTERNS } from './content/bosses.js';
 import { MISSION_BY_ID } from './content/missions.js';
@@ -376,6 +376,20 @@ export function dash(run) {
   return true;
 }
 
+// The splitter bursts: six shards fly outwards from where it was – step between two of them
+function splitBurst(run, h) {
+  h.dead = true;
+  finishClose(run, h);
+  const off = run.rng() * Math.PI * 2, sp = 170 * run.speedF;
+  for (let i = 0; i < 6; i++) {
+    const a = off + (i * Math.PI * 2) / 6;
+    addHazard(run, body(h.x, h.y, Math.cos(a) * sp, Math.sin(a) * sp, 7, { type: 'splitter', shard: true, entered: true, ttl: 6 }));
+  }
+  burst(run.fx, h.x, h.y, '255,70,110', 16, 240, 3);
+  fxRing(run.fx, h.x, h.y, '255,70,110', 50, 0.3, 4);
+  emit(run, 'split');
+}
+
 function segDist(px, py, x1, y1, x2, y2) {
   const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy || 1;
   const t = clamp(((px - x1) * dx + (py - y1) * dy) / l2, 0, 1);
@@ -436,6 +450,11 @@ function updateHazard(run, h, dt) {
       }
       inside = h.x > -h.r && h.x < run.W + h.r && h.y > -h.r && h.y < run.H + h.r;
       if (inside) h.entered = true;
+      // splitter: once it is well on the screen its fuse burns down, then it bursts into shards
+      if (h.burstIn != null && h.entered && h.x > 20 && h.x < run.W - 20 && h.y > 20 && h.y < run.H - 20) {
+        h.burstIn -= dt;
+        if (h.burstIn <= 0) { splitBurst(run, h); return; }
+      }
     }
     h.spin = (h.spin || 0) + dt * 3;
     h.ttl -= dt;

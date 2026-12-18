@@ -16,7 +16,7 @@ of your record (▲/▼); in the daily run your best try of the day races along 
 **chest** with crystals, skins or trails inside. Every 45 seconds the run enters a new **zone** (new colours, a new
 mix of hazards, the screen swept into points); after four minutes **overtime** makes every minute harder, so
 every run ends some time. **Power-ups** (mega magnet, slow motion, double points, extra
-shield, bomb, ghost, golden rain) appear on the field. Later in a run **mines** blink and burst into shock waves and **snakes**
+shield, bomb, ghost, golden rain) appear on the field. Later in a run **mines** blink and burst into shock waves, **splitters** burst into six shards, **snakes**
 wiggle across the screen, **meteor showers** mark where they will hit and **walls** slide in with one gap to slip through; new powers bring a **satellite** that smashes what it touches, a **time field** that
 slows hazards near you and luckier power-ups – each with a legendary upgrade. Every run earns XP for your **player level**: each level pays crystals, every
 fifth a chest, and levels 5, 10, 20 and 30 give looks you cannot buy; ranks go from Rookie to Legend. The **power
@@ -53,6 +53,8 @@ picture of your result. A shared result is a **challenge link** – your friend 
 - Tests: `npm test` · `npm run test:e2e` (phone-sized browser, needs Playwright)
 - Code map and recipes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · ideas: [docs/IDEAS.md](docs/IDEAS.md) ·
   economy: [docs/ECONOMY.md](docs/ECONOMY.md)
+
+The title shows what to save for next (the cheapest upgrade, then looks); a tap opens the shop.
 
 Pictures and sounds are made in code; the app icons are drawn by `tools/make-icons.mjs`.
 `node tools/bot.js` lets a simple computer player try every journey stage (for checking the targets).

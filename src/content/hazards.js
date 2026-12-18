@@ -118,6 +118,9 @@ export const HAZARDS = [
   { id: 'mine', from: 55, weight: 0.6, spawn: mine },
   { id: 'snake', from: 95, weight: 0.45, spawn: snake },
   { id: 'wall', from: 70, weight: 0.45, spawn: wall },
+  // a core that blinks once it is on the screen and then bursts into six shards flying outwards (game.js)
+  { id: 'splitter', from: 65, weight: 0.5,
+    spawn: (run, rng) => ({ ...fromEdge(run, rng, { r: 16, speed: 95 * run.speedF, aim: 0.7 }), burstIn: rng.range(1.1, 1.8), burst0: 1.5 }) },
   { id: 'giant', from: 60, weight: 0.5,
     spawn: (run, rng) => fromEdge(run, rng, { r: 34, speed: 90 * run.speedF, aim: 0.8 }) },
 ];

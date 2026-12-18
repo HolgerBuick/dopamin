@@ -125,7 +125,26 @@ $('installBtn').onclick = async () => {
   else show('iosHint', $('iosHint').classList.contains('hidden'));
 };
 
+// What the crystals are good for next: the cheapest upgrade level not bought yet, else the cheapest look.
+function nextGoal() {
+  const ups = META.filter((u) => (save.meta[u.id] || 0) < u.max).map((u) => {
+    const l = save.meta[u.id] || 0;
+    return { cost: metaCost(u.id, l), name: `${u.icon} ${tr(`meta.${u.id}.0`)}${u.max > 1 ? ' ' + (l + 1) : ''}`, tab: 'up' };
+  });
+  const look = (list, owned, key, icon) => list.filter((x) => x.cost != null && !owned.includes(x.id)).map((x) => ({ cost: x.cost, name: `${icon} ${tr(`${key}.${x.id}`)}`, tab: 'style' }));
+  const all = ups.length ? ups : [...look(SKINS, save.skins, 'skins', '🎨'), ...look(TRAILS, save.trails, 'trails', '☄️'), ...look(DEATHS, save.deaths, 'deaths', '💥')];
+  return all.sort((a, b) => a.cost - b.cost)[0] || null;
+}
+
 function refreshTitle() {
+  const goal = save.runs > 0 ? nextGoal() : null;
+  show('tGoal', !!goal);
+  if (goal) {
+    const ready = save.crystals >= goal.cost;
+    $('tGoal').textContent = ready ? tr('goalBuy', { name: goal.name }) : tr('goalSave', { n: fmt(goal.cost - save.crystals), name: goal.name });
+    $('tGoal').classList.toggle('ready', ready);
+    $('tGoal').onclick = () => { audio.init(); audio.sfx.ui(); shopTab = goal.tab; setScreen('shop'); };
+  }
   $('tBest').textContent = `🏆 ${tr('best')}: ${fmt(save.best.score)}`;
   $('tCrystals').textContent = `💎 ${fmt(save.crystals)}`;
   $('tDaily').textContent = save.daily.day === dayKey() ? tr('dailyBest', { n: fmt(save.daily.best) }) : '';
@@ -1072,6 +1091,7 @@ function handleEvents(r) {
       case 'powerSpawn': audio.sfx.powerSpawn(); meet(e.id); break;
       case 'bossCharge': audio.sfx.charge(); vib(60); break;
       case 'bossBlink': audio.sfx.blink(); vib(30); break;
+      case 'split': audio.sfx.split(); break;
       case 'dashRefund': audio.sfx.refund(); break;
       case 'bossDown': audio.sfx.bossDown(); vib([60, 40, 60, 40, 60, 40, 250]); banner(tr('bossDown'), 'gold'); break;
       case 'bossGone': audio.sfx.comboLost(); banner(tr(run.mode === 'rush' ? 'bossGoneRush' : 'bossGone'), run.mode === 'rush' ? 'red' : ''); break;

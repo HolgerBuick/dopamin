@@ -177,6 +177,8 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 .ochal { color: #ff7fb0; font-weight: 800; }
 
 /* player level: badge on the title, XP bar after a run; the power codex */
+.tgoal { font-size: 12px; font-weight: 800; padding: 6px 12px; border-radius: 999px; background: #ffffff10; border: 1px solid #ffffff22; color: #d9ccff; }
+.tgoal.ready { background: linear-gradient(135deg, #2ee6a6, #00b3ff); color: #002a20; border: none; animation: throb 1.2s ease-in-out infinite; }
 .rank { width: min(300px, 90%); display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 800; color: var(--gold); }
 .rank .cbar, .olevel .cbar { height: 8px; }
 .rank .cbar i, .olevel .cbar i { background: linear-gradient(90deg, #7df9ff, #a06bff); }

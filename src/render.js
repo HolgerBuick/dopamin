@@ -12,7 +12,7 @@ const COL = {
   player: '125,249,255', od: '255,214,120', spark: '80,255,200', gold: '255,210,63',
   drifter: '255,55,85', swarm: '255,90,90', chaser: '255,140,40', giant: '190,70,255',
   laser: '255,50,80', ring: '255,60,140', fragile: '130,180,255', bullet: '255,90,200', seeker: '60,230,255', bouncer: '255,170,40', orbiter: '255,70,200', wall: '150,120,255',
-  mine: '255,120,60', snake: '120,255,110', meteor: '255,150,50',
+  mine: '255,120,60', snake: '120,255,110', meteor: '255,150,50', splitter: '255,70,110',
 };
 const easeOut = (k) => 1 - (1 - k) * (1 - k);
 const DEFAULT_SKIN = SKINS[0];
@@ -184,6 +184,22 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
         ctx.fillStyle = g2; ctx.beginPath(); ctx.moveTo(h.x - h.r * 0.7, h.y); ctx.lineTo(h.x, h.y - 70); ctx.lineTo(h.x + h.r * 0.7, h.y); ctx.fill();
         ctx.fillStyle = `rgb(${bodyColor(h, od)})`;
         spiky(h.x, h.y, h.r, h.spin || 0); ctx.fill();
+      } else if (h.type === 'splitter') {
+        if (h.shard) {
+          // a shard: a small arrow head flying outwards
+          ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(Math.atan2(h.vy, h.vx));
+          ctx.beginPath(); ctx.moveTo(h.r * 1.5, 0); ctx.lineTo(-h.r, h.r * 0.9); ctx.lineTo(-h.r, -h.r * 0.9); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        } else {
+          // the core: a hexagon with six notches that blinks faster and swells before it bursts
+          const k = h.entered ? Math.min(1, 1 - h.burstIn / h.burst0) : 0, on = k > 0 && Math.sin(time * (10 + k * 34)) > 0;
+          const rr = h.r * (1 + 0.18 * k);
+          ctx.fillStyle = on ? '#ffffff' : `rgb(${bodyColor(h, od)})`;
+          ctx.beginPath();
+          for (let i = 0; i < 12; i++) { const a = (h.spin || 0) * 0.5 + (i * TAU) / 12, q = i % 2 ? 0.72 : 1; ctx[i ? 'lineTo' : 'moveTo'](h.x + Math.cos(a) * rr * q, h.y + Math.sin(a) * rr * q); }
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = 'rgba(40,0,14,0.6)'; ctx.beginPath(); ctx.arc(h.x, h.y, rr * 0.35, 0, TAU); ctx.fill();
+        }
       } else if (h.type === 'mine') {
         // blinks faster as the fuse burns; the dashed circle shows how far the blast reaches
         const k = 1 - h.fuse / h.maxFuse, on = Math.sin(time * (8 + k * 30)) > 0;

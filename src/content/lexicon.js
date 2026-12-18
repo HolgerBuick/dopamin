@@ -6,7 +6,7 @@ export const LEXICON = [
   { id: 'laser', icon: '📏', kind: 'hazard' }, { id: 'ring', icon: '⭕', kind: 'hazard' },
   { id: 'bouncer', icon: '🟧', kind: 'hazard' }, { id: 'swarm', icon: '🐝', kind: 'hazard' },
   { id: 'meteor', icon: '☄️', kind: 'hazard' }, { id: 'mine', icon: '💣', kind: 'hazard' },
-  { id: 'giant', icon: '🟣', kind: 'hazard' }, { id: 'wall', icon: '🧱', kind: 'hazard' },
+  { id: 'giant', icon: '🟣', kind: 'hazard' }, { id: 'splitter', icon: '💠', kind: 'hazard' }, { id: 'wall', icon: '🧱', kind: 'hazard' },
   { id: 'orbiter', icon: '🌀', kind: 'hazard' }, { id: 'snake', icon: '🐍', kind: 'hazard' },
   { id: 'bounty', icon: '💰', kind: 'hazard' }, { id: 'bullet', icon: '🔸', kind: 'hazard' },
   { id: 'seeker', icon: '🎯', kind: 'hazard' },

@@ -460,7 +460,9 @@ try {
   await page.waitForTimeout(300);
   ok((await screen()) === 'pause', 'back pauses the run');
   await page.click('#quitBtn');
-  await page.click('#shopBtn');
+  ok(await visible('tGoal') && /💎|kaufbar/.test(await page.textContent('#tGoal')), 'the next thing to save for on the title');
+  await page.locator('#tGoal').click({ force: true });
+  ok((await screen()) === 'shop', 'it opens the shop');
   await page.goBack();
   await page.waitForTimeout(300);
   ok((await screen()) === 'title', 'back closes the shop');

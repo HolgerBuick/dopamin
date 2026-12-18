@@ -1266,3 +1266,20 @@ test('with every power taken a level-up pays points instead of an empty choice',
   for (let i = 0; i < 3; i++) step(run, 1 / 60);
   assert.ok(run.level >= 2 && run.pendingLevels === 0 && run.score > s0 + 500, 'no stuck level-up, points instead');
 });
+
+test('the splitter blinks on the screen, then bursts into six shards that fly outwards', async () => {
+  const { spawnHazard } = await import('../src/game.js');
+  const run = quietRun();
+  run.player.inv = 99; run.bossT = run.powT = run.zoneT = Infinity;
+  const h = spawnHazard(run, 'splitter');
+  h.x = 200; h.y = 300; h.vx = 0; h.vy = 0; h.entered = true;
+  assert.ok(h.burstIn > 1 && h.burstIn < 2);
+  tick(run, 0.5);
+  assert.ok(!h.dead, 'waits while it blinks');
+  for (let i = 0; i < 120 && !h.dead; i++) step(run, 1 / 60);
+  assert.ok(h.dead && run.out.some((e) => e.type === 'split'));
+  tick(run, 0.4);
+  const shards = run.hazards.filter((x) => x.shard && !x.dead);
+  assert.equal(shards.length, 6);
+  for (const s of shards) assert.ok(Math.hypot(s.x - 200, s.y - 300) > 40 && s.type === 'splitter', 'flying outwards, named after the splitter');
+});
