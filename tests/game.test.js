@@ -746,7 +746,7 @@ test('weekly challenge: ISO weeks, the same two mutators and target for everybod
     assert.deepEqual(c, weeklyChallenge(c.week));
     assert.equal(c.mutators.length, 2); assert.notEqual(c.mutators[0], c.mutators[1]);
     assert.ok(c.mutators.every((id) => MUTATOR_BY_ID[id]));
-    assert.ok(c.target >= 5000 && c.target <= 9000 && c.target % 500 === 0, String(c.target));
+    assert.ok(c.target >= 15000 && c.target <= 26000 && c.target % 1000 === 0, String(c.target));
     seen.add(c.mutators.join());
   }
   assert.ok(seen.size > 10, 'it changes from week to week');

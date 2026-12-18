@@ -6,7 +6,8 @@ export function fmt(n) {
   const units = ['k', 'M', 'B', 'T'];
   let i = -1;
   while (n >= 1000 && i < units.length - 1) { n /= 1000; i++; }
-  return (n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : Math.floor(n)) + units[i];
+  // 40.0k → 40k, 1.20M → 1.2M
+  return String(parseFloat(n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : String(Math.floor(n)))) + units[i];
 }
 
 export const fmtTime = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min` : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`);

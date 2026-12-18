@@ -50,7 +50,7 @@ const sz = () => renderer.size();
 let screen = 'title', run = null, demo = createRun({ ...sz(), demo: true });
 let dying = 0, choices = [], warnAt = 0, time = 0, mode = 'normal', shopTab = 'up';
 const keys = { x: 0, y: 0 };
-let bannerT, backArmed = false; // the banner's timer; our own history entry for the back button (armBack)
+let bannerT, backArmed = false, tryOn = { skin: null, trail: null }; // tryOn: looks tried in the shop preview; // the banner's timer; our own history entry for the back button (armBack)
 
 addEventListener('resize', () => {
   renderer.resize();
@@ -105,6 +105,7 @@ function setScreen(name) {
   if (name !== 'play') { show('hint', false); show('meet', false); }
   if (name === 'pause') renderPause();
   if (name === 'title') refreshTitle();
+  if (name !== 'shop') tryOn = { skin: null, trail: null }; // trying on ends with the shop
   if (name === 'shop') renderShop();
   if (name === 'ach') renderAchievements();
   if (name === 'journey') renderJourney();
@@ -705,8 +706,10 @@ $('oChestBtn').onclick = () => startChest('over');
 $('tChestBtn').onclick = () => startChest('title');
 
 // ---------- shop: permanent upgrades and skins ----------
-function shopRow(icon, title, lines, btnText, { disabled = false, on = false, onClick } = {}) {
-  const row = el('div', 'mrow'), t = el('div', 't');
+function shopRow(icon, title, lines, btnText, { disabled = false, on = false, onClick, onTry, tried = false } = {}) {
+  const row = el('div', 'mrow' + (tried ? ' tried' : '')), t = el('div', 't');
+  // looks: tapping the row (not the button) tries it on in the preview
+  if (onTry) row.onclick = (e) => { if (!e.target.closest('button')) { audio.sfx.ui(); onTry(); } };
   t.append(el('b', null, title), ...lines.map((l) => el('small', null, l)));
   const b = el('button', on ? 'on' : null, btnText);
   b.disabled = disabled;
@@ -720,6 +723,9 @@ function renderShop() {
   $('tabUp').classList.toggle('on', shopTab === 'up');
   $('tabStyle').classList.toggle('on', shopTab === 'style');
   show('stylePreview', shopTab === 'style');
+  show('pvLabel', shopTab === 'style');
+  const tried = [tryOn.skin && tr('skins.' + tryOn.skin), tryOn.trail && tr('trails.' + tryOn.trail)].filter(Boolean);
+  $('pvLabel').textContent = tried.length ? tr('tryOn', { name: tried.join(' + ') }) : tr('tryHint');
   const list = $('metaList');
   list.textContent = '';
   const bought = () => { writeSave(save); audio.sfx.pick('rare'); vib(25); renderShop(); };
@@ -740,9 +746,11 @@ function renderShop() {
     list.append(shopRow(sw, tr('skins.' + s.id), [], active ? tr('active') : owned ? tr('select') : price(s), {
       on: active,
       disabled: active || (!owned && (s.cost == null || save.crystals < s.cost)),
+      tried: tryOn.skin === s.id,
+      onTry: () => { tryOn.skin = active ? null : s.id; renderShop(); },
       onClick: () => {
         if (!owned) { if (s.cost == null || save.crystals < s.cost) return; save.crystals -= s.cost; save.skins.push(s.id); }
-        save.skin = s.id;
+        save.skin = s.id; tryOn.skin = null;
         bought();
         checkAchievements();
       },
@@ -759,6 +767,7 @@ function renderDeaths(list, bought) {
     const row = shopRow(el('div', 'icon', d.icon), tr('deaths.' + d.id), [], active ? tr('active') : owned ? tr('select') : price(d), {
       on: active,
       disabled: active || (!owned && (d.cost == null || save.crystals < d.cost)),
+      onTry: () => { const { W, H } = sz(); d.play(demo.fx, W / 2, H * 0.3, (SKIN_BY_ID[tryOn.skin || save.skin] || SKINS[0]).glow); },
       onClick: () => {
         if (!owned) { if (d.cost == null || save.crystals < d.cost) return; save.crystals -= d.cost; save.deaths.push(d.id); }
         save.death = d.id;
@@ -780,9 +789,11 @@ function renderTrails(list, bought) {
     list.append(shopRow(el('div', 'icon', t.icon), tr('trails.' + t.id), [], active ? tr('active') : owned ? tr('select') : price(t), {
       on: active,
       disabled: active || (!owned && (t.cost == null || save.crystals < t.cost)),
+      tried: tryOn.trail === t.id,
+      onTry: () => { tryOn.trail = active ? null : t.id; renderShop(); },
       onClick: () => {
         if (!owned) { if (t.cost == null || save.crystals < t.cost) return; save.crystals -= t.cost; save.trails.push(t.id); }
-        save.trail = t.id;
+        save.trail = t.id; tryOn.trail = null;
         bought();
         checkAchievements();
       },
@@ -1226,7 +1237,7 @@ function drawPreview(dt) {
     pvRun.showcase = true; pvRun.hzT = pvRun.spT = pvRun.evT = Infinity; pvRun.sparks = [];
   }
   const p = pvRun.player;
-  pvRun.skin = SKIN_BY_ID[save.skin] || SKINS[0]; pvRun.trailStyle = save.trail;
+  pvRun.skin = SKIN_BY_ID[tryOn.skin || save.skin] || SKINS[0]; pvRun.trailStyle = tryOn.trail || save.trail;
   p.tx = pvRun.W / 2 + Math.sin(time * 1.6) * pvRun.W * 0.38; p.ty = pvRun.H / 2 + Math.sin(time * 3.2) * pvRun.H * 0.3;
   step(pvRun, dt);
   pvRun.out.length = 0;

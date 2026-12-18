@@ -22,6 +22,6 @@ export function weeklyChallenge(week) {
   const pool = MUTATORS.filter((m) => !NOT_WEEKLY.includes(m.id)), mutators = [];
   for (let i = 0; i < 2; i++) mutators.push(pool.splice(Math.floor(rng() * pool.length), 1)[0].id);
   // harder mutators, lower target
-  const target = Math.round(14000 / (1 + mutatorBonus(mutators)) / 500) * 500;
+  const target = Math.round(40000 / (1 + mutatorBonus(mutators)) / 1000) * 1000;
   return { week, seed, mutators, target };
 }

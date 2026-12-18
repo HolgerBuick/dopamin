@@ -34,7 +34,7 @@ beams, the Queen with her mines and snakes, the Tempest that rams the spot you s
 appears somewhere else, a free power after each
 win – and an escaped boss costs a life. Ten **mutators** (giants, no magnet, boss hunt, mirror, fleeting …) make normal runs harder for more crystals. Every week a **weekly challenge** – two set mutators,
 the same world for everybody and a score to reach – pays a full chest. Besides skins and trails (with a live preview
-in the shop) you can choose
+in the shop – tap a look to try it on before buying) you can choose
 how your core bursts at the end (**final burst**: shatter, confetti, black hole …), and after each run a **score
 curve** shows where you were ahead of or behind your record.
 

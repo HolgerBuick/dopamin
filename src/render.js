@@ -11,7 +11,7 @@ const TAU = Math.PI * 2;
 const COL = {
   player: '125,249,255', od: '255,214,120', spark: '80,255,200', gold: '255,210,63',
   drifter: '255,55,85', swarm: '255,90,90', chaser: '255,140,40', giant: '190,70,255',
-  laser: '255,50,80', ring: '255,60,140', fragile: '130,180,255', bullet: '255,90,200', seeker: '60,230,255', bouncer: '255,170,40', orbiter: '255,70,200', wall: '150,120,255',
+  laser: '255,50,80', ring: '255,60,140', fragile: '130,180,255', bullet: '255,90,200', seeker: '190,90,255', bouncer: '255,170,40', orbiter: '255,70,200', wall: '150,120,255',
   mine: '255,120,60', snake: '120,255,110', meteor: '255,150,50', splitter: '255,70,110',
 };
 const easeOut = (k) => 1 - (1 - k) * (1 - k);

@@ -132,6 +132,9 @@ try {
   await page.click('#shopBtn');
   await page.click('#tabStyle');
   ok(await page.locator('#stylePreview').isVisible(), 'style tab shows the live preview');
+  await page.locator('#metaList .mrow').nth(6).locator('.t').click(); // the ice skin's row, not its button
+  ok((await page.textContent('#pvLabel')).includes('Eis') && (await page.evaluate(() => window.__dopamin.save.skin)) !== 'ice', 'tapping a look tries it on without buying');
+  await page.waitForTimeout(400); await shot('7a-tryon');
   ok((await page.locator('#metaList .mrow').count()) === 26, 'twelve skins, eight trails, six death effects');
   ok((await page.locator('#metaList .mrow').nth(11).textContent()).includes('Stufe 30'), 'level skin locked with its level');
   await page.locator('#metaList .mrow').nth(5).locator('button').click();
