@@ -34,6 +34,10 @@ button.big { font-size: 24px; padding: 18px 48px; min-width: 230px; background: 
 .toggles { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .toggles button { font-size: 13px; padding: 9px 12px; }
 .toggles button.off { opacity: 0.45; }
+/* a power is waiting: the run goes on, tap when it suits you (next to the pause button, away from the thumb) */
+#pickBtn { position: fixed; top: calc(8px + env(safe-area-inset-top)); right: 62px; height: 44px; padding: 0 14px; z-index: 4;
+  font-size: 15px; font-weight: 900; border: none; border-radius: 14px; color: #2a1300;
+  background: linear-gradient(135deg, #ffd23f, #ff9d00); box-shadow: 0 0 18px rgba(255, 210, 63, 0.6); animation: throb 0.9s ease-in-out infinite; }
 #pauseBtn { position: fixed; top: calc(8px + env(safe-area-inset-top)); right: 10px; width: 44px; height: 44px; padding: 0;
   border-radius: 12px; background: rgba(255, 255, 255, 0.08); font-size: 14px; z-index: 2; }
 

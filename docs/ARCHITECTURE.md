@@ -47,6 +47,10 @@ player with real `dt`. Hazards report a *gap* to the player each frame: below 0 
 the hazard as *close*; when a close hazard leaves (or ends) without hitting, it's a close call. Everything that
 happens is pushed to `run.out` (`spark`, `near`, `od`, `levelup`, `death` …) for `main.js` to react to.
 
+A level-up adds to `run.pendingLevels`. The run stands still for the choice only when `waitsForPick(run)`: with
+`run.deferPicks` (set from the setting `save.picks`) it goes on, and `pickTime()` in main.js shows the ⚡ button,
+opens the cards at a natural break, or picks by itself. The start power and boss rush rewards always stop the run.
+
 ## Bosses
 
 `bossT` counts down during a run (`TUNE.bossFirst`, then `bossEvery` after a boss is gone). While a boss is there,

@@ -47,6 +47,9 @@ export const crystalsFor = (run) => {
 
 const emit = (run, type, data = {}) => run.out.push({ type, ...data });
 const OVERTIME_MODES = ['normal', 'daily', 'weekly', 'rush'];
+// Does the run stand still for a choice of powers? Level-ups wait without stopping the run when run.deferPicks is
+// set (main.js: the player chooses when it suits them); the start power and boss rush rewards always stop it.
+export const waitsForPick = (run) => run.pendingLevels > 0 && (!run.deferPicks || run.startPicks > 0 || run.bossPerks > 0);
 
 // missions: today's missions not yet done ({ id, target, ... }); they are checked during the run.
 // mutators: ids from content/mutators.js chosen for this run.
@@ -112,7 +115,7 @@ export function recompute(run) {
 
 export function step(run, dt) {
   updateFx(run.fx, dt);
-  if (run.over || run.pendingLevels > 0) return;
+  if (run.over || waitsForPick(run)) return;
   if (run.hitstop > 0) { run.hitstop -= dt; return; }
   const p = run.player, m = run.mods, rng = run.rng;
 
@@ -365,7 +368,7 @@ export function startEvent(run, id) {
 // and that counts as a close call.
 export function dash(run) {
   const p = run.player;
-  if (run.over || run.pendingLevels > 0 || run.dashCd > 0 || run.demo || run.mods.noDash) return false;
+  if (run.over || waitsForPick(run) || run.dashCd > 0 || run.demo || run.mods.noDash) return false;
   run.dashCd = run.mods.dashCd;
   run.dashes = (run.dashes || 0) + 1;
   p.dashT = TUNE.dashTime;

@@ -22,7 +22,7 @@ import { challengeLink, parseChallenge, drawCard } from './share.js';
 import { qrMatrix, drawQR } from './qr.js';
 import { makeTr } from './i18n.js';
 import { fmt, fmtTime, dayKey, daySeed, prevDay } from './util.js';
-import { burst } from './fx.js';
+import { burst, text as fxText } from './fx.js';
 import { STREAK, streakDay, giftFor } from './content/streak.js';
 import { CHAPTERS, STAGES, STAGE_BY_ID, METRIC_ICON, MAX_STARS, totalStars, chapterOpen, stageOpen, nextStage, recordStage, metricOf } from './content/journey.js';
 import { TUTORIAL, createTutorial, tutorialStep, tutorialProgress } from './content/tutorial.js';
@@ -50,6 +50,7 @@ const sz = () => renderer.size();
 let screen = 'title', run = null, demo = createRun({ ...sz(), demo: true });
 let dying = 0, choices = [], warnAt = 0, time = 0, mode = 'normal', shopTab = 'up';
 const keys = { x: 0, y: 0 };
+let pickTxt = ''; // the ⚡ button's text as shown (pickTime)
 let bannerT, backArmed = false, tryOn = { skin: null, trail: null }; // tryOn: looks tried in the shop preview; // the banner's timer; our own history entry for the back button (armBack)
 
 addEventListener('resize', () => {
@@ -102,7 +103,7 @@ function setScreen(name) {
   show('pauseBtn', name === 'play');
   if (!['play', 'pause'].includes(name)) show('coach', false);
   else if (tut && !tut.done) show('coach', true);
-  if (name !== 'play') { show('hint', false); show('meet', false); }
+  if (name !== 'play') { show('hint', false); show('meet', false); show('pickBtn', false); pickTxt = ''; }
   if (name === 'pause') renderPause();
   if (name === 'title') refreshTitle();
   if (name !== 'shop') tryOn = { skin: null, trail: null }; // trying on ends with the shop
@@ -160,6 +161,7 @@ function refreshTitle() {
   t('musBtn', save.music, '🎵', 'music');
   t('vibBtn', save.vibrate, '📳', 'vibrate');
   t('calmBtn', save.calm, '🧘', 'calm');
+  $('picksBtn').textContent = `⚡ ${tr('picks')}: ${tr('picksLv.' + save.picks)}`;
   $('sensBtn').textContent = `🎮 ${tr('sens')}: ${tr('sensLv.' + (SENS_LEVELS.find((x) => x.v === save.sens)?.id || 'normal'))}`;
   $('langBtn').textContent = lang === 'de' ? '🌐 English' : '🌐 Deutsch';
   $('tutBtn').textContent = `🎓 ${tr('training')}`;
@@ -277,6 +279,7 @@ function startRun(m = 'normal', { challenge: ch = null, stage: st = null } = {})
   run.death = save.death;
   run.mode = m;
   run.day = day;
+  run.deferPicks = save.picks !== 'now';
   run.keys = keys;
   run.skin = SKIN_BY_ID[save.skin] || SKINS[0];
   run.trailStyle = save.trail;
@@ -340,15 +343,39 @@ function renderCards() {
 }
 
 function choose(id) {
+  if (!takePower(id)) return;
+  if (run.pendingLevels > 0) openLevelUp();
+  else setScreen('play');
+}
+// a power taken: noted for the codex, with sound and vibration by its rarity
+function takePower(id) {
   const def = PERK_BY_ID[id];
-  if (!pickPerk(run, id)) return;
+  if (!pickPerk(run, id)) return false;
   if (!save.seen.includes(id)) { save.seen.push(id); writeSave(save); }
   audio.sfx.pick(def.rarity);
   vib(def.rarity === 'legendary' ? [40, 30, 40, 30, 40, 30, 200] : def.rarity === 'epic' ? [30, 40, 30, 40, 60] : 25);
   if (def.rarity === 'legendary') banner(tr('rarity.legendary').toUpperCase() + '!', 'gold');
-  if (run.pendingLevels > 0) openLevelUp();
-  else setScreen('play');
+  return true;
 }
+
+// When the choice of powers shows (setting save.picks): 'now' – at once, the run stops; 'calm' – the run goes on and
+// the ⚡ button waits until the player taps it or a natural break comes (a new zone, a boss beaten); 'auto' – a power
+// is taken by itself and named on the field. The start power and boss rush rewards always open at once.
+function pickTime() {
+  const waiting = run.pendingLevels > 0 && !run.over;
+  if (!waiting) run.breakNow = false; // a break with nothing to choose does not count for later
+  if (waiting && (!run.deferPicks || run.startPicks > 0 || run.bossPerks > 0 || run.breakNow)) { run.breakNow = false; show('pickBtn', false); openLevelUp(); return; }
+  if (waiting && save.picks === 'auto') { autoPick(); return; }
+  const txt = waiting ? `⚡ ${tr('pickNow')}${run.pendingLevels > 1 ? ' ×' + run.pendingLevels : ''}` : '';
+  if (txt !== pickTxt) { pickTxt = txt; show('pickBtn', waiting); $('pickBtn').textContent = txt; }
+}
+function autoPick() {
+  const id = rollChoices(run)[0];
+  if (!id || !takePower(id)) return;
+  const p = run.player;
+  fxText(run.fx, p.x, p.y - 46, `${PERK_BY_ID[id].icon} ${tr(`perks.${id}.0`)}`, '#ffd23f', 20);
+}
+$('pickBtn').onclick = () => { if (screen === 'play' && run?.pendingLevels > 0) { audio.sfx.ui(); openLevelUp(); } };
 $('rerollBtn').onclick = () => { const c = reroll(run); if (c) { choices = c; audio.sfx.ui(); renderCards(); } };
 
 // ---------- game over ----------
@@ -956,6 +983,11 @@ $('vibBtn').onclick = () => { save.vibrate = !save.vibrate; writeSave(save); ref
 // ---------- input ----------
 // Touch: relative drag anywhere (the finger never covers the player); double-tap or a second finger = dash.
 // Mouse: the player follows the pointer, a click dashes. Keys: arrows/WASD, space = dash, P/Esc = pause.
+const PICK_MODES = ['calm', 'now', 'auto'];
+$('picksBtn').onclick = () => {
+  save.picks = PICK_MODES[(PICK_MODES.indexOf(save.picks) + 1) % PICK_MODES.length];
+  writeSave(save); refreshTitle(); audio.sfx.ui();
+};
 $('sensBtn').onclick = () => {
   const i = SENS_LEVELS.findIndex((x) => x.v === save.sens);
   save.sens = SENS_LEVELS[(i + 1) % SENS_LEVELS.length].v;
@@ -1001,6 +1033,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'escape') goBack();
   else if (k === ' ' || k === 'shift') { e.preventDefault(); tryDash(); }
   else if (k === 'enter' && (screen === 'title' || screen === 'over')) startRun(mode);
+  else if ((k === 'enter' || k === 'e') && screen === 'play') $('pickBtn').click(); // a waiting power
   held.add(k); updKeys();
 });
 addEventListener('keyup', (e) => { held.delete(e.key.toLowerCase()); updKeys(); });
@@ -1112,7 +1145,7 @@ function handleEvents(r) {
       case 'bossBlink': audio.sfx.blink(); vib(30); break;
       case 'split': audio.sfx.split(); break;
       case 'dashRefund': audio.sfx.refund(); break;
-      case 'bossDown': audio.sfx.bossDown(); vib([60, 40, 60, 40, 60, 40, 250]); banner(tr('bossDown'), 'gold'); break;
+      case 'bossDown': run.breakNow = save.picks === 'calm'; audio.sfx.bossDown(); vib([60, 40, 60, 40, 60, 40, 250]); banner(tr('bossDown'), 'gold'); break;
       case 'bossGone': audio.sfx.comboLost(); banner(tr(run.mode === 'rush' ? 'bossGoneRush' : 'bossGone'), run.mode === 'rush' ? 'red' : ''); break;
       case 'bossPerk': audio.sfx.levelUp(); break;
       case 'star': audio.sfx.pick(e.n === 3 ? 'legendary' : 'epic'); vib([20, 30, 20, 30, 60]); banner(e.n < 3 ? `${starStr(e.n)} · ${goalText(run.stage, e.n)}` : starStr(3), 'gold'); break;
@@ -1120,7 +1153,7 @@ function handleEvents(r) {
       case 'revive': audio.sfx.bossDown(); vib([60, 40, 60, 40, 200]); banner(tr('revive'), 'gold'); break;
       case 'mission': missionDone(e.mission); break;
       case 'overtime': audio.sfx.timeUp(); vib([80, 60, 80, 60, 200]); banner(tr('overtime'), 'red'); break;
-      case 'zone': audio.sfx.zone(); vib([50, 40, 50, 40, 150]); banner(tr('zoneIn', { n: e.zone + 1, name: tr('zones.' + e.id) }), 'cyan'); break;
+      case 'zone': run.breakNow = save.picks === 'calm'; audio.sfx.zone(); vib([50, 40, 50, 40, 150]); banner(tr('zoneIn', { n: e.zone + 1, name: tr('zones.' + e.id) }), 'cyan'); break;
       case 'power': audio.sfx.power(); vib([20, 30, 40]); banner(tr('powerups.' + e.id), 'gold'); break;
       case 'powerEnd': audio.sfx.odEnd(); break;
       case 'warn': if (time - warnAt > 0.15) { warnAt = time; audio.sfx.warn(); } break;
@@ -1210,7 +1243,7 @@ function frame(now) {
     countdown();
     handleEvents(run);
     if (run.over) startDying();
-    else { checkLiveRecord(); if (run.pendingLevels > 0) openLevelUp(); }
+    else { checkLiveRecord(); pickTime(); }
     shown = run;
   } else if (screen === 'dying') {
     step(run, dt * 0.5);

@@ -1283,3 +1283,20 @@ test('the splitter blinks on the screen, then bursts into six shards that fly ou
   assert.equal(shards.length, 6);
   for (const s of shards) assert.ok(Math.hypot(s.x - 200, s.y - 300) > 40 && s.type === 'splitter', 'flying outwards, named after the splitter');
 });
+
+test('deferred picks: level-ups wait without stopping the run; the start power still stops it', async () => {
+  const { waitsForPick, dash } = await import('../src/game.js');
+  const run = quietRun();
+  run.deferPicks = true;
+  run.pendingLevels = 2;
+  assert.equal(waitsForPick(run), false);
+  const t0 = run.t;
+  tick(run, 0.5);
+  assert.ok(run.t > t0 + 0.4, 'the run goes on');
+  assert.equal(dash(run), true, 'and the player can dash');
+  assert.ok(pickPerk(run, rollChoices(run)[0]) && run.pendingLevels === 1, 'a pick can be made at any time');
+  run.startPicks = 1;
+  assert.equal(waitsForPick(run), true, 'the start power stops the run');
+  const plain = quietRun(); plain.pendingLevels = 1;
+  assert.equal(waitsForPick(plain), true, 'without deferPicks a level-up stops the run as before');
+});

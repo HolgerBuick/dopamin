@@ -83,6 +83,9 @@ try {
 
   await page.evaluate(() => { const r = window.__dopamin.run, p = r.player; r.mods.xp = 1; r.xp = r.xpNext - 0.5; r.sparks.push({ x: p.x, y: p.y, vx: 0, vy: 0, gold: true, life: 5, rot: 0, born: 1 }); });
   await page.waitForTimeout(300);
+  // the run goes on: the ⚡ button waits until the player wants to choose
+  ok((await screen()) === 'play' && await visible('pickBtn'), 'level-up waits on the ⚡ button, the run goes on');
+  await page.locator('#pickBtn').click({ force: true }); // it throbs
   ok(await visible('levelup') && (await page.locator('.card').count()) === 3, 'level-up with three cards');
   ok((await page.locator('.card .new').count()) === 3, 'unknown powers are marked NEU');
   await page.waitForTimeout(400);
@@ -479,6 +482,32 @@ try {
   await page.goBack();
   await page.waitForTimeout(300);
   ok((await screen()) === 'title', 'back closes the shop');
+  // when powers are chosen: per ⚡ button (opens itself at a new zone), at once, or automatically
+  ok((await page.textContent('#picksBtn')).includes('Knopf'), 'powers: per button by default');
+  await page.click('#playBtn');
+  await page.waitForTimeout(300);
+  await pickCards();
+  const give = () => page.evaluate(() => { const r = window.__dopamin.run, p = r.player; p.lives = 99; r.xp = r.xpNext - 0.5; r.sparks.push({ x: p.x, y: p.y, vx: 0, vy: 0, gold: true, life: 5, rot: 0, born: 1 }); });
+  await give();
+  await page.waitForTimeout(300);
+  ok((await screen()) === 'play', 'a level-up does not stop the run');
+  await page.evaluate(() => { window.__dopamin.run.zoneT = 0; });
+  await page.waitForTimeout(300);
+  ok((await screen()) === 'levelup', 'the next zone is a natural break: the choice opens');
+  await pickCards();
+  await page.click('#pauseBtn'); await page.click('#quitBtn');
+  await page.click('#picksBtn'); await page.click('#picksBtn');
+  ok((await page.textContent('#picksBtn')).includes('automatisch'), 'powers: automatic');
+  await page.click('#playBtn');
+  await page.waitForTimeout(300);
+  await pickCards();
+  const n0 = await page.evaluate(() => Object.values(window.__dopamin.run.perks).reduce((a, b) => a + b, 0));
+  await give();
+  await page.waitForTimeout(300);
+  ok((await screen()) === 'play' && (await page.evaluate(() => Object.values(window.__dopamin.run.perks).reduce((a, b) => a + b, 0))) === n0 + 1, 'a power is taken by itself');
+  await page.click('#pauseBtn'); await page.click('#quitBtn');
+  await page.click('#picksBtn');
+  ok((await page.textContent('#picksBtn')).includes('Knopf'), 'and round to the button');
   ok((await page.textContent('#sensBtn')).includes('normal'), 'control button');
   await page.click('#sensBtn');
   ok((await page.textContent('#sensBtn')).includes('schnell') && (await page.evaluate(() => window.__dopamin.save.sens)) === 1.8, 'control faster');

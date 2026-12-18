@@ -16,7 +16,8 @@ adrenaline, one chest per run, opening several chests in a row), the eighth boss
 from on the over screen, overtime trophies, the phone's back button (pauses, closes screens), silence in the
 background, calm effects when the phone asks for less motion, points instead of an empty choice when every power is taken, the splitter hazard, the next thing to save
 for on the title, trying looks on in the shop, a weekly target that fits today's points, violet seekers,
-encounter cards that keep out of the player's way.
+encounter cards that keep out of the player's way,
+level-ups that do not stop the run (⚡ button, natural breaks, or automatic).
 
 - **More bounty kinds:** one that hides behind hazards.
 

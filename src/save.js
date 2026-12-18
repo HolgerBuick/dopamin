@@ -20,6 +20,7 @@ export const newSave = () => ({
   seen: [],                               // perks ever taken (the codex)
   met: [],                                // hazards, bosses and power-ups met (content/lexicon.js)
   sens: 1.35,                             // touch control: how far the figure moves per finger movement
+  picks: 'calm',                          // when powers are chosen: 'calm' (⚡ button or a natural break), 'now', 'auto'
   stats: { near: 0, sparks: 0, gold: 0, smashed: 0, bosses: 0, dashNear: 0, od: 0, time: 0, missions: 0, legend: 0, mutantBest: 0, chests: 0, ghosts: 0, powerups: 0, shares: 0, weeklies: 0, revives: 0, bounties: 0 },
   xpBacklog: 0,                           // XP for runs played before player levels existed, paid once at start
   ach: [],                                // ids of unlocked achievements (content/achievements.js)
