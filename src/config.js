@@ -18,6 +18,8 @@ export const BASE = {
   worldSpeed: 1,    // factor on world time (mutator 'turbo')
   hazardRate: 1,    // factor on how often hazards come (mutator 'horde')
   dark: 0, noDash: 0,                    // mutator switches
+  hazardSize: 1,    // factor on the size of hazards (mutator 'giants')
+  bossRate: 1,      // factor on how often bosses come (mutator 'bossy')
   superNova: 0, goldenTouch: 0, phantom: 0, comboKeep: 0, powerTime: 1, powerRate: 1,  // legendary perk switches
   nova: 0, chain: 0, warp: 0, split: 0,  // epic perk switches
 };
@@ -46,6 +48,8 @@ export const TUNE = {
   bossFirst: 70,             // run time of the first boss ...
   bossEvery: 95,             // ... and between bosses (counted after one is gone)
   bossTime: 45,              // a boss that is not beaten in this time escapes
+  rushFirst: 3,              // boss rush: the first boss comes at once ...
+  rushBreak: 5,              // ... and the next one after this short break
   zoneEvery: 45,             // seconds per zone (content/zones.js)
   powerFirst: 18,            // the first power-up ...
   powerEvery: 22,            // ... and then about this often (faster with the upgrade 'power')

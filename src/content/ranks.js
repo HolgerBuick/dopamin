@@ -10,6 +10,9 @@ export const RANKS = [
 ];
 export const rankOf = (level) => RANKS.filter((r) => level >= r.from).pop();
 
+// the boss rush opens at this player level
+export const RUSH_LEVEL = 3;
+
 // XP needed to go from `level` to the next one
 export const levelXp = (level) => Math.round(220 + 110 * (level - 1) + 6 * (level - 1) ** 2);
 

@@ -118,6 +118,8 @@ after the daily reward and buying a skin). "Calm effects" (`save.calm`) tones do
   into `save.stats` (newSave + it is merged on load) and is added up in `startDying` in main.js.
 - **a level reward look:** a row in `SKINS`/`TRAILS` with `level` instead of `cost` (the shop shows it locked, the
   chest never gives it) and an entry in `LEVEL_ITEMS` (ranks.js).
+- **a game mode:** `createRun({ mode })` in game.js decides the rules (see `'rush'`: `bossT`, `nextBossIn`,
+  `bossPerks`); main.js gives it a button, its record in `save.best` and a letter in challenge links (share.js).
 - **a rank:** a row in `RANKS` (+ `ranks.<id>`).
 - **a sound:** a function in `fx` in `audio.js`, called from `handleEvents` in `main.js`.
 - **a text:** both dictionaries in `i18n.js`.

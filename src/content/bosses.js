@@ -8,6 +8,7 @@ export const BOSSES = [
   { id: 'spinner', color: '255,70,160', hp: 7, patterns: ['spiral', 'ring', 'aimed', 'spiral'] },
   { id: 'hydra', color: '255,130,40', hp: 8, patterns: ['aimed', 'lasers', 'ring', 'spiral'] },
   { id: 'weaver', color: '60,230,255', hp: 9, patterns: ['seekers', 'curtain', 'aimed', 'seekers', 'curtain', 'spiral'] },
+  { id: 'prism', color: '255,235,110', hp: 10, patterns: ['sweep', 'swarm', 'aimed', 'sweep', 'ring', 'swarm'] },
 ];
 
 const TAU = Math.PI * 2;
@@ -47,6 +48,21 @@ export const PATTERNS = {
       const gap = rng.int(1, n - 4);
       for (let i = 0; i < n; i++) if (i < gap || i > gap + 2) api.bullet(i * 34, b.y + 20, Math.PI / 2, 120 * run.speedF);
     });
+  },
+  // two beams from the boss that show where they start, then sweep round like a lighthouse (game.js turns them)
+  sweep(run, b, rng, api) {
+    const a = Math.atan2(run.player.y - b.y, run.player.x - b.x) + rng.pick([1, -1]) * rng.range(0.9, 1.4);
+    const rot = rng.pick([1, -1]) * 1.05 * Math.min(1.3, run.speedF);
+    for (const off of [0, Math.PI]) {
+      const h = { kind: 'laser', type: 'laser', t: 0, warn: 0.9, on: 2.2, w: 14, pivot: b, a: a + off, rot, len: run.W + run.H };
+      h.x1 = b.x; h.y1 = b.y; h.x2 = b.x + Math.cos(h.a) * h.len; h.y2 = b.y + Math.sin(h.a) * h.len;
+      api.add(h);
+    }
+  },
+  // a ring of slow seekers that home in for a while
+  swarm(run, b, rng, api) {
+    const off = rng() * TAU;
+    for (let i = 0; i < 8; i++) api.bullet(b.x, b.y, off + (i * TAU) / 8, 110 * run.speedF, { type: 'seeker', r: 8, steer: 1.7, life: 2.2 });
   },
   lasers(run, b, rng, api) {
     for (let k = 0; k < 3; k++) api.later(k * 0.6, () => api.add({ ...laser(run, rng), type: 'laser' }));

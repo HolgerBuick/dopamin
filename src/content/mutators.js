@@ -7,6 +7,9 @@ export const MUTATORS = [
   { id: 'glass', icon: '💀', bonus: 0.6, mod: (m) => { m.lives = 1; m.shieldMax = 0; m.scoreMult *= 1.5; } },
   { id: 'dark', icon: '🌑', bonus: 0.5, mod: (m) => { m.dark = 1; } },
   { id: 'nodash', icon: '🚫', bonus: 0.3, mod: (m) => { m.noDash = 1; } },
+  { id: 'giants', icon: '🐘', bonus: 0.4, mod: (m) => { m.hazardSize = 1.35; } },
+  { id: 'nomagnet', icon: '🧲', bonus: 0.4, mod: (m) => { m.magnet = 0; } },
+  { id: 'bossy', icon: '👹', bonus: 0.5, mod: (m) => { m.bossRate = 2; } },
 ];
 export const MUTATOR_BY_ID = Object.fromEntries(MUTATORS.map((x) => [x.id, x]));
 export const UNLOCK_RUNS = 3;

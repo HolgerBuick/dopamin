@@ -186,3 +186,8 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 .ctile.unseen { opacity: 0.45; filter: grayscale(1); }
 .dim { color: var(--dim); font-size: 13px; }
 .card .new { position: absolute; top: 8px; right: 10px; background: #ff3d8b; color: #fff; font-size: 11px; font-weight: 900; padding: 2px 7px; border-radius: 8px; }
+/* the four buttons under "play": daily run, boss rush, shop, trophies */
+.modes { width: min(360px, 100%); }
+.modes button { font-size: 14px; padding: 11px 6px; }
+.modes .rush { border-color: #ff3d6b66; }
+.modes .rush.locked { opacity: 0.55; }

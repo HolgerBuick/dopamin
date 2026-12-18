@@ -36,7 +36,9 @@ const emit = (run, type, data = {}) => run.out.push({ type, ...data });
 
 // missions: today's missions not yet done ({ id, target, ... }); they are checked during the run.
 // mutators: ids from content/mutators.js chosen for this run.
-export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo = false, missions = [], mutators = [] } = {}) {
+// mode: 'normal', 'daily' (same as normal, the seed makes it the same for everybody) or 'rush' (boss rush: one boss
+// after another, a free power after each one, no zones or events; a boss that escapes hurts).
+export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo = false, missions = [], mutators = [], mode = 'normal' } = {}) {
   const run = {
     W, H, demo, meta, rng: makeRng(seed), t: 0,
     score: 0, combo: 0, comboT: 0, maxCombo: 0, lastMs: 0, near: 0, smashed: 0, sparksGot: 0,
@@ -48,11 +50,13 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
     adren: 0, od: 0, slow: 0, hitstop: 0, intensity: 1, speedF: 1,
     perks: {}, mods: null, keys: { x: 0, y: 0 },
     hazards: [], sparks: [], queue: [], out: [], fx: newFx(),
-    hzT: demo ? 0.4 : 2.2, spT: 0.2, evT: TUNE.firstEvent, shieldT: 0, dashCd: 0, mode: 'normal',
+    hzT: demo ? 0.4 : 2.2, spT: 0.2, evT: TUNE.firstEvent, shieldT: 0, dashCd: 0, mode, bossPerks: 0,
     over: false, result: null,
     player: { x: W / 2, y: H * 0.62, tx: W / 2, ty: H * 0.62, r: TUNE.playerR, inv: 0, shield: 0, lives: 1, trail: [], dir: { x: 0, y: -1 }, dashT: 0, dashGrace: 0 },
   };
   recompute(run);
+  run.bossT = mode === 'rush' ? TUNE.rushFirst : TUNE.bossFirst / run.mods.bossRate;
+  if (mode === 'rush') { run.evT = Infinity; run.zoneT = Infinity; }
   run.player.shield = run.mods.shieldMax;
   run.player.lives = run.mods.lives;
   if (!demo) for (let i = 0; i < 6; i++) addSpark(run, run.rng.range(40, W - 40), run.rng.range(H * 0.3, H * 0.85), false);
@@ -245,6 +249,8 @@ function takePower(run, q) {
 }
 
 function addHazard(run, h) {
+  const k = run.mods.hazardSize; // mutator 'giants' (boss bullets stay as they are)
+  if (k !== 1 && h.type !== 'bullet' && h.type !== 'seeker') { if (h.kind === 'body') h.r *= k; else h.w *= k; }
   run.hazards.push(h);
   if (h.kind !== 'body' && !run.demo) emit(run, 'warn');
 }
@@ -324,6 +330,12 @@ function updateHazard(run, h, dt) {
     gap = Math.hypot(h.x - p.x, h.y - p.y) - h.r - p.r;
   } else if (h.kind === 'laser') {
     h.t += dt;
+    if (h.pivot) {
+      // a sweeping beam turns around its boss (slowly while it warns, to show the direction); gone with the boss
+      if (run.boss !== h.pivot || h.pivot.phase === 'leave') { h.dead = true; return; }
+      h.a += h.rot * dt * (h.t < h.warn ? 0.25 : 1);
+      h.x1 = h.pivot.x; h.y1 = h.pivot.y; h.x2 = h.x1 + Math.cos(h.a) * h.len; h.y2 = h.y1 + Math.sin(h.a) * h.len;
+    }
     if (h.t < h.warn) return;
     if (h.t > h.warn + h.on) { h.dead = true; finishClose(run, h); return; }
     if (!h.fired) { h.fired = true; emit(run, 'laser'); run.fx.shake = Math.max(run.fx.shake, 4); }
@@ -464,7 +476,7 @@ function die(run) {
   run.result = {
     score: run.score, time: run.t, level: run.level, maxCombo: run.maxCombo, near: run.near, smashed: run.smashed, bossKills: run.bossKills,
     sparks: run.sparksGot, gold: run.goldGot, dashNear: run.dashNear, od: run.odCount, legend: run.legendTaken,
-    mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), crystals: crystalsFor(run),
+    mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), crystals: crystalsFor(run), mode: run.mode,
     pace: [...run.pace, Math.round(run.score)], track: run.track, zone: run.zone + 1, powerups: run.powerGot,
   };
   burst(run.fx, p.x, p.y, '255,255,255', 60, 500, 4);
@@ -476,6 +488,8 @@ function die(run) {
 }
 
 // ---------- bosses ----------
+const nextBossIn = (run) => (run.mode === 'rush' ? TUNE.rushBreak : TUNE.bossEvery / run.mods.bossRate);
+
 export function spawnBoss(run) {
   const def = BOSSES[run.bossN % BOSSES.length], n = run.bossN++;
   const hp = def.hp + n * 3;
@@ -498,13 +512,18 @@ function updateBoss(run, b, dt) {
   }
   if (b.phase === 'leave') {
     b.y -= 260 * dt;
-    if (b.y < -80) { run.boss = null; run.bossT = TUNE.bossEvery; }
+    if (b.y < -80) { run.boss = null; run.bossT = nextBossIn(run); }
     return;
   }
   b.x = run.W / 2 + Math.sin(b.t * 0.6) * run.W * 0.28;
   b.y = run.H * 0.22 + Math.sin(b.t * 1.1) * 30;
   b.life -= dt;
-  if (b.life <= 0) { b.phase = 'leave'; emit(run, 'bossGone'); return; }
+  if (b.life <= 0) {
+    b.phase = 'leave';
+    emit(run, 'bossGone');
+    if (run.mode === 'rush' && !run.over) { p.inv = 0; hurtPlayer(run); } // in the rush an escape costs a shield or a life
+    return;
+  }
   b.patT -= dt;
   if (b.patT <= 0) {
     PATTERNS[b.def.patterns[b.pi % b.def.patterns.length]](run, b, run.rng, eventApi(run));
@@ -548,11 +567,13 @@ function bossDown(run, b) {
   flash(run.fx, '255,210,63', 0.8);
   run.fx.shake = 34;
   run.hitstop = 0.2;
-  for (const h of run.hazards) if (h.type === 'bullet') { h.dead = true; burst(run.fx, h.x, h.y, '255,90,200', 4, 120, 2); }
+  for (const h of run.hazards) if (h.type === 'bullet' || h.type === 'seeker') { h.dead = true; burst(run.fx, h.x, h.y, '255,90,200', 4, 120, 2); }
   for (let i = 0; i < 18; i++) addSpark(run, b.x + rng.range(-120, 120), b.y + rng.range(-60, 160), rng() < 0.5);
   run.boss = null;
-  run.bossT = TUNE.bossEvery;
+  run.bossT = nextBossIn(run);
   emit(run, 'bossDown', { pts });
+  // boss rush: every beaten boss gives a free power
+  if (run.mode === 'rush') { run.bossPerks++; run.pendingLevels++; emit(run, 'bossPerk'); }
 }
 
 export function addSpark(run, x, y, gold) {
@@ -624,6 +645,7 @@ export function pickPerk(run, id) {
   if (!def || (run.perks[id] || 0) >= def.max || run.pendingLevels <= 0) return false;
   run.perks[id] = (run.perks[id] || 0) + 1;
   if (def.rarity === 'legendary') run.legendTaken++;
+  if (run.bossPerks > 0) run.bossPerks--; // a boss rush reward is used first
   recompute(run);
   def.gain?.(run);
   run.pendingLevels--;

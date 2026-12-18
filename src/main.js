@@ -13,7 +13,7 @@ import { ACHIEVEMENTS, unlockAchievements } from './content/achievements.js';
 import { TRAILS } from './content/trails.js';
 import { CHEST_GOAL, openChest } from './content/chest.js';
 import { zoneOf } from './content/zones.js';
-import { rankOf, levelXp, runXp, addXp } from './content/ranks.js';
+import { rankOf, levelXp, runXp, addXp, RUSH_LEVEL } from './content/ranks.js';
 import { PERKS } from './content/perks.js';
 import { challengeLink, parseChallenge, drawCard } from './share.js';
 import { qrMatrix, drawQR } from './qr.js';
@@ -111,6 +111,9 @@ function refreshTitle() {
   $('tBest').textContent = `🏆 ${tr('best')}: ${fmt(save.best.score)}`;
   $('tCrystals').textContent = `💎 ${fmt(save.crystals)}`;
   $('tDaily').textContent = save.daily.day === dayKey() ? tr('dailyBest', { n: fmt(save.daily.best) }) : '';
+  const rushOpen = save.plevel >= RUSH_LEVEL;
+  $('rushBtn').classList.toggle('locked', !rushOpen);
+  $('tRush').textContent = !rushOpen ? tr('lockedLevel', { n: RUSH_LEVEL }) : save.best.rushBosses ? tr('rushBest', { n: save.best.rushBosses }) : '';
   const t = (id, on, icon, key) => { const b = $(id); b.textContent = `${icon} ${tr(key)}`; b.classList.toggle('off', !on); };
   t('sndBtn', save.sound, save.sound ? '🔊' : '🔇', 'sound');
   t('musBtn', save.music, '🎵', 'music');
@@ -119,7 +122,7 @@ function refreshTitle() {
   show('tChestBtn', save.chest >= CHEST_GOAL);
   // a challenge from a friend's link
   show('challenge', !!challenge && !challenge.beaten);
-  if (challenge) $('chalText').textContent = tr(chalDaily() ? 'chalTextDaily' : 'chalText', { n: fmt(challenge.score) });
+  if (challenge) $('chalText').textContent = tr(chalDaily() ? 'chalTextDaily' : challenge.mode === 'rush' ? 'chalTextRush' : 'chalText', { n: fmt(challenge.score) });
   show('howto', save.runs < 3);
   $('tAch').textContent = `${save.ach.length}/${ACHIEVEMENTS.length}`;
   const rk = rankOf(save.plevel);
@@ -184,8 +187,8 @@ function startRun(m = 'normal', { challenge: ch = null } = {}) {
   mode = m;
   const day = dayKey();
   const missions = todaysMissions().map((x, i) => ({ ...x, index: i })).filter((x) => !x.done);
-  const mutators = m === 'daily' || save.runs < UNLOCK_RUNS ? [] : save.mutators;
-  run = createRun({ ...sz(), meta: save.meta, missions, mutators, seed: m === 'daily' ? daySeed(day) : (Date.now() ^ (Math.random() * 1e9)) >>> 0 });
+  const mutators = m !== 'normal' || save.runs < UNLOCK_RUNS ? [] : save.mutators;
+  run = createRun({ ...sz(), mode: m, meta: save.meta, missions, mutators, seed: m === 'daily' ? daySeed(day) : (Date.now() ^ (Math.random() * 1e9)) >>> 0 });
   run.mode = m;
   run.day = day;
   run.keys = keys;
@@ -194,14 +197,16 @@ function startRun(m = 'normal', { challenge: ch = null } = {}) {
   // Record chase: compare with the record run (normal) or today's best daily run, which also shows as a ghost.
   const today = save.daily.day === day;
   run.ghost = m === 'daily' ? (today ? save.daily.ghost : null) : save.best.pace.length > 1 ? { pace: save.best.pace } : null;
-  run.recordTarget = m === 'daily' ? (today ? save.daily.best : 0) : save.best.score;
+  run.recordTarget = m === 'daily' ? (today ? save.daily.best : 0) : m === 'rush' ? save.best.rush : save.best.score;
+  if (m === 'rush') run.ghost = null;
   if (ch) { run.challenge = ch; run.recordTarget = ch.score; }
+  if (m === 'rush' && !save.best.rushBosses) setTimeout(() => { if (run?.mode === 'rush' && screen === 'play') banner(tr('rushHint'), 'cyan'); }, 1300);
   if (run.ghost?.track) setTimeout(() => { if (run?.mode === 'daily' && screen === 'play') banner(tr('ghostHint'), 'cyan'); }, 900);
   run.missionsDone = [];
   dying = 0;
   if (save.runs < 3) { show('hint', false); void $('hint').offsetWidth; show('hint', true); setTimeout(() => show('hint', false), 6000); }
   setScreen('play');
-  banner(tr(m === 'daily' ? 'daily' : 'go'), 'cyan');
+  banner(tr(m === 'daily' ? 'daily' : m === 'rush' ? 'rushGo' : 'go'), m === 'rush' ? 'red' : 'cyan');
 }
 
 function togglePause() {
@@ -212,7 +217,8 @@ function togglePause() {
 // ---------- level-up ----------
 function openLevelUp() {
   choices = rollChoices(run);
-  $('luTitle').textContent = tr('levelUp', { n: run.level - run.pendingLevels + 1 });
+  // a boss rush reward first, then the level-ups
+  $('luTitle').textContent = run.bossPerks > 0 ? tr('bossPerk') : tr('levelUp', { n: run.level - run.pendingLevels + 1 });
   renderCards();
   setScreen('levelup');
 }
@@ -255,9 +261,11 @@ $('rerollBtn').onclick = () => { const c = reroll(run); if (c) { choices = c; au
 
 // ---------- game over ----------
 function startDying() {
-  const r = run.result, prev = save.best.score;
+  const r = run.result, rush = run.mode === 'rush', prev = rush ? save.best.rush : save.best.score;
   r.record = r.score > prev;
-  if (r.record) save.best.pace = r.pace;
+  // the boss rush has its own record (score and bosses); it does not count as the normal record
+  if (rush) { save.best.rush = Math.max(prev, r.score); save.best.rushBosses = Math.max(save.best.rushBosses, r.bossKills); }
+  else if (r.record) save.best.pace = r.pace;
   if (run.mode === 'daily') {
     if (save.daily.day !== run.day) save.daily = { day: run.day, best: 0, ghost: null };
     if (r.score > save.daily.best) {
@@ -270,7 +278,7 @@ function startDying() {
   save.chest += r.crystals;
   save.runs++;
   save.crystals += r.crystals;
-  save.best.score = Math.max(prev, r.score);
+  if (!rush) save.best.score = Math.max(prev, r.score);
   save.best.combo = Math.max(save.best.combo, r.maxCombo);
   save.best.time = Math.max(save.best.time, r.time);
   save.best.level = Math.max(save.best.level, r.level);
@@ -314,7 +322,7 @@ function showOver() {
   chestRow(Math.min(r.chestFrom, CHEST_GOAL), false);
   const dl = $('oStats');
   dl.textContent = '';
-  const rows = [['time', fmtTime(r.time)], ['level', r.level], ['maxCombo', r.maxCombo], ['nearMisses', r.near], ['smashed', r.smashed]];
+  const rows = [...(r.mode === 'rush' ? [['mode', tr('rush')]] : []), ['time', fmtTime(r.time)], ['level', r.level], ['maxCombo', r.maxCombo], ['nearMisses', r.near], ['smashed', r.smashed]];
   if (r.zone > 1) rows.push(['zone', `${r.zone} · ${tr('zones.' + zoneOf(r.zone - 1).id)}`]);
   if (r.bossKills) rows.push(['bossKills', r.bossKills]);
   if (r.bonus) rows.push(['bonus', `+${Math.round(r.bonus * 100)} %`]);
@@ -565,7 +573,7 @@ function renderAchievements() {
   dl.textContent = '';
   const st = save.stats;
   for (const [k, v] of [['runs', save.runs], ['time', fmtTime(st.time)], ['near', st.near], ['sparks', st.sparks], ['gold', st.gold],
-    ['smashed', st.smashed], ['bosses', st.bosses], ['dashNear', st.dashNear], ['od', st.od], ['missions', st.missions], ['legend', st.legend], ['powerups', st.powerups], ['zone', save.best.zone], ['plevel', save.plevel]]) {
+    ['smashed', st.smashed], ['bosses', st.bosses], ['dashNear', st.dashNear], ['od', st.od], ['missions', st.missions], ['legend', st.legend], ['powerups', st.powerups], ['zone', save.best.zone], ['plevel', save.plevel], ['rush', save.best.rushBosses]]) {
     dl.append(el('dt', null, tr('stats.' + k)), el('dd', null, typeof v === 'number' ? fmt(v) : v));
   }
 }
@@ -579,7 +587,7 @@ let challenge = parseChallenge(location.search);
 if (challenge) history.replaceState(null, '', location.pathname);
 const BASE = location.origin + location.pathname;
 const chalDaily = () => challenge?.mode === 'daily' && challenge.day === dayKey(); // an old daily run is played as a normal run
-$('chalGo').onclick = () => startRun(chalDaily() ? 'daily' : 'normal', { challenge });
+$('chalGo').onclick = () => startRun(chalDaily() ? 'daily' : challenge.mode === 'rush' ? 'rush' : 'normal', { challenge });
 $('chalNo').onclick = () => { challenge = null; audio.sfx.ui(); refreshTitle(); };
 
 // What is shared: after a run its score (and for the daily run the same world), else the record, else just the game.
@@ -588,7 +596,7 @@ function openShare(from) {
   audio.init(); audio.sfx.ui();
   const r = from === 'over' && run?.result ? run.result : null, best = save.best.score;
   const link = r ? challengeLink(BASE, { score: r.score, mode: run.mode, day: run.day }) : challengeLink(BASE, { score: best });
-  const text = r ? tr(run.mode === 'daily' ? 'shareTextDaily' : 'shareTextRun', { n: fmt(r.score) }) : best ? tr('shareTextBest', { n: fmt(best) }) : tr('shareText');
+  const text = r ? tr(run.mode === 'daily' ? 'shareTextDaily' : run.mode === 'rush' ? 'shareTextRush' : 'shareTextRun', { n: fmt(r.score), b: r.bossKills }) : best ? tr('shareTextBest', { n: fmt(best) }) : tr('shareText');
   shareData = { from, r, link, text, card: null };
   setScreen('share');
   $('shareSub').textContent = r ? tr('shareSubRun', { n: fmt(r.score) }) : tr('shareSubGame');
@@ -653,6 +661,11 @@ $('oShareBtn').onclick = () => openShare('over');
 // ---------- buttons ----------
 $('playBtn').onclick = () => startRun('normal');
 $('dailyBtn').onclick = () => startRun('daily');
+$('rushBtn').onclick = () => {
+  if (save.plevel >= RUSH_LEVEL) return startRun('rush');
+  audio.init(); audio.sfx.ui(); vib(15);
+  banner(tr('rushLocked', { n: RUSH_LEVEL }), '');
+};
 $('againBtn').onclick = () => startRun(mode, { challenge: run?.challenge && !run.challenge.beaten ? run.challenge : null });
 $('shopBtn').onclick = () => { audio.init(); audio.sfx.ui(); setScreen('shop'); };
 $('shopBack').onclick = () => { audio.sfx.ui(); setScreen('title'); };
@@ -734,7 +747,8 @@ function handleEvents(r) {
         break;
       case 'bossHit': audio.sfx.bossHit(); vib(40); break;
       case 'bossDown': audio.sfx.bossDown(); vib([60, 40, 60, 40, 60, 40, 250]); banner(tr('bossDown'), 'gold'); break;
-      case 'bossGone': audio.sfx.comboLost(); banner(tr('bossGone'), ''); break;
+      case 'bossGone': audio.sfx.comboLost(); banner(tr(run.mode === 'rush' ? 'bossGoneRush' : 'bossGone'), run.mode === 'rush' ? 'red' : ''); break;
+      case 'bossPerk': audio.sfx.levelUp(); break;
       case 'mission': missionDone(e.mission); break;
       case 'zone': audio.sfx.zone(); vib([50, 40, 50, 40, 150]); banner(tr('zoneIn', { n: e.zone + 1, name: tr('zones.' + e.id) }), 'cyan'); break;
       case 'power': audio.sfx.power(); vib([20, 30, 40]); banner(tr('powerups.' + e.id), 'gold'); break;

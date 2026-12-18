@@ -3,9 +3,10 @@
 Done: dash, bosses, daily missions, daily reward with streak, skins, daily run, installable app, trophies,
 statistics, mutators, legendary perk synergies, calm effects option, record chase with the daily ghost, trails,
 the chest, the fourth boss (Weaver), zones, power-ups, bouncer and orbiter hazards,
-sharing with QR code and challenge links, player levels with ranks and level looks, the power codex.
+sharing with QR code and challenge links, player levels with ranks and level looks, the power codex, the boss rush, the fifth boss (Prism) and three
+more mutators.
 
-- **More bosses** with new patterns (laser sweeps, homing swarms) and a boss rush mode.
+- **More bosses** with new patterns; a weekly boss rush with the same order for everybody.
 - **More mutators:** gold rain, mirror controls, giant hazards.
 - **More legendary perks** (the codex already shows which pairs unlock what).
 - **Prestige** after level 40: start again at level 1 with a permanent badge.

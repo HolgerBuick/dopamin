@@ -621,3 +621,87 @@ test('player level: XP per run, a reward for every level, level looks and chests
   assert.equal(loadSave(mem).xpBacklog, 0);
   for (const r of ['rookie', 'bronze', 'silver', 'gold', 'platinum', 'diamond', 'legend']) { assert.ok(en.ranks[r]); assert.ok(de.ranks[r]); }
 });
+
+test('boss rush: a boss at once, a free power after each, a short break, an escape hurts; no zones or events', async () => {
+  const { pickPerk, rollChoices } = await import('../src/game.js');
+  const { TUNE } = await import('../src/config.js');
+  const run = quietRun({ mode: 'rush' });
+  run.evT = 1e9;
+  run.player.lives = 9;
+  tick(run, TUNE.rushFirst + 0.1);
+  assert.ok(run.boss, 'the first boss comes at once');
+  for (let i = 0; i < 60 && run.boss; i++) { run.od = 3; run.hazards = []; const p = run.player; p.x = p.tx = run.boss.x; p.y = p.ty = run.boss.y + 40; tick(run, 0.6); }
+  assert.equal(run.bossKills, 1);
+  assert.equal(run.bossPerks, 1); assert.equal(run.pendingLevels, 1, 'a free power waits');
+  const level = run.level;
+  assert.ok(pickPerk(run, rollChoices(run)[0]));
+  assert.equal(run.bossPerks, 0); assert.equal(run.level, level, 'not a level-up');
+  while (run.pendingLevels > 0) pickPerk(run, rollChoices(run)[0]); // the boss's sparks may have given levels too
+  run.sparks = [];
+  run.od = 0;
+  tick(run, TUNE.rushBreak + 0.5);
+  assert.ok(run.boss, 'the next boss after a short break');
+  assert.equal(run.boss.def.id, 'spinner');
+  tick(run, 2); run.hazards = []; run.hzT = 1e9;
+  const lives = run.player.lives;
+  run.boss.life = 0.05; run.player.inv = 0; run.player.shield = 0;
+  tick(run, 0.2);
+  assert.equal(run.player.lives, lives - 1, 'an escape costs a life');
+  assert.equal(run.zone, 0, 'no zones');
+  assert.ok(!run.out.some((e) => e.type === 'event'));
+  // the result says the mode
+  run.player.lives = 1; run.player.inv = 0; run.player.shield = 0;
+  run.hazards = [{ kind: 'body', type: 'drifter', x: run.player.x, y: run.player.y, vx: 0, vy: 0, r: 20, ttl: 5 }];
+  tick(run, 0.1);
+  assert.equal(run.result.mode, 'rush');
+});
+
+test('the prism boss sweeps two beams round itself; they hurt, turn and go with the boss', async () => {
+  const { spawnBoss } = await import('../src/game.js');
+  const { PATTERNS, BOSSES } = await import('../src/content/bosses.js');
+  assert.ok(BOSSES.find((b) => b.id === 'prism').patterns.every((p) => PATTERNS[p]));
+  const run = quietRun();
+  run.bossN = 4;
+  const b = spawnBoss(run);
+  assert.equal(b.def.id, 'prism');
+  tick(run, 2);
+  b.patT = 1e9;
+  run.hazards = [];
+  const api = { add: (h) => run.hazards.push(h), bullet() {}, later() {} };
+  PATTERNS.sweep(run, b, run.rng, api);
+  const beams = run.hazards.filter((h) => h.pivot === b);
+  assert.equal(beams.length, 2);
+  const a0 = beams[0].a;
+  run.player.lives = 50;
+  tick(run, 1.4);
+  assert.ok(Math.abs(beams[0].a - a0) > 0.4, 'the beam turns');
+  assert.ok(Math.hypot(beams[0].x1 - b.x, beams[0].y1 - b.y) < 1, 'from the boss');
+  // put the player on a burning beam
+  const h = beams[0], p = run.player;
+  p.inv = 0; p.x = p.tx = h.x1 + Math.cos(h.a) * 150; p.y = p.ty = h.y1 + Math.sin(h.a) * 150;
+  step(run, 1 / 60);
+  assert.ok(p.lives < 50, 'the beam hurts');
+  run.boss = null;
+  tick(run, 0.3);
+  assert.ok(run.hazards.every((x) => !x.pivot), 'gone with the boss');
+  PATTERNS.swarm(run, b, run.rng, { ...api, bullet: (x, y, a, s, e) => run.hazards.push({ x, y, a, s, ...e }) });
+  assert.equal(run.hazards.filter((x) => x.type === 'seeker').length, 8);
+});
+
+test('new mutators: giants are bigger, no magnet pulls nothing, boss hunt halves the wait', async () => {
+  const { spawnHazard } = await import('../src/game.js');
+  const { TUNE } = await import('../src/config.js');
+  const g = quietRun({ mutators: ['giants'] }), n = quietRun();
+  const hg = spawnHazard(g, 'giant'), hn = spawnHazard(n, 'giant');
+  assert.ok(Math.abs(hg.r / hn.r - 1.35) < 0.01);
+  const m = quietRun({ mutators: ['nomagnet'] });
+  assert.equal(m.mods.magnet, 0);
+  const p = m.player;
+  m.sparks = [{ x: p.x + 40, y: p.y, vx: 0, vy: 0, gold: false, life: 5, rot: 0, born: 1 }];
+  tick(m, 0.5);
+  assert.equal(m.sparksGot, 0, 'a spark close by stays');
+  assert.equal(quietRun({ mutators: ['bossy'] }).bossT, TUNE.bossFirst / 2);
+  for (const id of ['giants', 'nomagnet', 'bossy']) { assert.ok(en.mutators[id] && de.mutators[id]); }
+  const { challengeLink, parseChallenge } = await import('../src/share.js');
+  assert.equal(parseChallenge(new URL(challengeLink('https://x.org/', { score: 500, mode: 'rush' })).search).mode, 'rush');
+});

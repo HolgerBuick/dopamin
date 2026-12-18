@@ -140,7 +140,7 @@ try {
   await page.evaluate(() => { window.__dopamin.save.runs = 5; });
   await page.click('#calmBtn');
   ok(!(await visible('howto')), 'how-to hidden after a few runs');
-  ok((await page.locator('#mutChips button').count()) === 5, 'five mutator chips');
+  ok((await page.locator('#mutChips button').count()) === 8, 'eight mutator chips');
   await page.locator('#mutChips button').nth(2).click();
   await page.locator('#mutChips button').nth(3).click();
   ok((await page.textContent('#mutBonus')).includes('110'), 'bonus shown');
@@ -267,6 +267,39 @@ try {
   ok((await page.textContent('#oChal')).includes('geschafft'), 'challenge result on the over screen');
   await page.click('#menuBtn');
   ok(!(await visible('challenge')), 'beaten challenge gone');
+
+  // boss rush: locked below its level, then a boss at once, the prism's sweeping beams, a free power after a boss
+  await page.evaluate(() => { window.__dopamin.save.plevel = 1; });
+  await page.click('#rushBtn');
+  ok((await screen()) === 'title' && (await page.textContent('#banner')).includes('🔒'), 'boss rush locked at first');
+  await page.evaluate(() => { window.__dopamin.save.plevel = 3; });
+  await page.click('#shopBtn'); await page.click('#shopBack'); // the title is drawn again
+  ok(!(await page.textContent('#tRush')).includes('🔒'), 'boss rush open at level 3');
+  await shot('19-title-rush');
+  await page.click('#rushBtn');
+  ok(await page.evaluate(() => window.__dopamin.run.mode === 'rush' && window.__dopamin.run.mutators.length === 0), 'boss rush started');
+  await page.evaluate(() => { const r = window.__dopamin.run; r.player.lives = 99; r.bossN = 4; r.player.x = r.player.tx = 300; r.player.y = r.player.ty = 650; });
+  await page.waitForTimeout(3600);
+  ok(await page.evaluate(() => window.__dopamin.run.boss?.def.id === 'prism'), 'the prism comes at once');
+  await page.waitForTimeout(1200);
+  await page.evaluate(async () => {
+    const { PATTERNS } = await import('/src/content/bosses.js');
+    const r = window.__dopamin.run, b = r.boss; b.patT = 1e9; r.hazards = []; r.hzT = 1e9;
+    PATTERNS.sweep(r, b, r.rng, { add: (h) => r.hazards.push(h), bullet() {}, later() {} });
+  });
+  await page.waitForTimeout(1500);
+  ok(await page.evaluate(() => window.__dopamin.run.hazards.filter((h) => h.pivot).length === 2), 'sweeping beams');
+  await shot('20-prism');
+  await page.evaluate(() => { const r = window.__dopamin.run; r.boss.hp = 1; r.od = 2; const p = r.player; p.x = p.tx = r.boss.x; p.y = p.ty = r.boss.y + 30; });
+  await page.waitForTimeout(900);
+  ok(await visible('levelup') && (await page.textContent('#luTitle')).includes('GRATIS'), 'a free power after the boss');
+  await pickCards();
+  await kill();
+  await page.waitForTimeout(3800);
+  ok((await page.textContent('#oStats')).includes('Boss-Ansturm'), 'boss rush on the over screen');
+  ok(await page.evaluate(() => window.__dopamin.save.best.rushBosses === 1 && window.__dopamin.save.best.rush > 0), 'boss rush record saved');
+  await page.click('#oShareBtn');
+  ok((await page.textContent('#shareLink')).includes('m=r'), 'boss rush challenge link');
   ok(errors.length === 0, 'no browser errors ' + JSON.stringify(errors));
   console.log('e2e passed');
 } finally {
