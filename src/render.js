@@ -11,7 +11,7 @@ const COL = {
   player: '125,249,255', od: '255,214,120', spark: '80,255,200', gold: '255,210,63',
   drifter: '255,55,85', swarm: '255,90,90', chaser: '255,140,40', giant: '190,70,255',
   laser: '255,50,80', ring: '255,60,140', fragile: '130,180,255', bullet: '255,90,200', seeker: '60,230,255', bouncer: '255,170,40', orbiter: '255,70,200',
-  mine: '255,120,60', snake: '120,255,110',
+  mine: '255,120,60', snake: '120,255,110', meteor: '255,150,50',
 };
 const easeOut = (k) => 1 - (1 - k) * (1 - k);
 const DEFAULT_SKIN = SKINS[0];
@@ -124,6 +124,7 @@ export function createRenderer(canvas, tr, probe) {
   }
 
   function hazardGlow(h, od) {
+    if (h.kind === 'body' && h.arm > 0) return;
     if (h.kind === 'body') g(bodyColor(h, od), h.x, h.y, h.r * 2.8, 0.8);
     else if (h.kind === 'laser' && h.t >= h.warn) {
       const k = Math.max(0, 1 - (h.t - h.warn) / h.on);
@@ -152,6 +153,21 @@ export function createRenderer(canvas, tr, probe) {
         ctx.fillStyle = 'rgba(25,0,12,0.6)';
         for (let i = 0; i < (h.bounces || 0); i++) { ctx.beginPath(); ctx.arc((i - 1) * 6, 0, 2.2, 0, TAU); ctx.fill(); }
         ctx.restore();
+      } else if (h.arm > 0) {
+        // the meteor's warning: a dashed line where it will fall and a target mark
+        const a = 0.35 + 0.35 * Math.sin(time * 30);
+        ctx.setLineDash([10, 10]); ctx.lineDashOffset = -time * 80;
+        line({ x1: h.x, y1: 0, x2: h.x, y2: H }, `rgba(${COL.meteor},${a})`, 2);
+        ctx.setLineDash([]);
+        ctx.fillStyle = `rgba(${COL.meteor},${0.5 + a})`;
+        ctx.beginPath(); ctx.moveTo(h.x, 14); ctx.lineTo(h.x - 9, 2); ctx.lineTo(h.x + 9, 2); ctx.closePath(); ctx.fill();
+      } else if (h.type === 'meteor') {
+        // a hot rock with a tail
+        const g2 = ctx.createLinearGradient(h.x, h.y - 70, h.x, h.y);
+        g2.addColorStop(0, `rgba(${COL.meteor},0)`); g2.addColorStop(1, `rgba(${COL.meteor},0.7)`);
+        ctx.fillStyle = g2; ctx.beginPath(); ctx.moveTo(h.x - h.r * 0.7, h.y); ctx.lineTo(h.x, h.y - 70); ctx.lineTo(h.x + h.r * 0.7, h.y); ctx.fill();
+        ctx.fillStyle = `rgb(${bodyColor(h, od)})`;
+        spiky(h.x, h.y, h.r, h.spin || 0); ctx.fill();
       } else if (h.type === 'mine') {
         // blinks faster as the fuse burns; the dashed circle shows how far the blast reaches
         const k = 1 - h.fuse / h.maxFuse, on = Math.sin(time * (8 + k * 30)) > 0;

@@ -216,3 +216,6 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 .coach .ctop button { margin-left: auto; pointer-events: auto; font-size: 12px; padding: 4px 10px; }
 .coach .cbar { height: 6px; }
 .coach .cbar i { background: linear-gradient(90deg, #7df9ff, #50ffc8); transition: width 0.2s; }
+/* the last runs on the trophy screen */
+.history { width: min(420px, 100%); display: flex; flex-direction: column; gap: 4px; }
+#histCanvas { position: static; inset: auto; width: 100%; height: auto; aspect-ratio: 680 / 220; touch-action: auto; background: rgba(29, 18, 56, 0.6); border-radius: 12px; }

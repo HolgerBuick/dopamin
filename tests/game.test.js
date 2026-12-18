@@ -843,3 +843,43 @@ test('the training: step by step, nothing to lose, finished by doing what each s
   mem.setItem('dopamin.v2', JSON.stringify({ v: 2, runs: 4 }));
   assert.equal(loadSave(mem).tutorial, true, 'old players do not');
 });
+
+test('meteors warn, then fall; the queen lays mines and sends snakes, which go when she is beaten', async () => {
+  const { startEvent, spawnBoss } = await import('../src/game.js');
+  const { PATTERNS, BOSSES } = await import('../src/content/bosses.js');
+  const run = quietRun();
+  run.t = 100; run.player.lives = 50;
+  startEvent(run, 'meteors');
+  tick(run, 0.2);
+  const m = run.hazards.find((h) => h.type === 'meteor');
+  assert.ok(m && m.arm > 0 && m.y < 0, 'waits at the top');
+  const p = run.player; p.x = p.tx = m.x; p.y = p.ty = 20; p.inv = 0;
+  tick(run, 0.3);
+  assert.equal(p.lives, 50, 'harmless while it warns');
+  tick(run, 2.5);
+  assert.ok(!run.hazards.includes(m), 'fell through');
+  assert.ok(BOSSES.find((b) => b.id === 'queen').patterns.every((x) => PATTERNS[x]));
+  const q = quietRun();
+  q.bossN = 5;
+  const b = spawnBoss(q);
+  assert.equal(b.def.id, 'queen');
+  tick(q, 2); b.patT = 1e9; q.hazards = [];
+  const api = { add: (h) => q.hazards.push(h), bullet() {}, later() {} };
+  PATTERNS.brood(q, b, q.rng, api); PATTERNS.serpent(q, b, q.rng, api);
+  assert.equal(q.hazards.filter((h) => h.type === 'mine').length, 4);
+  assert.equal(q.hazards.filter((h) => h.snake).length, 7);
+  const head = q.hazards.find((h) => h.head);
+  assert.ok(Math.hypot(head.x - b.x, head.y - b.y) < 1, 'from the queen');
+  for (let i = 0; i < 80 && q.boss; i++) { q.od = 3; const pp = q.player; pp.x = pp.tx = q.boss.x; pp.y = pp.ty = q.boss.y + 40; pp.lives = 50; tick(q, 0.3); }
+  assert.equal(q.bossKills, 1);
+  assert.ok(!q.hazards.some((h) => h.fromBoss), 'her brood is gone');
+  assert.ok(en.events.meteors && de.events.meteors && en.bosses.queen && de.bosses.queen);
+});
+
+test('the last runs are kept (30 at most)', () => {
+  const mem = { data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } };
+  mem.setItem('dopamin.v2', JSON.stringify({ v: 2, runs: 50, history: Array.from({ length: 40 }, (_, i) => ({ s: i, m: 'normal', t: 10, d: '2026-12-18' })) }));
+  const s = loadSave(mem);
+  assert.equal(s.history.length, 30); assert.equal(s.history[29].s, 39);
+  assert.deepEqual(newSave().history, []);
+});

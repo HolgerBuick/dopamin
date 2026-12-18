@@ -3,7 +3,7 @@
 import { createRun, step, rollChoices, pickPerk, reroll, dash, addSpark } from './game.js';
 import { createRenderer } from './render.js';
 import { createAudio } from './audio.js';
-import { loadSave, writeSave } from './save.js';
+import { loadSave, writeSave, HISTORY } from './save.js';
 import { META, metaCost, canBuyMeta, buyMeta } from './content/meta.js';
 import { PERK_BY_ID } from './content/perks.js';
 import { dailyMissions } from './content/missions.js';
@@ -315,6 +315,7 @@ function startDying() {
       r.weeklyWon = true;
     }
   }
+  save.history = [...save.history, { s: Math.round(r.score), m: run.mode, t: Math.round(r.time), d: run.day }].slice(-HISTORY);
   r.chestFrom = save.chest;
   save.chest += r.crystals;
   save.runs++;
@@ -664,6 +665,7 @@ function renderAchievements() {
     t.onclick = () => { $('codexDesc').textContent = known ? `${p.icon} ${tr(`perks.${p.id}.0`)}: ${tr(`perks.${p.id}.1`)}` : tr('codexHint'); audio.sfx.ui(); };
     grid.append(t);
   }
+  drawHistory();
   const dl = $('statList');
   dl.textContent = '';
   const st = save.stats;
@@ -861,6 +863,33 @@ function handleEvents(r) {
     }
   }
   r.out.length = 0;
+}
+
+// The last runs as bars (golden: better than every run before it in the list; colour by mode), with a dashed
+// line at the average of the last ten.
+function drawHistory() {
+  const h = save.history, cv = $('histCanvas'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  cv.style.display = h.length ? 'block' : 'none';
+  if (!h.length) { $('histText').textContent = tr('historyEmpty'); return; }
+  const top = Math.max(1, ...h.map((x) => x.s)), n = HISTORY, bw = W / n, pad = 24;
+  let best = 0;
+  h.forEach((x, i) => {
+    const rec = x.s > best; best = Math.max(best, x.s);
+    const bh = Math.max(3, (x.s / top) * (H - pad * 2)), bx = (n - h.length + i) * bw;
+    ctx.fillStyle = rec ? '#ffd23f' : x.m === 'rush' ? '#ff3d6b' : x.m === 'daily' || x.m === 'weekly' ? '#7df9ff' : '#a06bff';
+    ctx.globalAlpha = i === h.length - 1 ? 1 : 0.75;
+    ctx.fillRect(bx + 2, H - pad - bh, bw - 4, bh);
+  });
+  ctx.globalAlpha = 1;
+  const last = h.slice(-10), avg = last.reduce((a, x) => a + x.s, 0) / last.length;
+  const ay = H - pad - (avg / top) * (H - pad * 2);
+  ctx.setLineDash([10, 8]); ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo((n - last.length) * bw, ay); ctx.lineTo(W, ay); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = '#fff'; ctx.font = '900 22px system-ui,sans-serif'; ctx.textAlign = 'left';
+  const now = h[h.length - 1];
+  ctx.fillText(`${tr('modeIcons.' + now.m)} ${fmt(now.s)}`, 6, 20);
+  $('histText').textContent = tr('historyAvg', { n: last.length, a: fmt(Math.round(avg)), b: fmt(Math.max(...last.map((x) => x.s))) });
 }
 
 // ---------- the training ----------

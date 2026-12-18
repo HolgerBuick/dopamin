@@ -1,6 +1,6 @@
 // Makes the game installable and playable offline. Network first: a new version shows up at once;
 // the cache is only used when there is no connection. Only the game's own files are cached (not the API).
-const C = 'dopamin-16';
+const C = 'dopamin-17';
 self.addEventListener('install', (e) => e.waitUntil(caches.open(C).then((c) => c.add('./')).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== C).map((k) => caches.delete(k)))).then(() => self.clients.claim()),

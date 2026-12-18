@@ -2,6 +2,7 @@
 // fills them in for old saves, so old progress keeps working.
 const KEY = 'dopamin.v2';
 
+export const HISTORY = 30; // runs kept in save.history
 export const newSave = () => ({
   v: 2, crystals: 0, meta: {}, runs: 0,
   best: { score: 0, combo: 0, time: 0, level: 0, bosses: 0, pace: [], zone: 0, rush: 0, rushBosses: 0 }, // pace: score every 2 s of the record run; rush: boss rush record
@@ -21,6 +22,7 @@ export const newSave = () => ({
   ach: [],                                // ids of unlocked achievements (content/achievements.js)
   mutators: [],                           // mutators chosen for the next runs (content/mutators.js)
   calm: false,
+  history: [],                            // the last runs: { s: score, m: mode, t: seconds, d: day } (newest last)
   tutorial: false,                        // the training was played or skipped
   lang: '',                               // '' = the phone's language, else 'de' / 'en'                            // fewer flashes and less shaking
 });
@@ -47,6 +49,7 @@ export function loadSave(store = globalThis.localStorage) {
     seen: Array.isArray(s.seen) ? s.seen : [],
     // players from before player levels get XP for the runs they already played
     xpBacklog: s.plevel == null ? Math.round((s.runs || 0) * 90 + (s.stats?.bosses || 0) * 60) : s.xpBacklog || 0,
+    history: Array.isArray(s.history) ? s.history.slice(-HISTORY) : [],
     tutorial: s.tutorial ?? (s.runs || 0) > 0, // players from before the training don't need it
     stats: { ...base.stats, ...s.stats }, ach: Array.isArray(s.ach) ? s.ach : [], mutators: Array.isArray(s.mutators) ? s.mutators : [],
   };

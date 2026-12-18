@@ -59,14 +59,26 @@ export function mine(run, rng) {
   return body(x, y, 0, 0, 10, { fuse: 2.4, maxFuse: 2.4, blast: 105, entered: true, ttl: 5 });
 }
 
-// A snake: segments that follow one line across the screen, wiggling one after another.
-export function snake(run, rng) {
-  const { W, H } = run, dir = rng.pick([1, -1]), n = 7, gap = 24, sp = 125 * run.speedF;
-  const x0 = dir > 0 ? -30 : W + 30, y0 = rng.range(H * 0.25, H * 0.75);
-  const vy = rng.range(-0.25, 0.25) * sp, vx = dir * Math.sqrt(sp * sp - vy * vy), px = -vy / sp, py = vx / sp;
-  return Array.from({ length: n }, (_, i) => body(x0 - dir * i * gap, y0, vx, vy, i ? 9 : 12, {
-    snake: { bx: x0 - dir * i * gap, by: y0, vx, vy, px, py, t: 0, amp: 38, f: 3.6, ph: i * 0.55 }, head: i === 0, ttl: 22,
+// A snake: segments that follow one line across the screen, wiggling one after another. Without `from` it
+// comes in from the left or right edge; with from = { x, y, angle } it starts there (the queen boss).
+export function snake(run, rng, from) {
+  const { W, H } = run, n = 7, gap = 24, sp = 125 * run.speedF;
+  let x0, y0, a;
+  if (from) ({ x: x0, y: y0, angle: a } = from);
+  else {
+    const dir = rng.pick([1, -1]);
+    x0 = dir > 0 ? -30 : W + 30; y0 = rng.range(H * 0.25, H * 0.75);
+    a = (dir > 0 ? 0 : Math.PI) + dir * rng.range(-0.25, 0.25);
+  }
+  const ux = Math.cos(a), uy = Math.sin(a), vx = ux * sp, vy = uy * sp;
+  return Array.from({ length: n }, (_, i) => body(x0 - ux * i * gap, y0 - uy * i * gap, vx, vy, i ? 9 : 12, {
+    snake: { bx: x0 - ux * i * gap, by: y0 - uy * i * gap, vx, vy, px: -uy, py: ux, t: 0, amp: 38, f: 3.6, ph: i * 0.55 }, head: i === 0, ttl: 22,
   }));
+}
+
+// A meteor: first a dashed line shows where it will fall (for `arm` seconds), then it drops fast from the top.
+export function meteor(run, rng, x) {
+  return body(x ?? rng.range(30, run.W - 30), -30, 0, 520 * Math.min(1.4, run.speedF), 16, { arm: 0.9, ttl: 6 });
 }
 
 export const HAZARDS = [

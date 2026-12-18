@@ -16,17 +16,18 @@ of your record (▲/▼); in the daily run your best try of the day races along 
 **chest** with crystals, skins or trails inside. Every 45 seconds the run enters a new **zone** (new colours, a new
 mix of hazards, the screen swept into points), and **power-ups** (mega magnet, slow motion, double points, extra
 shield, bomb) appear on the field. Later in a run **mines** blink and burst into shock waves and **snakes**
-wiggle across the screen; new powers bring a **satellite** that smashes what it touches, a **time field** that
+wiggle across the screen, and **meteor showers** mark where they will hit; new powers bring a **satellite** that smashes what it touches, a **time field** that
 slows hazards near you and luckier power-ups – each with a legendary upgrade. Every run earns XP for your **player level**: each level pays crystals, every
 fifth a chest, and levels 5, 10, 20 and 30 give looks you cannot buy; ranks go from Rookie to Legend. The **power
 codex** on the trophy screen shows every power you have discovered – new ones are marked on the level-up cards.
-From player level 3 the **boss rush** opens: one boss after another, ending with the Prism and its sweeping
-beams, a free power after each win – and an escaped boss costs a life. Eight **mutators** (giants, no magnet,
+From player level 3 the **boss rush** opens: one boss after another, up to the Prism with its sweeping
+beams and the Queen with her mines and snakes, a free power after each win – and an escaped boss costs a life. Eight **mutators** (giants, no magnet,
 boss hunt …) make normal runs harder for more crystals. Every week a **weekly challenge** – two set mutators,
 the same world for everybody and a score to reach – pays a full chest. Besides skins and trails you can choose
 how your core bursts at the end (**final burst**: shatter, confetti, black hole …), and after each run a **score
 curve** shows where you were ahead of or behind your record.
 
+The trophy screen shows **your last runs** as a chart with the average of the last ten.
 New players start with a short **training** (move, sparks, close calls, dash, overdrive) that can be replayed or
 skipped; the language (German/English) can be switched in the game.
 

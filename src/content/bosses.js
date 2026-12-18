@@ -1,4 +1,4 @@
-import { laser } from './hazards.js';
+import { laser, mine, snake } from './hazards.js';
 
 // Bosses appear every few minutes (TUNE.bossFirst / bossEvery). They fire patterns in turn; you hurt them by
 // dashing into them (1 damage) or ramming them in overdrive (2). Text: bosses.<id> in i18n.js.
@@ -9,6 +9,7 @@ export const BOSSES = [
   { id: 'hydra', color: '255,130,40', hp: 8, patterns: ['aimed', 'lasers', 'ring', 'spiral'] },
   { id: 'weaver', color: '60,230,255', hp: 9, patterns: ['seekers', 'curtain', 'aimed', 'seekers', 'curtain', 'spiral'] },
   { id: 'prism', color: '255,235,110', hp: 10, patterns: ['sweep', 'swarm', 'aimed', 'sweep', 'ring', 'swarm'] },
+  { id: 'queen', color: '150,255,90', hp: 11, patterns: ['brood', 'serpent', 'aimed', 'brood', 'ring', 'serpent'] },
 ];
 
 const TAU = Math.PI * 2;
@@ -63,6 +64,20 @@ export const PATTERNS = {
   swarm(run, b, rng, api) {
     const off = rng() * TAU;
     for (let i = 0; i < 8; i++) api.bullet(b.x, b.y, off + (i * TAU) / 8, 110 * run.speedF, { type: 'seeker', r: 8, steer: 1.7, life: 2.2 });
+  },
+  // four mines around the player, not too close (they go when the boss is beaten)
+  brood(run, b, rng, api) {
+    const p = run.player, a0 = rng() * TAU;
+    for (let i = 0; i < 4; i++) {
+      const a = a0 + (i * TAU) / 4, R = rng.range(115, 160);
+      const x = Math.min(run.W - 30, Math.max(30, p.x + Math.cos(a) * R)), y = Math.min(run.H - 30, Math.max(120, p.y + Math.sin(a) * R));
+      api.add({ ...mine(run, rng), x, y, type: 'mine', fromBoss: true });
+    }
+  },
+  // a snake crawls out of the boss towards the player
+  serpent(run, b, rng, api) {
+    const angle = Math.atan2(run.player.y - b.y, run.player.x - b.x);
+    for (const h of snake(run, rng, { x: b.x, y: b.y, angle })) api.add({ ...h, type: 'snake', fromBoss: true });
   },
   lasers(run, b, rng, api) {
     for (let k = 0; k < 3; k++) api.later(k * 0.6, () => api.add({ ...laser(run, rng), type: 'laser' }));

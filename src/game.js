@@ -323,6 +323,8 @@ function updateHazard(run, h, dt) {
   const p = run.player;
   let gap; // distance between the edges; below 0 means touching
   if (h.kind === 'body') {
+    // a meteor waits (its line is shown) before it falls; harmless until then
+    if (h.arm > 0) { h.arm -= dt; return; }
     // a mine: when its fuse is out it bursts into a shock wave
     if (h.fuse != null) {
       h.fuse -= dt;
@@ -612,7 +614,7 @@ function bossDown(run, b) {
   flash(run.fx, '255,210,63', 0.8);
   run.fx.shake = 34;
   run.hitstop = 0.2;
-  for (const h of run.hazards) if (h.type === 'bullet' || h.type === 'seeker') { h.dead = true; burst(run.fx, h.x, h.y, '255,90,200', 4, 120, 2); }
+  for (const h of run.hazards) if (h.type === 'bullet' || h.type === 'seeker' || h.fromBoss) { h.dead = true; burst(run.fx, h.x, h.y, '255,90,200', 4, 120, 2); }
   for (let i = 0; i < 18; i++) addSpark(run, b.x + rng.range(-120, 120), b.y + rng.range(-60, 160), rng() < 0.5);
   run.boss = null;
   run.bossT = nextBossIn(run);

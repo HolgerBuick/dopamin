@@ -152,6 +152,8 @@ try {
   ok(await visible('ach'), 'trophy screen');
   ok((await page.locator('#achList .arow.done').count()) >= 2, 'first run and a skin unlocked');
   ok((await page.locator('#statList dt').count()) >= 10, 'statistics listed');
+  ok(await page.evaluate(() => window.__dopamin.save.history.length >= 1 && document.getElementById('histCanvas').style.display === 'block'), 'last runs drawn');
+  ok((await page.textContent('#histText')).includes('Schnitt'), 'average of the last runs');
   ok((await page.locator('#codexGrid .ctile').count()) >= 20 && (await page.locator('#codexGrid .ctile:not(.unseen)').count()) >= 1, 'codex lists all powers, the taken one known');
   await page.locator('#codexGrid .ctile:not(.unseen)').first().click();
   ok((await page.textContent('#codexDesc')).length > 5, 'codex shows what a power does');
@@ -253,6 +255,10 @@ try {
     }); });
   await page.waitForTimeout(2200);
   await shot('15-zone-power');
+  await page.evaluate(async () => { const g = await import('/src/game.js'); const r = window.__dopamin.run; r.t = Math.max(r.t, 40); g.startEvent(r, 'meteors'); });
+  await page.waitForTimeout(1300);
+  ok(await page.evaluate(() => window.__dopamin.run.hazards.some((h) => h.type === 'meteor')), 'meteor shower');
+  await shot('15b-meteors');
   await page.evaluate(() => { const r = window.__dopamin.run, q = r.pickups.find((x) => x.id === 'double'); r.player.x = r.player.tx = q.x; r.player.y = r.player.ty = q.y; });
   await page.waitForTimeout(300);
   ok(await page.evaluate(() => window.__dopamin.run.buffs.double > 0), 'power-up taken');
