@@ -58,6 +58,8 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
   recompute(run);
   run.bossT = mode === 'rush' ? TUNE.rushFirst : TUNE.bossFirst / run.mods.bossRate;
   if (mode === 'rush') { run.evT = Infinity; run.zoneT = Infinity; }
+  // the training (content/tutorial.js) sends everything itself: nothing comes on its own, no levels
+  if (mode === 'tutorial') { run.evT = run.zoneT = run.bossT = run.powT = run.hzT = Infinity; run.xpNext = Infinity; run.missions = []; }
   run.player.shield = run.mods.shieldMax;
   run.player.lives = run.mods.lives;
   if (!demo) for (let i = 0; i < 6; i++) addSpark(run, run.rng.range(40, W - 40), run.rng.range(H * 0.3, H * 0.85), false);
@@ -302,6 +304,7 @@ export function dash(run) {
   const p = run.player;
   if (run.over || run.pendingLevels > 0 || run.dashCd > 0 || run.demo || run.mods.noDash) return false;
   run.dashCd = run.mods.dashCd;
+  run.dashes = (run.dashes || 0) + 1;
   p.dashT = TUNE.dashTime;
   p.dashGrace = TUNE.dashTime + TUNE.dashGrace;
   emit(run, 'dash');

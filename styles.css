@@ -207,3 +207,12 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 .ocurve .legend { display: flex; justify-content: center; gap: 14px; font-size: 11px; font-weight: 700; }
 .ocurve .you { color: #ff3d8b; } .ocurve .rec { color: #7df9ff; }
 .ocurve .you::before { content: '━ '; } .ocurve .rec::before { content: '┅ '; }
+/* the training's coach card, under the HUD */
+.coach { position: fixed; left: 50%; transform: translateX(-50%); top: calc(118px + env(safe-area-inset-top)); width: min(360px, 92vw); z-index: 6;
+  background: rgba(29, 18, 56, 0.92); border: 1px solid #7df9ff55; border-radius: 14px; padding: 9px 12px; display: flex; flex-direction: column; gap: 6px;
+  font-size: 14px; font-weight: 700; color: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4); pointer-events: none; }
+.coach .ctop { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #7df9ff; }
+.coach .ctop span { color: var(--gold); }
+.coach .ctop button { margin-left: auto; pointer-events: auto; font-size: 12px; padding: 4px 10px; }
+.coach .cbar { height: 6px; }
+.coach .cbar i { background: linear-gradient(90deg, #7df9ff, #50ffc8); transition: width 0.2s; }

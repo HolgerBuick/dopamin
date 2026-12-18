@@ -5,7 +5,7 @@ statistics, mutators, legendary perk synergies, calm effects option, record chas
 the chest, the fourth boss (Weaver), zones, power-ups, bouncer and orbiter hazards,
 sharing with QR code and challenge links, player levels with ranks and level looks, the power codex, the boss rush, the fifth boss (Prism) and three
 more mutators, final bursts, the weekly challenge, the score curve after a run, mines, snakes, the minefield event,
-satellite / time field / lucky powers with three legendaries.
+satellite / time field / lucky powers with three legendaries, the training for new players, a language switch.
 
 - **More bosses** with new patterns; a weekly boss rush with the same order for everybody.
 - **More mutators:** gold rain, mirror controls, giant hazards.

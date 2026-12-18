@@ -27,6 +27,9 @@ the same world for everybody and a score to reach – pays a full chest. Besides
 how your core bursts at the end (**final burst**: shatter, confetti, black hole …), and after each run a **score
 curve** shows where you were ahead of or behind your record.
 
+New players start with a short **training** (move, sparks, close calls, dash, overdrive) that can be replayed or
+skipped; the language (German/English) can be switched in the game.
+
 **Share** it from the title or after a run: QR code, the phone's share sheet, WhatsApp, Telegram, e-mail, SMS or a
 picture of your result. A shared result is a **challenge link** – your friend sees your score and tries to beat it
 (for the daily run in the very same world).

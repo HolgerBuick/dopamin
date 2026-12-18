@@ -811,3 +811,35 @@ test('new powers: time field slows what is near, satellites smash, jackpot showe
   assert.ok(j.sparks.filter((s) => s.gold).length + j.goldGot >= 6, 'gold rain (some are caught at once)');
   for (const id of ['slowfield', 'lucky', 'orbit', 'sentinel', 'stasis', 'jackpot']) assert.ok(en.perks[id] && de.perks[id], id);
 });
+
+test('the training: step by step, nothing to lose, finished by doing what each step asks', async () => {
+  const { TUTORIAL, createTutorial, tutorialStep, tutorialProgress } = await import('../src/content/tutorial.js');
+  const { addSpark, dash } = await import('../src/game.js');
+  const run = createRun({ seed: 3, mode: 'tutorial' });
+  const st = createTutorial(run), add = (x, y) => addSpark(run, x, y, false);
+  const frame = () => { step(run, 1 / 60); return tutorialStep(run, st, 1 / 60, add); };
+  frame();
+  assert.equal(TUTORIAL[st.i].id, 'move');
+  const p = run.player;
+  for (let i = 0; i < 120 && st.i === 0; i++) { p.tx = i % 2 ? 60 : 330; frame(); }
+  assert.equal(TUTORIAL[st.i].id, 'sparks');
+  for (let i = 0; i < 2000 && st.i === 1; i++) { const s = run.sparks[0]; if (s) { p.tx = s.x; p.ty = s.y; } frame(); }
+  assert.equal(TUTORIAL[st.i].id, 'near', 'sparks collected');
+  p.tx = 195; p.ty = 500;
+  for (let i = 0; i < 60 * 30 && st.i === 2; i++) frame();
+  assert.equal(TUTORIAL[st.i].id, 'dash', 'standing still gives close calls');
+  for (let i = 0; i < 60 * 20 && st.i === 3; i++) { if (i % 90 === 0) { run.dashCd = 0; dash(run); } frame(); }
+  assert.equal(TUTORIAL[st.i].id, 'od');
+  let done = false;
+  for (let i = 0; i < 60 * 60 && !done; i++) { const h = run.hazards.find((x) => x.kind === 'body'); if (h && run.od > 0) { p.tx = h.x; p.ty = h.y; } else { p.tx = 195; p.ty = 500; } done = frame() === 'done'; }
+  assert.ok(done, 'overdrive smashes finish it');
+  assert.ok(!run.over && run.player.lives >= 50, 'never lost');
+  assert.equal(run.level, 1, 'no level-ups in the training');
+  assert.equal(run.bossN, 0); assert.equal(run.zone, 0);
+  assert.equal(tutorialProgress(run, st), 0);
+  for (const s of TUTORIAL) assert.ok(en.tut[s.id] && de.tut[s.id], s.id);
+  const mem = { data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } };
+  assert.equal(loadSave(mem).tutorial, false, 'a new player gets the training');
+  mem.setItem('dopamin.v2', JSON.stringify({ v: 2, runs: 4 }));
+  assert.equal(loadSave(mem).tutorial, true, 'old players do not');
+});

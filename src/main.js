@@ -1,6 +1,6 @@
 // Wires everything together: screens, input, the frame loop, game events → sound/vibration/banners,
 // saving, daily missions, the daily reward, the shop (upgrades + skins) and installing as an app.
-import { createRun, step, rollChoices, pickPerk, reroll, dash } from './game.js';
+import { createRun, step, rollChoices, pickPerk, reroll, dash, addSpark } from './game.js';
 import { createRenderer } from './render.js';
 import { createAudio } from './audio.js';
 import { loadSave, writeSave } from './save.js';
@@ -22,8 +22,11 @@ import { qrMatrix, drawQR } from './qr.js';
 import { makeTr } from './i18n.js';
 import { fmt, fmtTime, dayKey, daySeed, prevDay } from './util.js';
 import { burst } from './fx.js';
+import { TUTORIAL, createTutorial, tutorialStep, tutorialProgress } from './content/tutorial.js';
 
-const lang = (navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en';
+// the language: chosen in the game (save.lang) or the phone's
+const save = loadSave();
+const lang = save.lang || ((navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en');
 const tr = makeTr(lang);
 document.documentElement.lang = lang;
 const $ = (id) => document.getElementById(id);
@@ -31,7 +34,6 @@ const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) 
 const show = (id, on) => $(id).classList.toggle('hidden', !on);
 document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = tr(e.dataset.t); });
 
-const save = loadSave();
 const audio = createAudio();
 audio.set({ sound: save.sound, music: save.music });
 const vib = (pattern) => { if (save.vibrate) try { navigator.vibrate?.(pattern); } catch {} };
@@ -91,6 +93,8 @@ function setScreen(name) {
   if (name === 'title') setTimeout(reloadIfIdle, 0);
   for (const s of OVERLAYS) show(s, s === name);
   show('pauseBtn', name === 'play');
+  if (!['play', 'pause'].includes(name)) show('coach', false);
+  else if (tut && !tut.done) show('coach', true);
   if (name !== 'play') show('hint', false);
   if (name === 'title') refreshTitle();
   if (name === 'shop') renderShop();
@@ -122,6 +126,8 @@ function refreshTitle() {
   t('musBtn', save.music, '🎵', 'music');
   t('vibBtn', save.vibrate, '📳', 'vibrate');
   t('calmBtn', save.calm, '🧘', 'calm');
+  $('langBtn').textContent = lang === 'de' ? '🌐 English' : '🌐 Deutsch';
+  $('tutBtn').textContent = `🎓 ${tr('training')}`;
   show('tChestBtn', save.chest >= CHEST_GOAL);
   // a challenge from a friend's link
   show('challenge', !!challenge && !challenge.beaten);
@@ -226,9 +232,12 @@ function startRun(m = 'normal', { challenge: ch = null } = {}) {
   if (m === 'rush' && !save.best.rushBosses) setTimeout(() => { if (run?.mode === 'rush' && screen === 'play') banner(tr('rushHint'), 'cyan'); }, 1300);
   if (run.ghost?.track) setTimeout(() => { if (run?.mode === 'daily' && screen === 'play') banner(tr('ghostHint'), 'cyan'); }, 900);
   run.missionsDone = [];
+  tut = m === 'tutorial' ? createTutorial(run) : null;
+  show('coach', !!tut);
   dying = 0;
   if (save.runs < 3) { show('hint', false); void $('hint').offsetWidth; show('hint', true); setTimeout(() => show('hint', false), 6000); }
   setScreen('play');
+  if (tut) { show('hint', false); return; }
   banner(tr(m === 'daily' ? 'daily' : m === 'rush' ? 'rushGo' : m === 'weekly' ? 'weeklyTitle' : 'go'), m === 'rush' ? 'red' : 'cyan');
 }
 
@@ -746,7 +755,8 @@ $('tShareBtn').onclick = () => openShare('title');
 $('oShareBtn').onclick = () => openShare('over');
 
 // ---------- buttons ----------
-$('playBtn').onclick = () => startRun('normal');
+// a brand-new player starts with the training
+$('playBtn').onclick = () => startRun(save.tutorial ? 'normal' : 'tutorial');
 $('dailyBtn').onclick = () => startRun('daily');
 $('weeklyBtn').onclick = () => startRun('weekly');
 $('rushBtn').onclick = () => {
@@ -853,6 +863,40 @@ function handleEvents(r) {
   r.out.length = 0;
 }
 
+// ---------- the training ----------
+let tut = null;
+function coach() {
+  const s = TUTORIAL[tut.i];
+  if (!s) return;
+  $('coachStep').textContent = `${tut.i + 1}/${TUTORIAL.length}`;
+  $('coachText').textContent = tr('tut.' + s.id);
+  $('coachBar').style.width = `${tutorialProgress(run, tut) * 100}%`;
+}
+function tutorialFrame(dt) {
+  const ev = tutorialStep(run, tut, dt, (x, y) => addSpark(run, x, y, false));
+  if (ev === 'next') { audio.sfx.pick('rare'); vib([20, 30, 20]); banner(tr('tutGood'), 'gold'); burst(run.fx, run.player.x, run.player.y, '255,210,63', 30, 320, 3); }
+  if (ev === 'done') endTutorial(true);
+  else coach();
+}
+function endTutorial(finished) {
+  const first = !save.tutorial;
+  save.tutorial = true;
+  if (finished && first) save.crystals += 50;
+  writeSave(save);
+  show('coach', false);
+  mode = 'normal';
+  if (finished) {
+    audio.sfx.record(); vib([40, 40, 40, 40, 120]);
+    banner(tr(first ? 'tutDoneFirst' : 'tutDone'), 'gold');
+    const p = run.player;
+    burst(run.fx, p.x, p.y, '255,210,63', 60, 420, 4); burst(run.fx, p.x, p.y, '255,61,139', 40, 300, 3);
+    setTimeout(() => { if (run?.mode === 'tutorial') { run = null; tut = null; setScreen('title'); } }, 1600);
+  } else { run = null; tut = null; setScreen('title'); }
+}
+$('coachSkip').onclick = () => { audio.sfx.ui(); endTutorial(false); };
+$('tutBtn').onclick = () => startRun('tutorial');
+$('langBtn').onclick = () => { save.lang = lang === 'de' ? 'en' : 'de'; writeSave(save); location.reload(); };
+
 // ---------- frame loop ----------
 let last = performance.now();
 function frame(now) {
@@ -862,6 +906,7 @@ function frame(now) {
   if (screen === 'play') {
     const n = dt > 0.02 ? 2 : 1; // two smaller steps on slow frames, so fast things don't skip through the player
     for (let i = 0; i < n; i++) step(run, dt / n);
+    if (tut) tutorialFrame(dt);
     handleEvents(run);
     if (run.over) startDying();
     else { checkLiveRecord(); if (run.pendingLevels > 0) openLevelUp(); }
@@ -901,7 +946,7 @@ setScreen('title');
 requestAnimationFrame(frame);
 
 // Hooks for the browser test (tests/e2e.mjs).
-window.__dopamin = { get run() { return run; }, get screen() { return screen; }, save };
+window.__dopamin = { get run() { return run; }, get screen() { return screen; }, get tut() { return tut; }, save };
 
 // ---------- automatic updates ----------
 // An installed app can stay open for days. When it comes back to the foreground (at most every 5 minutes) we

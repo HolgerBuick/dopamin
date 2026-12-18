@@ -20,7 +20,9 @@ export const newSave = () => ({
   xpBacklog: 0,                           // XP for runs played before player levels existed, paid once at start
   ach: [],                                // ids of unlocked achievements (content/achievements.js)
   mutators: [],                           // mutators chosen for the next runs (content/mutators.js)
-  calm: false,                            // fewer flashes and less shaking
+  calm: false,
+  tutorial: false,                        // the training was played or skipped
+  lang: '',                               // '' = the phone's language, else 'de' / 'en'                            // fewer flashes and less shaking
 });
 
 export function loadSave(store = globalThis.localStorage) {
@@ -45,6 +47,7 @@ export function loadSave(store = globalThis.localStorage) {
     seen: Array.isArray(s.seen) ? s.seen : [],
     // players from before player levels get XP for the runs they already played
     xpBacklog: s.plevel == null ? Math.round((s.runs || 0) * 90 + (s.stats?.bosses || 0) * 60) : s.xpBacklog || 0,
+    tutorial: s.tutorial ?? (s.runs || 0) > 0, // players from before the training don't need it
     stats: { ...base.stats, ...s.stats }, ach: Array.isArray(s.ach) ? s.ach : [], mutators: Array.isArray(s.mutators) ? s.mutators : [],
   };
 }

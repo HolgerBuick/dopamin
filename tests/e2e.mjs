@@ -38,8 +38,30 @@ try {
   await page.click('#giftBtn');
   ok((await crystals()) === 10 && !(await visible('gift')), 'daily reward collected');
 
+  // a new player starts with the training: a coach card, step by step, then +50 crystals and the title
   await page.click('#playBtn');
-  ok((await screen()) === 'play', 'run started');
+  ok(await page.evaluate(() => window.__dopamin.run.mode === 'tutorial') && await visible('coach'), 'training for a new player');
+  await page.waitForTimeout(200);
+  ok((await page.textContent('#coachText')).includes('Finger') && (await page.textContent('#coachStep')) === '1/5', 'first step shown');
+  for (let i = 0; i < 30; i++) { await page.mouse.move(i % 2 ? 60 : 330, 400 + (i % 3) * 40); await page.waitForTimeout(30); }
+  await page.waitForTimeout(300);
+  ok((await page.textContent('#coachStep')) === '2/5', 'moving finishes step 1');
+  await page.waitForTimeout(600);
+  await shot('0-training');
+  await page.evaluate(() => { const r = window.__dopamin.run; r.sparksGot += 8; });
+  await page.waitForTimeout(200);
+  await page.evaluate(() => { const r = window.__dopamin.run; r.near += 3; });
+  await page.waitForTimeout(200);
+  ok((await page.textContent('#coachText')).includes('DASH'), 'dash step');
+  await page.evaluate(() => { const r = window.__dopamin.run; r.dashes = (r.dashes || 0) + 2; });
+  await page.waitForTimeout(200);
+  const c0 = await crystals();
+  await page.evaluate(() => { const r = window.__dopamin.run; r.smashed += 4; });
+  await page.waitForTimeout(2200);
+  ok((await screen()) === 'title' && (await crystals()) === c0 + 50, 'training done: +50 crystals, back to the title');
+  ok(await page.evaluate(() => window.__dopamin.save.tutorial && window.__dopamin.save.runs === 0), 'training does not count as a run');
+  await page.click('#playBtn');
+  ok((await screen()) === 'play' && await page.evaluate(() => window.__dopamin.run.mode === 'normal'), 'run started');
   await page.evaluate(() => { window.__dopamin.run.player.lives = 99; window.__dopamin.run.mods.xp = 0; });
   for (let i = 0; i < 40; i++) { await page.mouse.move(195 + Math.cos(i / 4) * 120, 450 + Math.sin(i / 4) * 150); await page.waitForTimeout(40); }
   await page.evaluate(() => {
@@ -332,6 +354,16 @@ try {
   ok(await page.evaluate(() => window.__dopamin.save.best.rushBosses === 1 && window.__dopamin.save.best.rush > 0), 'boss rush record saved');
   await page.click('#oShareBtn');
   ok((await page.textContent('#shareLink')).includes('m=r'), 'boss rush challenge link');
+  // language switch (the page reloads in the other language)
+  await page.goto(`http://localhost:${PORT}/`);
+  await page.waitForTimeout(500);
+  ok((await page.textContent('#langBtn')).includes('English'), 'language button');
+  await page.click('#langBtn');
+  await page.waitForTimeout(800);
+  ok((await page.textContent('#playBtn')) === 'PLAY' && (await page.textContent('#langBtn')).includes('Deutsch'), 'switched to English');
+  await page.click('#langBtn');
+  await page.waitForTimeout(800);
+  ok((await page.textContent('#playBtn')) === 'SPIELEN', 'and back to German');
   ok(errors.length === 0, 'no browser errors ' + JSON.stringify(errors));
   console.log('e2e passed');
 } finally {
