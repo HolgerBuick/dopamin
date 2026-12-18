@@ -106,11 +106,17 @@ try {
 
   await page.click('#pauseBtn');
   ok(await visible('pause'), 'pause');
+  ok((await page.locator('#pPerks button').count()) >= 1, 'pause shows the powers of this run');
+  await page.locator('#pPerks button').first().click();
+  ok((await page.textContent('#pDesc')).includes(':'), 'tapping a power explains it');
+  await shot('5b-pause');
   await page.click('#resumeBtn');
+  ok(await page.evaluate(() => window.__dopamin.save.met.includes('warden') && window.__dopamin.save.met.includes('bullet')), 'boss and its bullets are met');
 
   await kill();
   await page.waitForTimeout(3800);
   ok(await visible('over'), 'game over screen');
+  ok(await visible('oKiller') && (await page.textContent('#oKiller')).includes('Erwischt'), 'the over screen names what got you');
   ok(await visible('oRecord'), 'first run is a record');
   ok((await page.textContent('#oMissions')).includes('Missionen'), 'missions done shown');
   ok((await page.textContent('#oAch')).includes('Erfolge'), 'first trophy shown on the over screen');
@@ -161,6 +167,11 @@ try {
   await shot('9-trophies');
   await page.locator('#codexGrid').scrollIntoViewIfNeeded();
   await shot('9b-codex');
+  ok((await page.locator('#lexGrid .ctile').count()) >= 29 && (await page.locator('#lexGrid .ctile:not(.unseen)').count()) >= 3, 'encounters list what was met');
+  await page.locator('#lexGrid .ctile:not(.unseen)').first().click();
+  ok((await page.textContent('#lexDesc')).includes(':'), 'an encounter has a tip');
+  await page.locator('#lexGrid').scrollIntoViewIfNeeded();
+  await shot('9c-encounters');
   await page.click('#achBack');
 
   // calm effects toggle, and mutators after a few runs
@@ -408,6 +419,11 @@ try {
   // language switch (the page reloads in the other language)
   await page.goto(`http://localhost:${PORT}/`);
   await page.waitForTimeout(500);
+  ok((await page.textContent('#sensBtn')).includes('normal'), 'control button');
+  await page.click('#sensBtn');
+  ok((await page.textContent('#sensBtn')).includes('schnell') && (await page.evaluate(() => window.__dopamin.save.sens)) === 1.8, 'control faster');
+  await page.click('#sensBtn'); await page.click('#sensBtn');
+  ok((await page.evaluate(() => window.__dopamin.save.sens)) === 1.35, 'and round to normal');
   ok((await page.textContent('#langBtn')).includes('English'), 'language button');
   await page.click('#langBtn');
   await page.waitForTimeout(800);

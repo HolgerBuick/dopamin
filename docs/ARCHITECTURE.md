@@ -25,6 +25,7 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 | `src/content/weekly.js` | The weekly challenge: `weekKey()` (ISO week), `weeklyChallenge(week)` → mutators, seed, target |
 | `src/content/tutorial.js` | The training: steps with `start`/`tick`/`progress`/`goal`, driven by `tutorialStep` (run mode `'tutorial'`) |
 | `src/content/streak.js` | The daily reward calendar (7 days, day 7 fills the chest) |
+| `src/content/lexicon.js` | Everything met in runs (hazards, bosses, power-ups) with icon and tip: the first-meeting card, the encounters list on the trophy screen and "what got you" after a run |
 | `src/content/journey.js` | The journey: chapters and stages (`metric`, three `goals`, `only`, `t0`, bosses, mutators), stars and rewards |
 | `src/content/achievements.js` | Lifetime trophies: `stat(save)`, `goal`, `reward`; `unlockAchievements(save)` |
 | `src/qr.js` | QR code generator (byte mode, level M, versions 1–10) and `drawQR` |
@@ -135,6 +136,8 @@ after the daily reward and buying a skin). "Calm effects" (`save.calm`) tones do
 - **a rank:** a row in `RANKS` (+ `ranks.<id>`).
 - **a sound:** a function in `fx` in `audio.js`, called from `handleEvents` in `main.js`.
 - **a text:** both dictionaries in `i18n.js`.
+- **new hazards, bosses and power-ups** also get a row in `LEXICON` (lexicon.js) and `lex.<id>: [name, tip]` texts; a
+  hazard's entry is its `type` (`lexOf`).
 
 Tests: `tests/game.test.js` (rules in node, deterministic via seed) and `tests/e2e.mjs` (browser). The browser
 test reaches into the game through `window.__dopamin` to set up situations quickly.

@@ -21,6 +21,7 @@
 <button id="pauseBtn" class="hidden" aria-label="Pause">❚❚</button>
 <div id="banner"></div>
 <div id="hint" class="hidden" data-t="hint"></div>
+<div id="meet" class="meet hidden"><span id="meetIcon" class="mi"></span><div><b id="meetName"></b><div id="meetTip"></div></div></div>
 <div id="coach" class="coach hidden"><div class="ctop"><b data-t="trainingTitle"></b><span id="coachStep"></span><button id="coachSkip" data-t="tutSkip"></button></div><div id="coachText"></div><div class="cbar"><i id="coachBar"></i></div></div>
 
 <section id="title" class="screen">
@@ -55,7 +56,7 @@
   <button id="tShareBtn" class="sharebtn" data-t="shareBtn"></button>
   <p id="iosHint" class="howto hidden" data-t="iosInstall"></p>
   <p id="howto" class="howto" data-t="howto"></p>
-  <div class="toggles"><button id="sndBtn"></button><button id="musBtn"></button><button id="vibBtn"></button><button id="calmBtn"></button><button id="tutBtn"></button><button id="langBtn"></button></div>
+  <div class="toggles"><button id="sndBtn"></button><button id="musBtn"></button><button id="vibBtn"></button><button id="calmBtn"></button><button id="tutBtn"></button><button id="sensBtn"></button><button id="langBtn"></button></div>
 </section>
 
 <section id="levelup" class="screen hidden">
@@ -67,6 +68,11 @@
 
 <section id="pause" class="screen hidden">
   <h1 data-t="paused"></h1>
+  <div id="pGoal" class="ostage hidden"></div>
+  <div id="pMuts" class="pmuts"></div>
+  <div class="mtitle" data-t="pausePowers"></div>
+  <div id="pPerks" class="pperks"></div>
+  <div id="pDesc" class="howto"></div>
   <button id="resumeBtn" class="big" data-t="resume"></button>
   <button id="quitBtn" data-t="menu"></button>
 </section>
@@ -77,6 +83,7 @@
   <div id="oRecord" class="record hidden" data-t="newRecord"></div>
   <div id="oStage" class="ostage hidden"><div id="oStarRow" class="starrow"></div><div id="oStageTxt"></div></div>
   <dl id="oStats"></dl>
+  <div id="oKiller" class="killer hidden"><b id="oKillerName"></b><div id="oKillerTip"></div></div>
   <div id="oCurveBox" class="ocurve hidden"><canvas id="oCurve" width="600" height="150"></canvas><div class="legend"><span class="you" data-t="curveYou"></span><span class="rec" id="oCurveRec"></span></div></div>
   <div id="oMissions" class="omissions"></div>
   <div id="oAch" class="oach"></div>
@@ -130,6 +137,10 @@
   <div id="codexCount" class="dim"></div>
   <div id="codexGrid" class="codex"></div>
   <div id="codexDesc" class="howto" data-t="codexHint"></div>
+  <h2 data-t="lexTitle"></h2>
+  <div id="lexCount" class="dim"></div>
+  <div id="lexGrid" class="codex"></div>
+  <div id="lexDesc" class="howto" data-t="lexHint"></div>
   <h2 data-t="historyTitle"></h2>
   <div class="history"><canvas id="histCanvas" width="680" height="220"></canvas><div id="histText" class="howto"></div></div>
   <h2 data-t="statsTitle"></h2>

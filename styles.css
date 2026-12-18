@@ -7,6 +7,8 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; t
 
 .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px;
   padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)); text-align: center; overflow: auto; }
+/* a long screen scrolls instead of squeezing its rows into each other */
+.screen > * { flex-shrink: 0; }
 #levelup, #pause, #over, #shop { background: rgba(8, 4, 18, 0.8); }
 #title { background: radial-gradient(circle at 50% 40%, rgba(255, 61, 139, 0.12), rgba(8, 4, 18, 0.55) 70%); }
 #shop { justify-content: flex-start; }
@@ -246,3 +248,23 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 .ostage { display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 800; color: #ffe9a8; text-align: center; }
 .starrow { display: flex; gap: 10px; font-size: 46px; line-height: 1; color: rgba(255, 255, 255, 0.2); }
 .starrow .on { color: #ffd23f; text-shadow: 0 0 18px rgba(255, 210, 63, 0.8); animation: pop 0.45s both; }
+
+/* the first time something shows up in a run: what it is and how to deal with it */
+.meet { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom)); width: min(360px, 92vw);
+  z-index: 6; pointer-events: none; display: flex; gap: 10px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 14px;
+  background: rgba(20, 12, 44, 0.88); border: 1px solid #7df9ff66; box-shadow: 0 0 20px rgba(125, 249, 255, 0.25); font-size: 13px; animation: meetIn 0.35s; }
+@keyframes meetIn { from { opacity: 0; transform: translate(-50%, 30px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.meet .mi { font-size: 30px; }
+.meet b { color: #7df9ff; font-size: 14px; }
+.meet b em { font-style: normal; color: var(--gold); margin-right: 6px; }
+/* what got you, on the over screen */
+.killer { width: min(340px, 100%); font-size: 13px; color: var(--dim); background: rgba(255, 40, 80, 0.1); border: 1px solid #ff4d6d44;
+  border-radius: 12px; padding: 8px 12px; }
+.killer b { color: #ff8da1; }
+/* the pause screen: mutators and the powers of this run */
+.pmuts { font-size: 22px; letter-spacing: 4px; }
+.pperks { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: min(360px, 100%); }
+.pperks button { font-size: 20px; padding: 6px 10px; border-radius: 12px; }
+.pperks button small { font-size: 11px; color: var(--gold); margin-left: 2px; }
+.pperks button.legendary { border-color: var(--gold); }
+.ctile.hazard { border-color: #ff4d6d55; } .ctile.boss { border-color: #c070ff77; } .ctile.power { border-color: #ffd23f66; }

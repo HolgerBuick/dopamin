@@ -6,6 +6,7 @@ import { createAudio } from './audio.js';
 import { loadSave, writeSave, HISTORY } from './save.js';
 import { META, metaCost, canBuyMeta, buyMeta } from './content/meta.js';
 import { PERK_BY_ID } from './content/perks.js';
+import { LEXICON, LEX_BY_ID, lexOf, NO_HINT } from './content/lexicon.js';
 import { dailyMissions } from './content/missions.js';
 import { SKINS, SKIN_BY_ID } from './content/skins.js';
 import { MUTATORS, UNLOCK_RUNS, mutatorBonus } from './content/mutators.js';
@@ -32,6 +33,8 @@ const lang = save.lang || ((navigator.language || 'en').toLowerCase().startsWith
 const tr = makeTr(lang);
 document.documentElement.lang = lang;
 const $ = (id) => document.getElementById(id);
+// touch control: how far the figure moves for a finger movement (a choice on the title screen)
+const SENS_LEVELS = [{ id: 'slow', v: 1 }, { id: 'normal', v: 1.35 }, { id: 'fast', v: 1.8 }];
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const show = (id, on) => $(id).classList.toggle('hidden', !on);
 document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = tr(e.dataset.t); });
@@ -98,7 +101,8 @@ function setScreen(name) {
   show('pauseBtn', name === 'play');
   if (!['play', 'pause'].includes(name)) show('coach', false);
   else if (tut && !tut.done) show('coach', true);
-  if (name !== 'play') show('hint', false);
+  if (name !== 'play') { show('hint', false); show('meet', false); }
+  if (name === 'pause') renderPause();
   if (name === 'title') refreshTitle();
   if (name === 'shop') renderShop();
   if (name === 'ach') renderAchievements();
@@ -131,6 +135,7 @@ function refreshTitle() {
   t('musBtn', save.music, '🎵', 'music');
   t('vibBtn', save.vibrate, '📳', 'vibrate');
   t('calmBtn', save.calm, '🧘', 'calm');
+  $('sensBtn').textContent = `🎮 ${tr('sens')}: ${tr('sensLv.' + (SENS_LEVELS.find((x) => x.v === save.sens)?.id || 'normal'))}`;
   $('langBtn').textContent = lang === 'de' ? '🌐 English' : '🌐 Deutsch';
   $('tutBtn').textContent = `🎓 ${tr('training')}`;
   show('tChestBtn', save.chest >= CHEST_GOAL);
@@ -390,6 +395,13 @@ function showOver() {
   if (r.zone > 1) rows.push(['zone', `${r.zone} · ${tr('zones.' + zoneOf(r.zone - 1).id)}`]);
   if (r.bossKills) rows.push(['bossKills', r.bossKills]);
   if (r.bounties) rows.push(['bounties', r.bounties]);
+  // what got you, with a tip how to deal with it next time
+  show('oKiller', !!r.killer);
+  if (r.killer) {
+    const lx = LEX_BY_ID[r.killer];
+    $('oKillerName').textContent = lx ? tr('killedBy', { name: `${lx.icon} ${tr(`lex.${r.killer}.0`)}` }) : tr('killedEscape');
+    $('oKillerTip').textContent = lx ? tr(`lex.${r.killer}.1`) : '';
+  }
   if (r.bonus) rows.push(['bonus', `+${Math.round(r.bonus * 100)} %`]);
   for (const [k, v] of rows) dl.append(el('dt', null, tr(k)), el('dd', null, String(v)));
   const done = run.missionsDone;
@@ -747,6 +759,16 @@ function renderAchievements() {
     t.onclick = () => { $('codexDesc').textContent = known ? `${p.icon} ${tr(`perks.${p.id}.0`)}: ${tr(`perks.${p.id}.1`)}` : tr('codexHint'); audio.sfx.ui(); };
     grid.append(t);
   }
+  // the encounters: hazards, bosses and power-ups met so far
+  const lg = $('lexGrid');
+  lg.textContent = '';
+  $('lexCount').textContent = tr('lexCount', { n: LEXICON.filter((x) => met.has(x.id)).length, m: LEXICON.length });
+  for (const x of LEXICON) {
+    const known = met.has(x.id), t = el('div', `ctile ${x.kind}${known ? '' : ' unseen'}`);
+    t.append(el('span', 'i', known ? x.icon : '❔'), el('span', null, known ? tr(`lex.${x.id}.0`) : '???'));
+    t.onclick = () => { $('lexDesc').textContent = known ? `${x.icon} ${tr(`lex.${x.id}.0`)}: ${tr(`lex.${x.id}.1`)}` : tr('lexHint'); audio.sfx.ui(); };
+    lg.append(t);
+  }
   drawHistory();
   const dl = $('statList');
   dl.textContent = '';
@@ -862,7 +884,11 @@ $('vibBtn').onclick = () => { save.vibrate = !save.vibrate; writeSave(save); ref
 // ---------- input ----------
 // Touch: relative drag anywhere (the finger never covers the player); double-tap or a second finger = dash.
 // Mouse: the player follows the pointer, a click dashes. Keys: arrows/WASD, space = dash, P/Esc = pause.
-const SENS = 1.35;
+$('sensBtn').onclick = () => {
+  const i = SENS_LEVELS.findIndex((x) => x.v === save.sens);
+  save.sens = SENS_LEVELS[(i + 1) % SENS_LEVELS.length].v;
+  writeSave(save); refreshTitle(); audio.sfx.ui();
+};
 const canvas = $('c');
 let drag = null, lastDown = { t: 0, x: 0, y: 0 };
 const tryDash = () => { if (screen === 'play' && run) dash(run); };
@@ -884,8 +910,8 @@ canvas.addEventListener('pointermove', (e) => {
   const mirror = run.mods.mirror; // mutator 'mirror': left and right are swapped
   if (e.pointerType === 'mouse') { p.tx = mirror ? run.W - e.clientX : e.clientX; p.ty = e.clientY; return; }
   if (!drag || e.pointerId !== drag.id) return;
-  p.tx += (e.clientX - drag.x) * SENS * (mirror ? -1 : 1);
-  p.ty += (e.clientY - drag.y) * SENS;
+  p.tx += (e.clientX - drag.x) * save.sens * (mirror ? -1 : 1);
+  p.ty += (e.clientY - drag.y) * save.sens;
   drag.x = e.clientX; drag.y = e.clientY;
 });
 const endDrag = (e) => { if (drag && e.pointerId === drag.id) drag = null; };
@@ -907,6 +933,47 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { held.delete(e.key.toLowerCase()); updKeys(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') setScreen('pause'); });
 
+// ---------- first meetings ----------
+// The first time a hazard, boss or power-up shows up, a small card says what it is (one card at a time).
+const met = new Set(save.met), meetQueue = [];
+let meetT = 0;
+function meet(id) {
+  if (!id || !LEX_BY_ID[id] || met.has(id) || !run || run.mode === 'tutorial') return;
+  met.add(id); save.met.push(id); writeSave(save);
+  if (!NO_HINT.includes(id)) meetQueue.push(id);
+}
+function meetHazards(dt) {
+  for (const h of run.hazards) if (!met.has(lexOf(h)) && (h.entered || h.kind !== 'body' || h.arm > 0)) meet(lexOf(h));
+  if ((meetT -= dt) > 0 || !meetQueue.length) { if (meetT <= 0) show('meet', false); return; }
+  const id = meetQueue.shift(), lx = LEX_BY_ID[id];
+  $('meetIcon').textContent = lx.icon;
+  $('meetName').innerHTML = '';
+  $('meetName').append(el('em', null, tr('newThing')), tr(`lex.${id}.0`));
+  $('meetTip').textContent = tr(`lex.${id}.1`);
+  show('meet', false); void $('meet').offsetWidth; show('meet', true);
+  meetT = 3.4;
+}
+
+// The pause screen: the stage goal, the mutators and every power taken in this run (tap one for what it does).
+function renderPause() {
+  if (!run) return;
+  const sg = run.stage;
+  show('pGoal', !!sg);
+  if (sg) $('pGoal').textContent = `${tr('stageN', { n: sg.id })} · ${starStr(run.stars)} · ${goalText(sg, Math.min(2, run.stars))}`;
+  $('pMuts').textContent = run.mutators.map((id) => MUTATORS.find((x) => x.id === id).icon).join(' ');
+  const box = $('pPerks');
+  box.textContent = '';
+  $('pDesc').textContent = '';
+  const ids = Object.keys(run.perks);
+  if (!ids.length) $('pDesc').textContent = tr('pauseNone');
+  for (const id of ids) {
+    const def = PERK_BY_ID[id], b = el('button', def.rarity, def.icon);
+    if (run.perks[id] > 1) b.append(el('small', null, '×' + run.perks[id]));
+    b.onclick = () => { $('pDesc').textContent = `${def.icon} ${tr(`perks.${id}.0`)}: ${tr(`perks.${id}.1`)}`; audio.sfx.ui(); };
+    box.append(b);
+  }
+}
+
 // ---------- game events → sound, vibration, banners ----------
 function handleEvents(r) {
   for (const e of r.out) {
@@ -927,11 +994,12 @@ function handleEvents(r) {
       case 'bountyGone': audio.sfx.comboLost(); banner(tr('bountyGone')); break;
       case 'timeUp': audio.sfx.milestone(); vib([60, 40, 120]); banner(tr('timeUp'), 'cyan'); break;
       case 'boss':
-        audio.sfx.bossIn(); vib([80, 60, 80, 60, 200]);
+        audio.sfx.bossIn(); vib([80, 60, 80, 60, 200]); meet(e.id);
         banner(tr('bossIn', { name: tr('bosses.' + e.id) }), 'red');
         setTimeout(() => { if (run?.boss && screen === 'play') banner(tr('bossHint'), 'cyan'); }, 1500);
         break;
       case 'bossHit': audio.sfx.bossHit(); vib(40); break;
+      case 'powerSpawn': audio.sfx.powerSpawn(); meet(e.id); break;
       case 'bossCharge': audio.sfx.dash(); vib(60); break;
       case 'bossDown': audio.sfx.bossDown(); vib([60, 40, 60, 40, 60, 40, 250]); banner(tr('bossDown'), 'gold'); break;
       case 'bossGone': audio.sfx.comboLost(); banner(tr(run.mode === 'rush' ? 'bossGoneRush' : 'bossGone'), run.mode === 'rush' ? 'red' : ''); break;
@@ -942,7 +1010,6 @@ function handleEvents(r) {
       case 'mission': missionDone(e.mission); break;
       case 'zone': audio.sfx.zone(); vib([50, 40, 50, 40, 150]); banner(tr('zoneIn', { n: e.zone + 1, name: tr('zones.' + e.id) }), 'cyan'); break;
       case 'power': audio.sfx.power(); vib([20, 30, 40]); banner(tr('powerups.' + e.id), 'gold'); break;
-      case 'powerSpawn': audio.sfx.powerSpawn(); break;
       case 'powerEnd': audio.sfx.odEnd(); break;
       case 'warn': if (time - warnAt > 0.15) { warnAt = time; audio.sfx.warn(); } break;
       case 'laser': audio.sfx.laser(); break;
@@ -1026,6 +1093,7 @@ function frame(now) {
     const n = dt > 0.02 ? 2 : 1; // two smaller steps on slow frames, so fast things don't skip through the player
     for (let i = 0; i < n; i++) step(run, dt / n);
     if (tut) tutorialFrame(dt);
+    else meetHazards(dt);
     handleEvents(run);
     if (run.over) startDying();
     else { checkLiveRecord(); if (run.pendingLevels > 0) openLevelUp(); }
@@ -1072,7 +1140,7 @@ window.__dopamin = { get run() { return run; }, get screen() { return screen; },
 // fetch the game's files fresh and compare them with what was loaded; if they differ the page reloads - at
 // once on the title screen, otherwise as soon as the player is back there (never in the middle of a run).
 const APP_FILES = ['index.html', 'styles.css', ...['audio', 'config', 'fx', 'game', 'i18n', 'main', 'qr', 'render', 'rng', 'save', 'share', 'util'].map((n) => `src/${n}.js`),
-  ...['achievements', 'bosses', 'events', 'hazards', 'meta', 'missions', 'mutators', 'perks', 'skins', 'trails', 'chest', 'zones', 'powerups', 'ranks', 'deaths', 'weekly', 'streak', 'journey'].map((n) => `src/content/${n}.js`)];
+  ...['achievements', 'bosses', 'events', 'hazards', 'meta', 'missions', 'mutators', 'perks', 'skins', 'trails', 'chest', 'zones', 'powerups', 'ranks', 'deaths', 'weekly', 'streak', 'journey', 'lexicon'].map((n) => `src/content/${n}.js`)];
 let baseline = null, updatePending = false, lastCheck = 0;
 async function fingerprint() {
   const parts = await Promise.all(APP_FILES.map((f) => fetch(f, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''))));

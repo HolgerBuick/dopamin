@@ -17,6 +17,8 @@ export const newSave = () => ({
   chest: 0,                               // crystals towards the next chest (content/chest.js)
   plevel: 1, pxp: 0,                      // player level and XP towards the next (content/ranks.js)
   seen: [],                               // perks ever taken (the codex)
+  met: [],                                // hazards, bosses and power-ups met (content/lexicon.js)
+  sens: 1.35,                             // touch control: how far the figure moves per finger movement
   stats: { near: 0, sparks: 0, gold: 0, smashed: 0, bosses: 0, dashNear: 0, od: 0, time: 0, missions: 0, legend: 0, mutantBest: 0, chests: 0, ghosts: 0, powerups: 0, shares: 0, weeklies: 0, revives: 0, bounties: 0 },
   xpBacklog: 0,                           // XP for runs played before player levels existed, paid once at start
   ach: [],                                // ids of unlocked achievements (content/achievements.js)
@@ -48,6 +50,7 @@ export function loadSave(store = globalThis.localStorage) {
     deaths: Array.isArray(s.deaths) && s.deaths.length ? s.deaths : base.deaths,
     weekly: { ...base.weekly, ...s.weekly },
     seen: Array.isArray(s.seen) ? s.seen : [],
+    met: Array.isArray(s.met) ? s.met : [],
     // players from before player levels get XP for the runs they already played
     xpBacklog: s.plevel == null ? Math.round((s.runs || 0) * 90 + (s.stats?.bosses || 0) * 60) : s.xpBacklog || 0,
     journey: { stars: { ...s.journey?.stars }, chapters: Array.isArray(s.journey?.chapters) ? s.journey.chapters : [] },

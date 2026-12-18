@@ -10,6 +10,7 @@ import { MUTATOR_BY_ID, mutatorBonus } from './content/mutators.js';
 import { META } from './content/meta.js';
 import { zoneOf } from './content/zones.js';
 import { DEATH_BY_ID } from './content/deaths.js';
+import { lexOf } from './content/lexicon.js';
 import { starsOf } from './content/journey.js';
 import { POWERUPS, POWER_BY_ID } from './content/powerups.js';
 import { makeRng } from './rng.js';
@@ -286,7 +287,7 @@ export function spawnPickup(run, id) {
   do { x = rng.range(40, run.W - 40); y = rng.range(150, run.H - 70); } while (Math.hypot(x - p.x, y - p.y) < 130 && ++tries < 10);
   const q = { id: def.id, x, y, life: TUNE.powerLife, max: TUNE.powerLife, born: 0 };
   run.pickups.push(q);
-  emit(run, 'powerSpawn');
+  emit(run, 'powerSpawn', { id: def.id });
   return q;
 }
 
@@ -504,6 +505,7 @@ function contact(run, h) {
   if (run.od > 0) { if (h.kind === 'body') smash(run, h); return; }
   if (p.inv > 0) return;
   if (h.kind === 'body') { h.dead = true; burst(fx, h.x, h.y, '255,55,85', 20, 300, 3); }
+  run.lastHit = lexOf(h); // shown on the over screen when it was the last hit
   hurtPlayer(run);
 }
 
@@ -624,6 +626,7 @@ function makeResult(run) {
     mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), crystals: crystalsFor(run), mode: run.mode, revived: run.revived,
     pace: [...run.pace, Math.round(run.score)], track: run.track, zone: run.zone + 1, powerups: run.powerGot,
     stars: run.stars || 0, won: !!run.won, bounties: run.bounties, timeUp: !!run.timeUp,
+    killer: run.won || run.timeUp ? null : run.lastHit || null,
   };
 }
 
@@ -710,7 +713,7 @@ function updateBoss(run, b, dt) {
   if (b.life <= 0) {
     b.phase = 'leave';
     emit(run, 'bossGone');
-    if (run.mode === 'rush' && !run.over) { p.inv = 0; hurtPlayer(run); } // in the rush an escape costs a shield or a life
+    if (run.mode === 'rush' && !run.over) { p.inv = 0; run.lastHit = 'escape'; hurtPlayer(run); } // in the rush an escape costs a shield or a life
     return;
   }
   b.patT -= dt;
@@ -724,7 +727,7 @@ function updateBoss(run, b, dt) {
   if (d - b.r - p.r >= 0 || run.over) return;
   const attacking = run.od > 0 || p.dashGrace > 0;
   if (attacking && b.inv <= 0) bossHurt(run, b, run.od > 0 ? 2 : 1);
-  else if (!attacking && p.inv <= 0 && !(run.buffs.ghost > 0)) hurtPlayer(run);
+  else if (!attacking && p.inv <= 0 && !(run.buffs.ghost > 0)) { run.lastHit = b.def.id; hurtPlayer(run); }
   if (run.over) return;
   const push = b.r + p.r + 26;
   p.x = clamp(b.x + (dx / d) * push, 12, run.W - 12);
