@@ -209,5 +209,8 @@ export function createAudio() {
     return last < 0 ? 0 : Math.max(0, 1 - (now - last) * 5);
   }
 
-  return { init, set, sfx, music, pulse };
+  // the app went to the background (or came back): no sound from a hidden app
+  function idle(hidden) { if (ac) { if (hidden) ac.suspend(); else ac.resume(); } }
+
+  return { init, set, sfx, music, pulse, idle };
 }

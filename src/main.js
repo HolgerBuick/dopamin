@@ -50,6 +50,7 @@ const sz = () => renderer.size();
 let screen = 'title', run = null, demo = createRun({ ...sz(), demo: true });
 let dying = 0, choices = [], warnAt = 0, time = 0, mode = 'normal', shopTab = 'up';
 const keys = { x: 0, y: 0 };
+let bannerT, backArmed = false; // the banner's timer; our own history entry for the back button (armBack)
 
 addEventListener('resize', () => {
   renderer.resize();
@@ -107,6 +108,9 @@ function setScreen(name) {
   if (name === 'shop') renderShop();
   if (name === 'ach') renderAchievements();
   if (name === 'journey') renderJourney();
+  // a banner of the run ("Mission done!", "Nice!") must not stay over a card or menu
+  if (name !== 'play') { clearTimeout(bannerT); $('banner').className = ''; }
+  armBack();
 }
 
 // ---------- install as an app ----------
@@ -225,7 +229,6 @@ function renderWeekly() {
   $('weekly').classList.toggle('done', save.weekly.done);
 }
 
-let bannerT;
 function banner(txt, tone = '') {
   const b = $('banner');
   b.textContent = txt;
@@ -964,13 +967,34 @@ const updKeys = () => {
 };
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
-  if (k === 'escape' || k === 'p') togglePause();
+  if (k === 'p') togglePause();
+  else if (k === 'escape') goBack();
   else if (k === ' ' || k === 'shift') { e.preventDefault(); tryDash(); }
   else if (k === 'enter' && (screen === 'title' || screen === 'over')) startRun(mode);
   held.add(k); updKeys();
 });
 addEventListener('keyup', (e) => { held.delete(e.key.toLowerCase()); updKeys(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') setScreen('pause'); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && screen === 'play') setScreen('pause');
+  audio.idle(document.hidden);
+});
+
+// One "back" for the phone's back button or gesture and for Escape: pause a run, close the open screen.
+// Returns false on the title screen (there the back button may close the app).
+function goBack() {
+  if (screen === 'play') { togglePause(); return true; }
+  const btn = { shop: 'shopBack', ach: 'achBack', journey: 'jBack', share: 'shareBack', chest: 'chestBack', over: 'menuBtn' }[screen]; // paused stays paused
+  if (btn && !$(btn).classList.contains('hidden')) $(btn).click();
+  return screen !== 'title' || btn != null;
+}
+// The installed app closes on "back" when there is no history: keep one entry of our own while away from the
+// title screen, and turn "back" into goBack().
+function armBack() { if (!backArmed && screen !== 'title') { try { history.pushState({ dopamin: 1 }, ''); backArmed = true; } catch {} } }
+addEventListener('popstate', () => {
+  backArmed = false;
+  if (!goBack()) { history.back(); return; } // on the title: go on closing
+  armBack();
+});
 
 // The last five seconds of a run with a time limit tick (and buzz a little).
 function countdown() {

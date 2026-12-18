@@ -24,7 +24,7 @@ export const newSave = () => ({
   xpBacklog: 0,                           // XP for runs played before player levels existed, paid once at start
   ach: [],                                // ids of unlocked achievements (content/achievements.js)
   mutators: [],                           // mutators chosen for the next runs (content/mutators.js)
-  calm: false,
+  calm: !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches, // fewer flashes when the phone asks for less motion
   journey: { stars: {}, chapters: [] },  // stars per stage id ('1-3'), chapters finished (content/journey.js)
   history: [],                            // the last runs: { s: score, m: mode, t: seconds, d: day } (newest last)
   tutorial: false,                        // the training was played or skipped

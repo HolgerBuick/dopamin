@@ -238,8 +238,8 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 .gday.now small { color: #2a1300; }
 /* the journey: the button on the title, chapter tabs, the stage grid, stars after a stage */
 .modes .journeybtn { grid-column: span 2; background: linear-gradient(135deg, rgba(255, 210, 63, 0.22), rgba(122, 31, 255, 0.3)); border-color: #ffd23f66; font-size: 16px; }
-#jTabs { flex-wrap: wrap; justify-content: center; }
-#jTabs button { font-size: 13px; padding: 8px 12px; }
+#jTabs { flex-wrap: wrap; justify-content: center; gap: 5px; }
+#jTabs button { font-size: 13px; padding: 8px 9px; }
 .jgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: min(360px, 100%); }
 .jtile { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 4px; border-radius: 14px; position: relative; }
 .jtile b { font-size: 18px; }

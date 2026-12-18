@@ -448,6 +448,22 @@ try {
   // language switch (the page reloads in the other language)
   await page.goto(`http://localhost:${PORT}/`);
   await page.waitForTimeout(500);
+  // the phone's back button: pauses a run, closes a screen
+  await page.click('#playBtn');
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { window.__dopamin.run.player.lives = 99; });
+  await page.goBack(); // a choice card stays open (the start power)
+  await page.waitForTimeout(300);
+  ok((await screen()) === 'levelup', 'back does not skip a choice');
+  await pickCards();
+  await page.goBack();
+  await page.waitForTimeout(300);
+  ok((await screen()) === 'pause', 'back pauses the run');
+  await page.click('#quitBtn');
+  await page.click('#shopBtn');
+  await page.goBack();
+  await page.waitForTimeout(300);
+  ok((await screen()) === 'title', 'back closes the shop');
   ok((await page.textContent('#sensBtn')).includes('normal'), 'control button');
   await page.click('#sensBtn');
   ok((await page.textContent('#sensBtn')).includes('schnell') && (await page.evaluate(() => window.__dopamin.save.sens)) === 1.8, 'control faster');

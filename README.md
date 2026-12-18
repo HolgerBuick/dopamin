@@ -48,9 +48,11 @@ picture of your result. A shared result is a **challenge link** – your friend 
 
 - Play: GitHub Pages serves the `main` branch as it is – no build step, no server.
 - Install: Android/Chrome shows "📲 App installieren" on the title screen; iPhone: Share → Add to Home Screen.
+  The phone's back button pauses a run and closes screens; in the background the app is silent.
 - Locally: `npm start` → http://localhost:3000
 - Tests: `npm test` · `npm run test:e2e` (phone-sized browser, needs Playwright)
-- Code map and recipes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · ideas: [docs/IDEAS.md](docs/IDEAS.md)
+- Code map and recipes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · ideas: [docs/IDEAS.md](docs/IDEAS.md) ·
+  economy: [docs/ECONOMY.md](docs/ECONOMY.md)
 
 Pictures and sounds are made in code; the app icons are drawn by `tools/make-icons.mjs`.
 `node tools/bot.js` lets a simple computer player try every journey stage (for checking the targets).

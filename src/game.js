@@ -827,7 +827,7 @@ function bossDown(run, b) {
   run.bossT = nextBossIn(run);
   emit(run, 'bossDown', { pts });
   // boss rush: every beaten boss gives a free power
-  if (run.mode === 'rush') { run.bossPerks++; run.pendingLevels++; emit(run, 'bossPerk'); }
+  if (run.mode === 'rush') { if (perksLeft(run)) { run.bossPerks++; run.pendingLevels++; } else maxedBonus(run); emit(run, 'bossPerk'); }
 }
 
 export function addSpark(run, x, y, gold) {
@@ -873,9 +873,19 @@ function collect(run, s) {
     run.xp -= run.xpNext;
     run.level++;
     run.xpNext = xpFor(run.level);
-    run.pendingLevels++;
+    if (perksLeft(run)) run.pendingLevels++;
+    else maxedBonus(run); // every power is taken: points instead of an empty choice
     emit(run, 'levelup', { level: run.level });
   }
+}
+
+// Is there still a power to choose? (rollChoices would offer nothing when every power is at its maximum)
+export const perksLeft = (run) => PERKS.some((p) => (run.perks[p.id] || 0) < p.max && (p.rarity !== 'legendary' || p.needs.every((id) => run.perks[id])));
+function maxedBonus(run) {
+  const p = run.player, pts = Math.round(500 * run.level * run.mods.value);
+  run.score += pts;
+  if (p.shield < run.mods.shieldMax) p.shield++;
+  text(run.fx, p.x, p.y - 40, '+' + pts, '#ffd23f', 26);
 }
 
 // Three different perks for a level-up; rarer ones get likelier with the meta upgrade 'luck'.

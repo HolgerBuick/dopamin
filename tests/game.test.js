@@ -1252,3 +1252,17 @@ test('the Eclipse blinks: marks a spot away from the player, appears there with 
   for (let i = 0; i < 150; i++) step(run, 1 / 60);
   assert.equal(b.blink, null);
 });
+
+test('with every power taken a level-up pays points instead of an empty choice', async () => {
+  const { perksLeft } = await import('../src/game.js');
+  const run = quietRun();
+  for (const p of PERKS) run.perks[p.id] = p.max;
+  recompute(run);
+  assert.equal(perksLeft(run), false);
+  const s0 = run.score;
+  run.xp = run.xpNext * 1.5;
+  const { addSpark } = await import('../src/game.js');
+  addSpark(run, run.player.x, run.player.y, false);
+  for (let i = 0; i < 3; i++) step(run, 1 / 60);
+  assert.ok(run.level >= 2 && run.pendingLevels === 0 && run.score > s0 + 500, 'no stuck level-up, points instead');
+});
