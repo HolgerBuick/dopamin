@@ -883,3 +883,31 @@ test('the last runs are kept (30 at most)', () => {
   assert.equal(s.history.length, 30); assert.equal(s.history[29].s, 39);
   assert.deepEqual(newSave().history, []);
 });
+
+test('new upgrades: a free start power, the phoenix rises once, dash training; the daily calendar', async () => {
+  const { buyMeta, META_BY_ID } = await import('../src/content/meta.js');
+  const { STREAK, streakDay, giftFor } = await import('../src/content/streak.js');
+  const run = createRun({ seed: 2, meta: { starter: 1, phoenix: 1, dash: 2 } });
+  assert.equal(run.pendingLevels, 1, 'a power to pick at once');
+  assert.ok(Math.abs(run.mods.dashCd - 2.4 * 0.84) < 1e-9);
+  assert.ok(pickPerk(run, rollChoices(run)[0]));
+  assert.equal(run.startPicks, 0); assert.equal(run.level, 1);
+  run.sparks = []; run.hzT = run.evT = 1e9;
+  const p = run.player; p.lives = 1; p.shield = 0; p.inv = 0;
+  run.hazards = [{ kind: 'body', type: 'drifter', x: p.x, y: p.y, vx: 0, vy: 0, r: 20, ttl: 5 }];
+  tick(run, 0.2);
+  assert.ok(!run.over && p.lives === 1 && run.revived === 1, 'risen again');
+  assert.ok(run.out.some((e) => e.type === 'revive'));
+  tick(run, 3);
+  p.inv = 0;
+  run.hazards = [{ kind: 'body', type: 'drifter', x: p.x, y: p.y, vx: 0, vy: 0, r: 20, ttl: 5 }];
+  tick(run, 0.2);
+  assert.ok(run.over && run.result.revived === 1, 'only once');
+  assert.equal(createRun({ meta: { starter: 1 }, mode: 'tutorial' }).pendingLevels, 0, 'not in the training');
+  const s = newSave(); s.crystals = 5000;
+  for (const id of ['starter', 'phoenix', 'dash']) { assert.ok(buyMeta(s, id), id); assert.ok(en.meta[id] && de.meta[id]); }
+  assert.ok(!buyMeta(s, 'phoenix'), 'phoenix only once');
+  assert.deepEqual([1, 6, 7, 8, 14, 15].map(streakDay), [1, 6, 7, 1, 7, 1]);
+  assert.ok(giftFor(7).chest && !giftFor(6).chest && giftFor(8).c === STREAK[0].c);
+  assert.ok(META_BY_ID.phoenix.max === 1);
+});

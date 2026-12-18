@@ -9,6 +9,10 @@ export const META = [
   { id: 'reroll', icon: '🎲', base: 100, growth: 2.5, max: 3, mod: () => {} },
   { id: 'power', icon: '🔋', base: 70, growth: 1.8, max: 5, mod: (m, l) => { m.powerTime *= 1 + 0.15 * l; m.powerRate *= 1 + 0.12 * l; } },
   { id: 'heart', icon: '❤️', base: 400, growth: 1, max: 1, mod: (m, l) => { m.lives += l; } },
+  { id: 'dash', icon: '💨', base: 90, growth: 1.8, max: 4, mod: (m, l) => { m.dashCd *= 1 - 0.08 * l; } },
+  // read by game.js: a free power at the start of every run / one revival per run
+  { id: 'starter', icon: '🎁', base: 300, growth: 1, max: 1, mod: () => {} },
+  { id: 'phoenix', icon: '🔥', base: 700, growth: 1, max: 1, mod: () => {} },
 ];
 
 export const META_BY_ID = Object.fromEntries(META.map((u) => [u.id, u]));

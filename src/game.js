@@ -48,6 +48,8 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
     pace: [0], paceT: TUNE.paceStep, track: [], trackT: 0,
     zone: 0, zoneT: TUNE.zoneEvery, zoneStart: -10, pickups: [], powT: TUNE.powerFirst, buffs: {}, powerGot: 0,
     xp: 0, level: 1, xpNext: xpFor(1), pendingLevels: 0, rerolls: meta.reroll || 0,
+    // meta 'starter': a free power right at the start; meta 'phoenix': one revival
+    startPicks: demo ? 0 : meta.starter || 0, revives: demo ? 0 : meta.phoenix || 0, revived: 0,
     adren: 0, od: 0, slow: 0, hitstop: 0, intensity: 1, speedF: 1,
     perks: {}, mods: null, keys: { x: 0, y: 0 },
     hazards: [], sparks: [], queue: [], out: [], fx: newFx(),
@@ -56,10 +58,11 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
     player: { x: W / 2, y: H * 0.62, tx: W / 2, ty: H * 0.62, r: TUNE.playerR, inv: 0, shield: 0, lives: 1, trail: [], dir: { x: 0, y: -1 }, dashT: 0, dashGrace: 0 },
   };
   recompute(run);
+  run.pendingLevels = run.startPicks;
   run.bossT = mode === 'rush' ? TUNE.rushFirst : TUNE.bossFirst / run.mods.bossRate;
   if (mode === 'rush') { run.evT = Infinity; run.zoneT = Infinity; }
   // the training (content/tutorial.js) sends everything itself: nothing comes on its own, no levels
-  if (mode === 'tutorial') { run.evT = run.zoneT = run.bossT = run.powT = run.hzT = Infinity; run.xpNext = Infinity; run.missions = []; }
+  if (mode === 'tutorial') { run.pendingLevels = run.startPicks = run.revives = 0; run.evT = run.zoneT = run.bossT = run.powT = run.hzT = Infinity; run.xpNext = Infinity; run.missions = []; }
   run.player.shield = run.mods.shieldMax;
   run.player.lives = run.mods.lives;
   if (!demo) for (let i = 0; i < 6; i++) addSpark(run, run.rng.range(40, W - 40), run.rng.range(H * 0.3, H * 0.85), false);
@@ -479,6 +482,7 @@ function hurtPlayer(run) {
   } else {
     p.lives--;
     run.combo = 0; run.lastMs = 0;
+    if (p.lives <= 0 && run.revives > 0) { revive(run); return; }
     if (p.lives <= 0) { die(run); return; }
     p.inv = 2;
     emit(run, 'hit');
@@ -518,6 +522,22 @@ function nova(run) {
   emit(run, 'nova');
 }
 
+// meta 'phoenix': instead of dying, the player rises again once – with a blast and a moment of safety
+function revive(run) {
+  const p = run.player;
+  run.revives--; run.revived++;
+  p.lives = 1; p.inv = 2.5;
+  nova(run);
+  for (const h of run.hazards) if (h.kind !== 'body') h.dead = true;
+  burst(run.fx, p.x, p.y, '255,150,40', 70, 480, 4);
+  burst(run.fx, p.x, p.y, '255,230,120', 40, 300, 3);
+  fxRing(run.fx, p.x, p.y, '255,150,40', 320, 0.9, 14);
+  flash(run.fx, '255,150,40', 0.8);
+  run.fx.shake = 24;
+  run.hitstop = 0.25;
+  emit(run, 'revive');
+}
+
 function die(run) {
   const p = run.player;
   run.over = true;
@@ -525,7 +545,7 @@ function die(run) {
   run.result = {
     score: run.score, time: run.t, level: run.level, maxCombo: run.maxCombo, near: run.near, smashed: run.smashed, bossKills: run.bossKills,
     sparks: run.sparksGot, gold: run.goldGot, dashNear: run.dashNear, od: run.odCount, legend: run.legendTaken,
-    mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), crystals: crystalsFor(run), mode: run.mode,
+    mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), crystals: crystalsFor(run), mode: run.mode, revived: run.revived,
     pace: [...run.pace, Math.round(run.score)], track: run.track, zone: run.zone + 1, powerups: run.powerGot,
   };
   // the look of the death is the player's choice (run.death, run.skin set by main.js)
@@ -692,7 +712,8 @@ export function pickPerk(run, id) {
   if (!def || (run.perks[id] || 0) >= def.max || run.pendingLevels <= 0) return false;
   run.perks[id] = (run.perks[id] || 0) + 1;
   if (def.rarity === 'legendary') run.legendTaken++;
-  if (run.bossPerks > 0) run.bossPerks--; // a boss rush reward is used first
+  if (run.startPicks > 0) run.startPicks--; // the free start power first,
+  else if (run.bossPerks > 0) run.bossPerks--; // then a boss rush reward
   recompute(run);
   def.gain?.(run);
   run.pendingLevels--;

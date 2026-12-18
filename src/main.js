@@ -22,6 +22,7 @@ import { qrMatrix, drawQR } from './qr.js';
 import { makeTr } from './i18n.js';
 import { fmt, fmtTime, dayKey, daySeed, prevDay } from './util.js';
 import { burst } from './fx.js';
+import { STREAK, streakDay, giftFor } from './content/streak.js';
 import { TUTORIAL, createTutorial, tutorialStep, tutorialProgress } from './content/tutorial.js';
 
 // the language: chosen in the game (save.lang) or the phone's
@@ -58,15 +59,16 @@ function todaysMissions() {
   return save.missions.list;
 }
 // 10 crystals on day 1, 20 on day 2 … up to 70 from day 7 on; a missed day starts again at 1.
-const giftFor = (n) => 10 * Math.min(n, 7);
+
 function giftReady() { return save.streak.last !== dayKey(); }
 function nextStreak() { return save.streak.last === prevDay(dayKey()) ? save.streak.n + 1 : 1; }
 $('giftBtn').onclick = () => {
   if (!giftReady()) return;
   audio.init();
-  const n = nextStreak(), c = giftFor(n);
+  const n = nextStreak(), g = giftFor(n);
   save.streak = { last: dayKey(), n };
-  save.crystals += c;
+  save.crystals += g.c;
+  if (g.chest) save.chest += CHEST_GOAL; // day 7: the chest is full
   writeSave(save);
   audio.sfx.record();
   vib([30, 40, 30, 40, 80]);
@@ -144,7 +146,16 @@ function refreshTitle() {
   if (giftReady()) {
     const n = nextStreak();
     $('giftText').textContent = tr('gift', { n });
-    $('giftBtn').textContent = tr('giftClaim', { c: giftFor(n) });
+    const g = giftFor(n);
+    $('giftBtn').textContent = tr(g.chest ? 'giftClaimChest' : 'giftClaim', { c: g.c });
+    // the week as a calendar: collected days, today, the days to come (day 7: the chest)
+    const cal = $('giftCal'), today = streakDay(n);
+    cal.textContent = '';
+    STREAK.forEach((x, i) => {
+      const d = i + 1, cell = el('div', `gday${d < today ? ' done' : d === today ? ' now' : ''}`);
+      cell.append(el('small', null, tr('giftDay', { n: d })), el('b', null, d < today ? '✓' : x.chest ? '🎁' : `${x.c}`));
+      cal.append(cell);
+    });
   }
   // missions
   const list = $('missionList');
@@ -249,8 +260,8 @@ function togglePause() {
 // ---------- level-up ----------
 function openLevelUp() {
   choices = rollChoices(run);
-  // a boss rush reward first, then the level-ups
-  $('luTitle').textContent = run.bossPerks > 0 ? tr('bossPerk') : tr('levelUp', { n: run.level - run.pendingLevels + 1 });
+  // the free start power first, then a boss rush reward, then the level-ups
+  $('luTitle').textContent = run.startPicks > 0 ? tr('startPerk') : run.bossPerks > 0 ? tr('bossPerk') : tr('levelUp', { n: run.level - run.pendingLevels + 1 });
   renderCards();
   setScreen('levelup');
 }
@@ -330,6 +341,7 @@ function startDying() {
   st.dashNear += r.dashNear; st.od += r.od; st.time += r.time; st.legend += r.legend;
   st.mutantBest = Math.max(st.mutantBest, r.mutators);
   st.powerups += r.powerups;
+  st.revives += r.revived;
   save.best.zone = Math.max(save.best.zone, r.zone);
   r.xp = runXp(r);
   r.lv = addXp(save, r.xp);
@@ -849,6 +861,7 @@ function handleEvents(r) {
       case 'bossDown': audio.sfx.bossDown(); vib([60, 40, 60, 40, 60, 40, 250]); banner(tr('bossDown'), 'gold'); break;
       case 'bossGone': audio.sfx.comboLost(); banner(tr(run.mode === 'rush' ? 'bossGoneRush' : 'bossGone'), run.mode === 'rush' ? 'red' : ''); break;
       case 'bossPerk': audio.sfx.levelUp(); break;
+      case 'revive': audio.sfx.bossDown(); vib([60, 40, 60, 40, 200]); banner(tr('revive'), 'gold'); break;
       case 'mission': missionDone(e.mission); break;
       case 'zone': audio.sfx.zone(); vib([50, 40, 50, 40, 150]); banner(tr('zoneIn', { n: e.zone + 1, name: tr('zones.' + e.id) }), 'cyan'); break;
       case 'power': audio.sfx.power(); vib([20, 30, 40]); banner(tr('powerups.' + e.id), 'gold'); break;
@@ -982,7 +995,7 @@ window.__dopamin = { get run() { return run; }, get screen() { return screen; },
 // fetch the game's files fresh and compare them with what was loaded; if they differ the page reloads - at
 // once on the title screen, otherwise as soon as the player is back there (never in the middle of a run).
 const APP_FILES = ['index.html', 'styles.css', ...['audio', 'config', 'fx', 'game', 'i18n', 'main', 'qr', 'render', 'rng', 'save', 'share', 'util'].map((n) => `src/${n}.js`),
-  ...['achievements', 'bosses', 'events', 'hazards', 'meta', 'missions', 'mutators', 'perks', 'skins', 'trails', 'chest', 'zones', 'powerups', 'ranks', 'deaths', 'weekly'].map((n) => `src/content/${n}.js`)];
+  ...['achievements', 'bosses', 'events', 'hazards', 'meta', 'missions', 'mutators', 'perks', 'skins', 'trails', 'chest', 'zones', 'powerups', 'ranks', 'deaths', 'weekly', 'streak'].map((n) => `src/content/${n}.js`)];
 let baseline = null, updatePending = false, lastCheck = 0;
 async function fingerprint() {
   const parts = await Promise.all(APP_FILES.map((f) => fetch(f, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''))));

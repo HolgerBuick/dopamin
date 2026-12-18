@@ -34,6 +34,7 @@ try {
   ok((await page.textContent('#playBtn')) === 'SPIELEN', 'German texts');
   ok((await page.locator('#missionList li').count()) === 3, 'three daily missions');
   ok(await visible('gift'), 'daily reward offered');
+  ok((await page.locator('#giftCal .gday').count()) === 7 && (await page.locator('#giftCal .gday.now').count()) === 1, 'week calendar with today');
   await shot('1-title');
   await page.click('#giftBtn');
   ok((await crystals()) === 10 && !(await visible('gift')), 'daily reward collected');
@@ -360,6 +361,22 @@ try {
   ok(await page.evaluate(() => window.__dopamin.save.best.rushBosses === 1 && window.__dopamin.save.best.rush > 0), 'boss rush record saved');
   await page.click('#oShareBtn');
   ok((await page.textContent('#shareLink')).includes('m=r'), 'boss rush challenge link');
+  // phoenix and start power from the shop's upgrades
+  await page.goto(`http://localhost:${PORT}/`);
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { const s = window.__dopamin.save; s.meta.phoenix = 1; s.meta.starter = 1; });
+  await page.click('#playBtn');
+  await page.waitForTimeout(400);
+  ok(await visible('levelup') && (await page.textContent('#luTitle')).includes('STARTKRAFT'), 'start power picked first');
+  await pickCards();
+  await kill();
+  await page.waitForTimeout(400);
+  ok((await screen()) === 'play' && (await page.textContent('#banner')).includes('PHÖNIX'), 'phoenix rises');
+  await shot('24-phoenix');
+  await page.waitForTimeout(2800);
+  await kill();
+  await page.waitForTimeout(3800);
+  ok(await visible('over') && await page.evaluate(() => window.__dopamin.save.stats.revives === 1), 'then the run ends, revival counted');
   // language switch (the page reloads in the other language)
   await page.goto(`http://localhost:${PORT}/`);
   await page.waitForTimeout(500);

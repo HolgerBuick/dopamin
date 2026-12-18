@@ -327,6 +327,11 @@ export function createRenderer(canvas, tr, probe) {
     if (!run.demo && run.od > 0) { edge = COL.od; a = 0.35 + 0.15 * Math.sin(time * 12); }
     else if (!run.demo && p.inv > 0 && p.shield === 0 && !run.over) { edge = '255,30,60'; a = Math.min(0.6, p.inv * 0.35); }
     else if (!run.demo && run.slow > 0) { edge = COL.player; a = 0.25; }
+    // the last life and no shield: a slow red heartbeat at the edges (softer in calm mode)
+    else if (!run.demo && !run.over && p.lives === 1 && p.shield === 0 && run.mode !== 'tutorial' && run.t > 3) {
+      const beat = Math.pow(Math.max(0, Math.sin(time * 4.2)), 6);
+      edge = '255,30,60'; a = (calm ? 0.08 : 0.14) + beat * (calm ? 0.08 : 0.2);
+    }
     if (edge) {
       const gr = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
       gr.addColorStop(0, `rgba(${edge},0)`); gr.addColorStop(1, `rgba(${edge},${a})`);

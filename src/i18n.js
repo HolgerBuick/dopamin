@@ -36,7 +36,8 @@ export const en = {
   },
   missionsTitle: 'Daily missions', missionDone: '✅ MISSION COMPLETE!', missionsNew: 'New missions tomorrow',
   missionsRun: 'Missions done',
-  gift: '🔥 Day {n} in a row', giftClaim: 'Collect +{c} 💎', giftThanks: 'Come back tomorrow for more!',
+  gift: '🔥 Day {n} in a row', giftClaim: 'Collect +{c} 💎', giftClaimChest: '+{c} 💎 + 🎁', giftDay: 'Day {n}',
+  startPerk: 'START POWER – PICK ONE!', revive: '🔥 PHOENIX – SECOND CHANCE!', giftThanks: 'Come back tomorrow for more!',
   bossIn: '⚠️ BOSS: {name}', bossDown: 'BOSS DEFEATED!', bossGone: 'The boss escaped …', bossHint: 'Dash or overdrive into it!',
   bossKills: 'Bosses',
   select: 'Use', active: 'Active',
@@ -73,7 +74,7 @@ export const en = {
   calm: 'Calm effects', mutTitle: 'Mutators – harder, more 💎', mutBonus: '+{n}%', mutLocked: 'Mutators unlock after {n} runs',
   bonus: 'Mutator bonus',
   stats: { runs: 'Runs', time: 'Time played', near: 'Close calls', sparks: 'Sparks', gold: 'Golden sparks', smashed: 'Smashed',
-    bosses: 'Bosses beaten', dashNear: 'Dash dodges', od: 'Overdrives', missions: 'Missions', legend: 'Legendary powers', chests: 'Chests opened', powerups: 'Power-ups', zone: 'Best zone', plevel: 'Player level', rush: 'Boss rush record (bosses)', weeklies: 'Weekly challenges' },
+    bosses: 'Bosses beaten', dashNear: 'Dash dodges', od: 'Overdrives', missions: 'Missions', legend: 'Legendary powers', chests: 'Chests opened', powerups: 'Power-ups', zone: 'Best zone', plevel: 'Player level', rush: 'Boss rush record (bosses)', weeklies: 'Weekly challenges', revives: 'Phoenix revivals' },
   mutators: {
     turbo: ['Turbo', 'Everything is 30% faster'], horde: ['Horde', '40% more hazards'],
     glass: ['Glass cannon', 'One life, no shields – but ×1.5 points'], dark: ['Darkness', 'You only see what is close to you'],
@@ -94,6 +95,7 @@ export const en = {
     chest5: ['Treasure hunter', 'Open {n} chests'], trails3: ['Leaving marks', 'Own {n} trails'], ghost: ['Ghostbuster', 'Beat your own ghost in the daily run'],
     zone3: ['Explorer', 'Reach zone {n}'], zone5: ['Into the void', 'Reach zone {n}'], power50: ['Powered up', 'Collect {n} power-ups'], share1: ['Spread the word', 'Share the game'],
     rank10: ['Silver', 'Reach player level {n}'], rank30: ['Diamond', 'Reach player level {n}'], codex: ['Collector', 'Discover all {n} normal powers'],
+    revive: ['Phoenix', 'Rise again with the Phoenix upgrade'],
     weekly1: ['Week one', 'Finish a weekly challenge'], weekly4: ['Every week', 'Finish {n} weekly challenges'],
     rush3: ['Gladiator', 'Beat {n} bosses in one boss rush'], rush5: ['Prism breaker', 'Beat {n} bosses in one boss rush'],
   },
@@ -138,6 +140,9 @@ export const en = {
     reroll: ['Reroll', 'Reroll the power choice once per run'],
     heart: ['Extra heart', 'Start every run with an extra life'],
     power: ['Battery', 'Power-ups last 15% longer and come 12% more often'],
+    dash: ['Dash training', 'Your dash recharges 8% faster'],
+    starter: ['Start power', 'Pick a free power at the start of every run'],
+    phoenix: ['Phoenix', 'Once per run: rise again instead of dying'],
   },
 };
 
@@ -178,7 +183,8 @@ export const de = {
   },
   missionsTitle: 'Tägliche Missionen', missionDone: '✅ MISSION ERFÜLLT!', missionsNew: 'Morgen gibt es neue Missionen',
   missionsRun: 'Missionen erfüllt',
-  gift: '🔥 Tag {n} in Folge', giftClaim: '+{c} 💎 abholen', giftThanks: 'Komm morgen wieder für mehr!',
+  gift: '🔥 Tag {n} in Folge', giftClaim: '+{c} 💎 abholen', giftClaimChest: '+{c} 💎 + 🎁', giftDay: 'Tag {n}',
+  startPerk: 'STARTKRAFT – WÄHLE EINE!', revive: '🔥 PHÖNIX – ZWEITE CHANCE!', giftThanks: 'Komm morgen wieder für mehr!',
   bossIn: '⚠️ BOSS: {name}', bossDown: 'BOSS BESIEGT!', bossGone: 'Der Boss ist entkommen …', bossHint: 'Dash oder Overdrive hinein!',
   bossKills: 'Bosse',
   select: 'Wählen', active: 'Aktiv',
@@ -215,7 +221,7 @@ export const de = {
   calm: 'Ruhige Effekte', mutTitle: 'Mutatoren – härter, mehr 💎', mutBonus: '+{n} %', mutLocked: 'Mutatoren nach {n} Runden',
   bonus: 'Mutator-Bonus',
   stats: { runs: 'Runden', time: 'Spielzeit', near: 'Knappe Ausweicher', sparks: 'Funken', gold: 'Goldene Funken', smashed: 'Zerschmettert',
-    bosses: 'Besiegte Bosse', dashNear: 'Dash-Ausweicher', od: 'Overdrives', missions: 'Missionen', legend: 'Legendäre Kräfte', chests: 'Geöffnete Truhen', powerups: 'Power-ups', zone: 'Beste Zone', plevel: 'Spielerstufe', rush: 'Boss-Ansturm-Rekord (Bosse)', weeklies: 'Wochen-Challenges' },
+    bosses: 'Besiegte Bosse', dashNear: 'Dash-Ausweicher', od: 'Overdrives', missions: 'Missionen', legend: 'Legendäre Kräfte', chests: 'Geöffnete Truhen', powerups: 'Power-ups', zone: 'Beste Zone', plevel: 'Spielerstufe', rush: 'Boss-Ansturm-Rekord (Bosse)', weeklies: 'Wochen-Challenges', revives: 'Phönix-Auferstehungen' },
   mutators: {
     turbo: ['Turbo', 'Alles ist 30 % schneller'], horde: ['Horde', '40 % mehr Gefahren'],
     glass: ['Glaskanone', 'Ein Leben, keine Schilde – aber ×1,5 Punkte'], dark: ['Finsternis', 'Du siehst nur, was nah bei dir ist'],
@@ -236,6 +242,7 @@ export const de = {
     chest5: ['Schatzjäger', 'Öffne {n} Truhen'], trails3: ['Spurenleger', 'Besitze {n} Spuren'], ghost: ['Geisterjäger', 'Schlag deinen eigenen Geist in der Tagesrunde'],
     zone3: ['Entdecker', 'Erreiche Zone {n}'], zone5: ['Ab in die Leere', 'Erreiche Zone {n}'], power50: ['Aufgeladen', 'Sammle {n} Power-ups'], share1: ['Weitersagen', 'Teile das Spiel'],
     rank10: ['Silber', 'Erreiche Spielerstufe {n}'], rank30: ['Diamant', 'Erreiche Spielerstufe {n}'], codex: ['Sammler', 'Entdecke alle {n} normalen Kräfte'],
+    revive: ['Phönix', 'Steh mit dem Phönix-Upgrade wieder auf'],
     weekly1: ['Erste Woche', 'Schaffe eine Wochen-Challenge'], weekly4: ['Jede Woche', 'Schaffe {n} Wochen-Challenges'],
     rush3: ['Gladiator', 'Besiege {n} Bosse in einem Boss-Ansturm'], rush5: ['Prismenbrecher', 'Besiege {n} Bosse in einem Boss-Ansturm'],
   },
@@ -280,6 +287,9 @@ export const de = {
     reroll: ['Neu würfeln', 'Kräfte-Auswahl einmal pro Runde neu würfeln'],
     heart: ['Extraherz', 'Jede Runde mit einem Extraleben beginnen'],
     power: ['Akku', 'Power-ups halten 15 % länger und kommen 12 % öfter'],
+    dash: ['Dash-Training', 'Dein Dash lädt 8 % schneller'],
+    starter: ['Startkraft', 'Wähle zu Beginn jeder Runde eine Kraft gratis'],
+    phoenix: ['Phönix', 'Einmal pro Runde: Statt zu sterben, stehst du wieder auf'],
   },
 };
 

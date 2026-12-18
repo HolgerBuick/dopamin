@@ -24,6 +24,7 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 | `src/content/deaths.js` | Final bursts (death effects): `play(fx, x, y, color)` per look |
 | `src/content/weekly.js` | The weekly challenge: `weekKey()` (ISO week), `weeklyChallenge(week)` → mutators, seed, target |
 | `src/content/tutorial.js` | The training: steps with `start`/`tick`/`progress`/`goal`, driven by `tutorialStep` (run mode `'tutorial'`) |
+| `src/content/streak.js` | The daily reward calendar (7 days, day 7 fills the chest) |
 | `src/content/achievements.js` | Lifetime trophies: `stat(save)`, `goal`, `reward`; `unlockAchievements(save)` |
 | `src/qr.js` | QR code generator (byte mode, level M, versions 1–10) and `drawQR` |
 | `src/share.js` | Challenge links (`challengeLink` / `parseChallenge`) and the share picture (`drawCard`) |
