@@ -50,6 +50,25 @@ export function orbiter(run, rng) {
   return [0, Math.PI].map((off) => body(cx, cy, 0, 0, 11, { orbit: { cx, cy, vx: ((tx - cx) / d) * sp, vy: ((ty - cy) / d) * sp, R, w, a: a + off }, ttl: 22 }));
 }
 
+// A mine appears somewhere away from the player, blinks for `fuse` seconds, then bursts into a shock wave of
+// radius `blast` (game.js). Touching it hurts; in overdrive it can be smashed before it goes off.
+export function mine(run, rng) {
+  const { W, H, player: p } = run;
+  let x, y, tries = 0;
+  do { x = rng.range(40, W - 40); y = rng.range(130, H - 50); } while (Math.hypot(x - p.x, y - p.y) < 140 && ++tries < 12);
+  return body(x, y, 0, 0, 10, { fuse: 2.4, maxFuse: 2.4, blast: 105, entered: true, ttl: 5 });
+}
+
+// A snake: segments that follow one line across the screen, wiggling one after another.
+export function snake(run, rng) {
+  const { W, H } = run, dir = rng.pick([1, -1]), n = 7, gap = 24, sp = 125 * run.speedF;
+  const x0 = dir > 0 ? -30 : W + 30, y0 = rng.range(H * 0.25, H * 0.75);
+  const vy = rng.range(-0.25, 0.25) * sp, vx = dir * Math.sqrt(sp * sp - vy * vy), px = -vy / sp, py = vx / sp;
+  return Array.from({ length: n }, (_, i) => body(x0 - dir * i * gap, y0, vx, vy, i ? 9 : 12, {
+    snake: { bx: x0 - dir * i * gap, by: y0, vx, vy, px, py, t: 0, amp: 38, f: 3.6, ph: i * 0.55 }, head: i === 0, ttl: 22,
+  }));
+}
+
 export const HAZARDS = [
   { id: 'drifter', from: 0, weight: 3, demo: true,
     spawn: (run, rng) => fromEdge(run, rng, { r: rng.range(11, 18), speed: rng.range(110, 180) * run.speedF, aim: 0.55 }) },
@@ -62,6 +81,8 @@ export const HAZARDS = [
     spawn: (run, rng) => ({ ...fromEdge(run, rng, { r: 13, speed: rng.range(170, 220) * run.speedF, aim: 0.6 }), bounces: 3, ttl: 14 }) },
   // two balls circling a centre that drifts across the screen (a builder may return several hazards)
   { id: 'orbiter', from: 80, weight: 0.6, spawn: orbiter },
+  { id: 'mine', from: 55, weight: 0.6, spawn: mine },
+  { id: 'snake', from: 95, weight: 0.45, spawn: snake },
   { id: 'giant', from: 60, weight: 0.5,
     spawn: (run, rng) => fromEdge(run, rng, { r: 34, speed: 90 * run.speedF, aim: 0.8 }) },
 ];

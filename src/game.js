@@ -137,12 +137,35 @@ export function step(run, dt) {
     if (run.queue[i].at <= run.t) run.queue.splice(i, 1)[0].fn(run);
   }
 
-  for (const h of run.hazards) updateHazard(run, h, wdt);
+  // perk 'slowfield': moving things near the player are slowed down
+  for (const h of run.hazards) {
+    const slowed = m.fieldSlow && h.kind === 'body' && Math.hypot(h.x - p.x, h.y - p.y) < m.fieldR;
+    updateHazard(run, h, slowed ? wdt * (1 - m.fieldSlow) : wdt);
+  }
+  if (m.orbits) updateOrbs(run, dt);
   run.hazards = run.hazards.filter((h) => !h.dead);
   if (run.boss) updateBoss(run, run.boss, wdt);
   for (const s of run.sparks) updateSpark(run, s, dt, wdt);
   run.sparks = run.sparks.filter((s) => !s.dead);
   checkMissions(run);
+}
+
+// perk 'orbit': satellites circle the player and smash what they touch, then recharge for a moment
+function updateOrbs(run, dt) {
+  const p = run.player, n = run.mods.orbits;
+  if (run.orbs?.length !== n) run.orbs = Array.from({ length: n }, () => ({ x: p.x, y: p.y, cd: 0 }));
+  run.orbA = (run.orbA || 0) + dt * 3.4;
+  run.orbs.forEach((o, k) => {
+    const a = run.orbA + (k * Math.PI * 2) / n;
+    o.x = p.x + Math.cos(a) * 48; o.y = p.y + Math.sin(a) * 48;
+    if (o.cd > 0) { o.cd -= dt; return; }
+    const h = run.hazards.find((x) => !x.dead && x.kind === 'body' && Math.hypot(x.x - o.x, x.y - o.y) < x.r + 7);
+    if (!h) return;
+    h.nearDone = true;
+    smash(run, h);
+    o.cd = run.mods.orbitCd;
+    run.orbSmashed = (run.orbSmashed || 0) + 1;
+  });
 }
 
 function record(run) {
@@ -242,6 +265,7 @@ function takePower(run, q) {
   if (def.time) run.buffs[def.id] = def.time * run.mods.powerTime;
   else if (def.id === 'bubble') { p.shield++; fxRing(run.fx, p.x, p.y, '125,249,255', 60, 0.5, 6); }
   else if (def.id === 'bomb') nova(run);
+  if (run.mods.jackpot) for (let i = 0; i < 6; i++) addSpark(run, q.x + run.rng.range(-70, 70), q.y + run.rng.range(-70, 70), true);
   burst(run.fx, q.x, q.y, def.color, 34, 360, 4);
   fxRing(run.fx, q.x, q.y, def.color, 110, 0.5, 8);
   flash(run.fx, def.color, 0.25);
@@ -296,6 +320,17 @@ function updateHazard(run, h, dt) {
   const p = run.player;
   let gap; // distance between the edges; below 0 means touching
   if (h.kind === 'body') {
+    // a mine: when its fuse is out it bursts into a shock wave
+    if (h.fuse != null) {
+      h.fuse -= dt;
+      if (h.fuse <= 0) {
+        h.dead = true;
+        finishClose(run, h);
+        addHazard(run, { kind: 'ring', type: 'ring', x: h.x, y: h.y, t: 0, warn: 0, R: 8, maxR: h.blast, speed: 420, w: 14 });
+        burst(run.fx, h.x, h.y, '255,120,60', 18, 260, 3);
+        return;
+      }
+    }
     if (h.steer) {
       const want = Math.atan2(p.y - h.y, p.x - h.x), cur = Math.atan2(h.vy, h.vx);
       const diff = Math.atan2(Math.sin(want - cur), Math.cos(want - cur));
@@ -313,6 +348,14 @@ function updateHazard(run, h, dt) {
       h.vx = -Math.sin(o.a) * o.w * o.R + o.vx; h.vy = Math.cos(o.a) * o.w * o.R + o.vy;
       if (o.cx > 0 && o.cx < run.W && o.cy > 0 && o.cy < run.H) h.entered = true;
       inside = o.cx > -M && o.cx < run.W + M && o.cy > -M && o.cy < run.H + M;
+    } else if (h.snake) {
+      // snake segment: moves along the snake's line, wiggling a little later than the one in front
+      const s = h.snake;
+      s.bx += s.vx * dt; s.by += s.vy * dt; s.t += dt;
+      const w = Math.sin(s.t * s.f - s.ph) * s.amp;
+      h.x = s.bx + s.px * w; h.y = s.by + s.py * w;
+      inside = h.x > -h.r && h.x < run.W + h.r && h.y > -h.r && h.y < run.H + h.r;
+      if (inside) h.entered = true;
     } else {
       h.x += h.vx * dt; h.y += h.vy * dt;
       // bouncer: turns back at the screen edges while it has bounces left

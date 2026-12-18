@@ -757,3 +757,57 @@ test('weekly challenge: ISO weeks, the same two mutators and target for everybod
   const s = loadSave(mem);
   assert.deepEqual(s.deaths, ['classic']); assert.equal(s.death, 'classic'); assert.equal(s.weekly.done, false); assert.equal(s.stats.weeklies, 0);
 });
+
+test('mines blink, then burst into a shock wave; snakes wiggle across and leave', async () => {
+  const { spawnHazard, startEvent } = await import('../src/game.js');
+  const run = quietRun();
+  run.player.lives = 9;
+  const m = spawnHazard(run, 'mine');
+  assert.ok(Math.hypot(m.x - run.player.x, m.y - run.player.y) >= 140, 'away from the player');
+  tick(run, 2.2);
+  assert.ok(run.hazards.includes(m), 'still blinking');
+  tick(run, 0.4);
+  assert.ok(!run.hazards.includes(m) && run.hazards.some((h) => h.kind === 'ring' && h.x === m.x), 'became a shock wave');
+  const s = quietRun();
+  s.player.x = s.player.tx = 195; s.player.y = s.player.ty = 40; // out of the snake's way
+  const head = spawnHazard(s, 'snake');
+  const segs = s.hazards.filter((h) => h.snake);
+  assert.equal(segs.length, 7); assert.ok(head.head);
+  tick(s, 2);
+  const ys = segs.map((h) => h.y - h.snake.by);
+  assert.ok(Math.max(...ys) - Math.min(...ys) > 20, 'the segments wiggle at different times');
+  tick(s, 6);
+  assert.equal(s.hazards.filter((h) => h.snake).length, 0, 'gone across the screen');
+  const e = quietRun({});
+  e.t = 100;
+  startEvent(e, 'minefield');
+  tick(e, 1.2);
+  assert.equal(e.hazards.filter((h) => h.type === 'mine').length, 5);
+});
+
+test('new powers: time field slows what is near, satellites smash, jackpot showers gold', async () => {
+  const { pickPerk, spawnPickup } = await import('../src/game.js');
+  const go = (run, id) => { run.pendingLevels = 1; assert.ok(pickPerk(run, id), id); };
+  const mk = () => { const r = quietRun(); r.player.lives = 9; const p = r.player; r.hazards.push({ kind: 'body', type: 'drifter', x: p.x + 80, y: p.y, vx: 0, vy: -100, r: 10, ttl: 9, entered: true }); return r; };
+  const a = mk(), b = mk();
+  go(b, 'slowfield');
+  tick(a, 0.5); tick(b, 0.5);
+  assert.ok(Math.abs(b.hazards[0].y - b.player.y) < Math.abs(a.hazards[0].y - a.player.y) * 0.8, 'slower near the player');
+  const o = quietRun();
+  go(o, 'orbit');
+  const p = o.player;
+  o.hazards.push({ kind: 'body', type: 'drifter', x: p.x + 48, y: p.y, vx: 0, vy: 0, r: 10, ttl: 9, entered: true });
+  tick(o, 1);
+  assert.equal(o.smashed, 1, 'the satellite smashed it');
+  assert.equal(o.player.lives, 1, 'and the player is fine');
+  assert.ok(o.orbs[0].cd > 0, 'then it recharges');
+  const j = quietRun();
+  for (const id of ['lucky', 'gold']) go(j, id);
+  go(j, 'jackpot');
+  const q = spawnPickup(j, 'slow');
+  j.player.x = j.player.tx = q.x; j.player.y = j.player.ty = q.y;
+  j.sparks = [];
+  step(j, 1 / 60);
+  assert.ok(j.sparks.filter((s) => s.gold).length + j.goldGot >= 6, 'gold rain (some are caught at once)');
+  for (const id of ['slowfield', 'lucky', 'orbit', 'sentinel', 'stasis', 'jackpot']) assert.ok(en.perks[id] && de.perks[id], id);
+});

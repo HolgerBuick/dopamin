@@ -11,6 +11,7 @@ const COL = {
   player: '125,249,255', od: '255,214,120', spark: '80,255,200', gold: '255,210,63',
   drifter: '255,55,85', swarm: '255,90,90', chaser: '255,140,40', giant: '190,70,255',
   laser: '255,50,80', ring: '255,60,140', fragile: '130,180,255', bullet: '255,90,200', seeker: '60,230,255', bouncer: '255,170,40', orbiter: '255,70,200',
+  mine: '255,120,60', snake: '120,255,110',
 };
 const easeOut = (k) => 1 - (1 - k) * (1 - k);
 const DEFAULT_SKIN = SKINS[0];
@@ -87,6 +88,7 @@ export function createRenderer(canvas, tr, probe) {
     if (run.boss) bossShape(run, run.boss, time);
     if (run.ghost?.track && !run.over) ghost(run, time);
     if (!run.demo) playerShape(run, time);
+    if (!run.demo && !run.over) extras(run, time);
     texts(fx);
     ctx.restore();
 
@@ -150,6 +152,17 @@ export function createRenderer(canvas, tr, probe) {
         ctx.fillStyle = 'rgba(25,0,12,0.6)';
         for (let i = 0; i < (h.bounces || 0); i++) { ctx.beginPath(); ctx.arc((i - 1) * 6, 0, 2.2, 0, TAU); ctx.fill(); }
         ctx.restore();
+      } else if (h.type === 'mine') {
+        // blinks faster as the fuse burns; the dashed circle shows how far the blast reaches
+        const k = 1 - h.fuse / h.maxFuse, on = Math.sin(time * (8 + k * 30)) > 0;
+        ctx.setLineDash([6, 6]); ctx.lineDashOffset = time * 30;
+        circle(h.x, h.y, h.blast, `rgba(${COL.mine},${0.2 + 0.5 * k})`, 2);
+        ctx.setLineDash([]);
+        ctx.fillStyle = on ? '#ffffff' : `rgb(${bodyColor(h, od)})`;
+        spiky(h.x, h.y, h.r * (1 + 0.15 * k), h.spin || 0); ctx.fill();
+      } else if (h.snake) {
+        ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.fill();
+        if (h.head) { ctx.fillStyle = '#10200c'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(h.x + Math.sign(h.snake.vx) * 4, h.y + s * 4, 2.2, 0, TAU); ctx.fill(); } }
       } else {
         if (h.orbit) circle(h.orbit.cx, h.orbit.cy, h.orbit.R, `rgba(${COL.orbiter},0.12)`, 2);
         spiky(h.x, h.y, h.r, h.spin || 0); ctx.fill();
@@ -240,6 +253,21 @@ export function createRenderer(canvas, tr, probe) {
     ctx.setLineDash([4, 4]); circle(q.x, q.y, run.player.r + 2, '#d8d0ff', 2); ctx.setLineDash([]);
     ctx.font = '14px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👻', q.x, q.y - 20);
     ctx.globalAlpha = 1;
+  }
+
+  // perk extras around the player: the slow field and the satellites (bright when ready to smash)
+  function extras(run, time) {
+    const p = run.player, m = run.mods;
+    if (m.fieldSlow) {
+      circle(p.x, p.y, m.fieldR, `rgba(150,220,255,${0.1 + 0.05 * Math.sin(time * 3)})`, 2);
+      ctx.fillStyle = 'rgba(150,220,255,0.04)'; ctx.beginPath(); ctx.arc(p.x, p.y, m.fieldR, 0, TAU); ctx.fill();
+    }
+    for (const o of run.orbs || []) {
+      const ready = o.cd <= 0;
+      ctx.fillStyle = ready ? '#ffffff' : 'rgba(180,200,255,0.35)';
+      ctx.beginPath(); ctx.arc(o.x, o.y, ready ? 6 : 4, 0, TAU); ctx.fill();
+      if (ready) circle(o.x, o.y, 9 + Math.sin(time * 10), 'rgba(125,249,255,0.7)', 2);
+    }
   }
 
   function playerShape(run, time) {

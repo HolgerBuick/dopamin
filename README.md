@@ -15,7 +15,9 @@ and a **legendary** one appears. After a few runs, **mutators** make runs harder
 of your record (▲/▼); in the daily run your best try of the day races along as a ghost. Earned crystals fill a
 **chest** with crystals, skins or trails inside. Every 45 seconds the run enters a new **zone** (new colours, a new
 mix of hazards, the screen swept into points), and **power-ups** (mega magnet, slow motion, double points, extra
-shield, bomb) appear on the field. Every run earns XP for your **player level**: each level pays crystals, every
+shield, bomb) appear on the field. Later in a run **mines** blink and burst into shock waves and **snakes**
+wiggle across the screen; new powers bring a **satellite** that smashes what it touches, a **time field** that
+slows hazards near you and luckier power-ups – each with a legendary upgrade. Every run earns XP for your **player level**: each level pays crystals, every
 fifth a chest, and levels 5, 10, 20 and 30 give looks you cannot buy; ranks go from Rookie to Legend. The **power
 codex** on the trophy screen shows every power you have discovered – new ones are marked on the level-up cards.
 From player level 3 the **boss rush** opens: one boss after another, ending with the Prism and its sweeping

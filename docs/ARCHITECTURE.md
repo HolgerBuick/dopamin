@@ -102,7 +102,8 @@ after the daily reward and buying a skin). "Calm effects" (`save.calm`) tones do
 - **a power (perk):** add a row to `PERKS` (`mod` changes numbers in `run.mods`; new numbers go into `BASE` in
   `config.js` and are read in `game.js`), then `perks.<id>` in both languages in `i18n.js`.
 - **a permanent upgrade:** a row in `META` + `meta.<id>` texts.
-- **a hazard:** a row in `HAZARDS` with `from`/`weight`/`spawn`. Reuse a `kind` (`body`, `laser`, `ring`); a new
+- **a hazard:** a row in `HAZARDS` with `from`/`weight`/`spawn` (see `mine` and `snake` for hazards with their
+  own movement or a fuse). Reuse a `kind` (`body`, `laser`, `ring`); a new
   kind needs movement + gap in `updateHazard` (game.js) and drawing in `hazardGlow`/`hazardShape` (render.js).
   Give it a colour in `COL` (render.js) by its `type`.
 - **an event:** a row in `EVENTS` + `events.<id>` texts. Use `api.later(seconds, fn)` for waves.

@@ -1,4 +1,4 @@
-import { fromEdge, laser, ring } from './hazards.js';
+import { fromEdge, laser, ring, mine } from './hazards.js';
 
 // Every few seconds one event is announced with a banner (text: events.<id> in i18n.js).
 // api.add(hazard), api.spark(x, y, gold), api.later(seconds, fn) – see eventApi in game.js.
@@ -17,6 +17,10 @@ export const EVENTS = [
   } },
   { id: 'rings', from: 45, weight: 0.8, run(run, rng, api) {
     for (let i = 0; i < 3; i++) api.later(i * 0.8, () => api.add({ ...ring(run, rng), type: 'ring' }));
+  } },
+  // mines all around: keep moving between the blasts
+  { id: 'minefield', from: 60, weight: 0.7, run(run, rng, api) {
+    for (let i = 0; i < 5; i++) api.later(i * 0.25, () => api.add({ ...mine(run, rng), type: 'mine' }));
   } },
   // Four lasers box the player in: standing still is safe and every beam is a close call.
   { id: 'cage', from: 70, weight: 0.6, run(run, rng, api) {
