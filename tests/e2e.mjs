@@ -87,6 +87,9 @@ try {
   ok((await screen()) === 'play' && await visible('pickBtn'), 'level-up waits on the ⚡ button, the run goes on');
   await page.locator('#pickBtn').click({ force: true }); // it throbs
   ok(await visible('levelup') && (await page.locator('.card').count()) === 3, 'level-up with three cards');
+  const tA = await page.evaluate(() => window.__dopamin.run.t);
+  await page.waitForTimeout(600);
+  ok((await page.evaluate(() => window.__dopamin.run.t)) === tA, 'the run stands still while the cards are open');
   ok((await page.locator('.card .new').count()) === 3, 'unknown powers are marked NEU');
   await page.waitForTimeout(400);
   await shot('3-levelup');
@@ -494,6 +497,9 @@ try {
   await page.evaluate(() => { window.__dopamin.run.zoneT = 0; });
   await page.waitForTimeout(300);
   ok((await screen()) === 'levelup', 'the next zone is a natural break: the choice opens');
+  const tB = await page.evaluate(() => window.__dopamin.run.t);
+  await page.waitForTimeout(500);
+  ok((await page.evaluate(() => window.__dopamin.run.t)) === tB, 'and the run stands still');
   await pickCards();
   await page.click('#pauseBtn'); await page.click('#quitBtn');
   await page.click('#picksBtn'); await page.click('#picksBtn');

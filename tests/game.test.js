@@ -1295,6 +1295,11 @@ test('deferred picks: level-ups wait without stopping the run; the start power s
   assert.ok(run.t > t0 + 0.4, 'the run goes on');
   assert.equal(dash(run), true, 'and the player can dash');
   assert.ok(pickPerk(run, rollChoices(run)[0]) && run.pendingLevels === 1, 'a pick can be made at any time');
+  run.choosing = true;
+  const t1 = run.t;
+  tick(run, 0.5);
+  assert.equal(run.t, t1, 'while the cards are open the run stands still');
+  run.choosing = false;
   run.startPicks = 1;
   assert.equal(waitsForPick(run), true, 'the start power stops the run');
   const plain = quietRun(); plain.pendingLevels = 1;

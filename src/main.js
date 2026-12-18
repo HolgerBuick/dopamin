@@ -312,8 +312,12 @@ function togglePause() {
 // ---------- level-up ----------
 function openLevelUp() {
   choices = rollChoices(run);
+  // the run stands still while the cards are open (game.js waitsForPick); several waiting powers count 1/2, 2/2 …
+  if (!run.choosing) run.batch = run.pendingLevels;
+  run.choosing = true;
+  const of = run.batch > 1 ? ` · ${run.batch - run.pendingLevels + 1}/${run.batch}` : '';
   // the free start power first, then a boss rush reward, then the level-ups
-  $('luTitle').textContent = run.startPicks > 0 ? tr('startPerk') : run.bossPerks > 0 ? tr('bossPerk') : tr('levelUp', { n: run.level - run.pendingLevels + 1 });
+  $('luTitle').textContent = (run.startPicks > 0 ? tr('startPerk') : run.bossPerks > 0 ? tr('bossPerk') : tr('levelUp', { n: run.level - run.pendingLevels + 1 })) + of;
   renderCards();
   setScreen('levelup');
 }
@@ -345,7 +349,7 @@ function renderCards() {
 function choose(id) {
   if (!takePower(id)) return;
   if (run.pendingLevels > 0) openLevelUp();
-  else setScreen('play');
+  else { run.choosing = false; setScreen('play'); }
 }
 // a power taken: noted for the codex, with sound and vibration by its rarity
 function takePower(id) {
