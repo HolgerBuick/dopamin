@@ -129,6 +129,7 @@ function refreshTitle() {
   $('tJourney').textContent = `★ ${totalStars(save)}/${MAX_STARS}`;
   const rushOpen = save.plevel >= RUSH_LEVEL;
   $('rushBtn').classList.toggle('locked', !rushOpen);
+  $('tBlitz').textContent = save.best.blitz ? tr('blitzBest', { n: fmt(save.best.blitz) }) : tr('blitzNew');
   $('tRush').textContent = !rushOpen ? tr('lockedLevel', { n: RUSH_LEVEL }) : save.best.rushBosses ? tr('rushBest', { n: save.best.rushBosses }) : '';
   const t = (id, on, icon, key) => { const b = $(id); b.textContent = `${icon} ${tr(key)}`; b.classList.toggle('off', !on); };
   t('sndBtn', save.sound, save.sound ? '🔊' : '🔇', 'sound');
@@ -141,7 +142,7 @@ function refreshTitle() {
   show('tChestBtn', save.chest >= CHEST_GOAL);
   // a challenge from a friend's link
   show('challenge', !!challenge && !challenge.beaten);
-  if (challenge) $('chalText').textContent = tr(chalDaily() ? 'chalTextDaily' : chalWeekly() ? 'chalTextWeekly' : challenge.mode === 'rush' ? 'chalTextRush' : 'chalText', { n: fmt(challenge.score) });
+  if (challenge) $('chalText').textContent = tr(chalDaily() ? 'chalTextDaily' : chalWeekly() ? 'chalTextWeekly' : challenge.mode === 'rush' ? 'chalTextRush' : challenge.mode === 'blitz' ? 'chalTextBlitz' : 'chalText', { n: fmt(challenge.score) });
   show('howto', save.runs < 3);
   $('tAch').textContent = `${save.ach.length}/${ACHIEVEMENTS.length}`;
   const rk = rankOf(save.plevel);
@@ -246,8 +247,8 @@ function startRun(m = 'normal', { challenge: ch = null, stage: st = null } = {})
   // Record chase: compare with the record run (normal) or today's best daily run, which also shows as a ghost.
   const today = save.daily.day === day;
   run.ghost = m === 'daily' ? (today ? save.daily.ghost : null) : save.best.pace.length > 1 ? { pace: save.best.pace } : null;
-  run.recordTarget = m === 'daily' ? (today ? save.daily.best : 0) : m === 'rush' ? save.best.rush : save.best.score;
-  if (m === 'rush' || sg) run.ghost = null;
+  run.recordTarget = m === 'daily' ? (today ? save.daily.best : 0) : m === 'rush' ? save.best.rush : m === 'blitz' ? save.best.blitz : save.best.score;
+  if (m === 'rush' || m === 'blitz' || sg) run.ghost = null;
   if (sg) run.recordTarget = 0;
   if (wk && !save.weekly.done) run.recordTarget = wk.target; // the HUD's 🎯 shows the weekly target
   if (ch) { run.challenge = ch; run.recordTarget = ch.score; }
@@ -261,7 +262,7 @@ function startRun(m = 'normal', { challenge: ch = null, stage: st = null } = {})
   setScreen('play');
   if (tut) { show('hint', false); return; }
   if (sg) { banner(`${tr('stageN', { n: sg.id })} · ${goalText(sg, 0)}`, 'cyan'); return; }
-  banner(tr(m === 'daily' ? 'daily' : m === 'rush' ? 'rushGo' : m === 'weekly' ? 'weeklyTitle' : 'go'), m === 'rush' ? 'red' : 'cyan');
+  banner(tr(m === 'daily' ? 'daily' : m === 'rush' ? 'rushGo' : m === 'blitz' ? 'blitzGo' : m === 'weekly' ? 'weeklyTitle' : 'go'), m === 'rush' ? 'red' : m === 'blitz' ? 'gold' : 'cyan');
 }
 
 function togglePause() {
@@ -316,12 +317,14 @@ $('rerollBtn').onclick = () => { const c = reroll(run); if (c) { choices = c; au
 
 // ---------- game over ----------
 function startDying() {
-  const r = run.result, rush = run.mode === 'rush', journey = run.mode === 'journey', prev = rush ? save.best.rush : save.best.score;
+  const r = run.result, rush = run.mode === 'rush', blitz = run.mode === 'blitz', journey = run.mode === 'journey';
+  const prev = rush ? save.best.rush : blitz ? save.best.blitz : save.best.score;
   r.record = !journey && r.score > prev;
   // journey: stars and their crystals (they are not part of the score record)
   if (journey) r.stage = recordStage(save, run.stage, r.stars);
   // the boss rush has its own record (score and bosses); it does not count as the normal record
   if (rush) { save.best.rush = Math.max(prev, r.score); save.best.rushBosses = Math.max(save.best.rushBosses, r.bossKills); }
+  else if (blitz) save.best.blitz = Math.max(prev, r.score); // the blitz has its own record too
   else if (r.record) save.best.pace = r.pace;
   if (run.mode === 'daily') {
     if (save.daily.day !== run.day) save.daily = { day: run.day, best: 0, ghost: null };
@@ -345,7 +348,7 @@ function startDying() {
   save.chest += r.crystals;
   save.runs++;
   save.crystals += r.crystals;
-  if (!rush && !journey) save.best.score = Math.max(prev, r.score);
+  if (!rush && !blitz && !journey) save.best.score = Math.max(prev, r.score);
   save.best.combo = Math.max(save.best.combo, r.maxCombo);
   save.best.time = Math.max(save.best.time, r.time);
   save.best.level = Math.max(save.best.level, r.level);
@@ -391,7 +394,7 @@ function showOver() {
   chestRow(Math.min(r.chestFrom, CHEST_GOAL), false);
   const dl = $('oStats');
   dl.textContent = '';
-  const rows = [...(r.mode === 'rush' ? [['mode', tr('rush')]] : []), ['time', fmtTime(r.time)], ['level', r.level], ['maxCombo', r.maxCombo], ['nearMisses', r.near], ['smashed', r.smashed]];
+  const rows = [...(r.mode === 'rush' || r.mode === 'blitz' ? [['mode', tr(r.mode)]] : []), ['time', fmtTime(r.time)], ['level', r.level], ['maxCombo', r.maxCombo], ['nearMisses', r.near], ['smashed', r.smashed]];
   if (r.zone > 1) rows.push(['zone', `${r.zone} · ${tr('zones.' + zoneOf(r.zone - 1).id)}`]);
   if (r.bossKills) rows.push(['bossKills', r.bossKills]);
   if (r.bounties) rows.push(['bounties', r.bounties]);
@@ -789,7 +792,7 @@ if (challenge) history.replaceState(null, '', location.pathname);
 const BASE = location.origin + location.pathname;
 const chalDaily = () => challenge?.mode === 'daily' && challenge.day === dayKey(); // an old daily run is played as a normal run
 const chalWeekly = () => challenge?.mode === 'weekly' && challenge.week === weekKey(); // so is last week's challenge
-$('chalGo').onclick = () => startRun(chalDaily() ? 'daily' : chalWeekly() ? 'weekly' : challenge.mode === 'rush' ? 'rush' : 'normal', { challenge });
+$('chalGo').onclick = () => startRun(chalDaily() ? 'daily' : chalWeekly() ? 'weekly' : ['rush', 'blitz'].includes(challenge.mode) ? challenge.mode : 'normal', { challenge });
 $('chalNo').onclick = () => { challenge = null; audio.sfx.ui(); refreshTitle(); };
 
 // What is shared: after a run its score (and for the daily run the same world), else the record, else just the game.
@@ -798,7 +801,7 @@ function openShare(from) {
   audio.init(); audio.sfx.ui();
   const r = from === 'over' && run?.result ? run.result : null, best = save.best.score;
   const link = r ? challengeLink(BASE, { score: r.score, mode: run.mode, day: run.day, week: run.weekly?.week }) : challengeLink(BASE, { score: best });
-  const text = r ? tr(run.mode === 'daily' ? 'shareTextDaily' : run.mode === 'rush' ? 'shareTextRush' : run.mode === 'weekly' ? 'shareTextWeekly' : 'shareTextRun', { n: fmt(r.score), b: r.bossKills }) : best ? tr('shareTextBest', { n: fmt(best) }) : tr('shareText');
+  const text = r ? tr(run.mode === 'daily' ? 'shareTextDaily' : run.mode === 'rush' ? 'shareTextRush' : run.mode === 'blitz' ? 'shareTextBlitz' : run.mode === 'weekly' ? 'shareTextWeekly' : 'shareTextRun', { n: fmt(r.score), b: r.bossKills }) : best ? tr('shareTextBest', { n: fmt(best) }) : tr('shareText');
   shareData = { from, r, link, text, card: null };
   setScreen('share');
   $('shareSub').textContent = r ? tr('shareSubRun', { n: fmt(r.score) }) : tr('shareSubGame');
@@ -870,6 +873,7 @@ $('rushBtn').onclick = () => {
   audio.init(); audio.sfx.ui(); vib(15);
   banner(tr('rushLocked', { n: RUSH_LEVEL }), '');
 };
+$('blitzBtn').onclick = () => startRun('blitz');
 $('againBtn').onclick = () => startRun(mode, { challenge: run?.challenge && !run.challenge.beaten ? run.challenge : null });
 $('shopBtn').onclick = () => { audio.init(); audio.sfx.ui(); setScreen('shop'); };
 $('shopBack').onclick = () => { audio.sfx.ui(); setScreen('title'); };
@@ -1034,7 +1038,7 @@ function drawHistory() {
   h.forEach((x, i) => {
     const rec = x.s > best; best = Math.max(best, x.s);
     const bh = Math.max(3, (x.s / top) * (H - pad * 2)), bx = (n - h.length + i) * bw;
-    ctx.fillStyle = rec ? '#ffd23f' : x.m === 'rush' ? '#ff3d6b' : x.m === 'daily' || x.m === 'weekly' ? '#7df9ff' : '#a06bff';
+    ctx.fillStyle = rec ? '#ffd23f' : x.m === 'rush' ? '#ff3d6b' : x.m === 'blitz' ? '#ffb340' : x.m === 'daily' || x.m === 'weekly' ? '#7df9ff' : '#a06bff';
     ctx.globalAlpha = i === h.length - 1 ? 1 : 0.75;
     ctx.fillRect(bx + 2, H - pad - bh, bw - 4, bh);
   });

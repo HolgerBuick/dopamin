@@ -372,6 +372,20 @@ try {
   ok(await page.evaluate(() => window.__dopamin.save.best.rushBosses === 1 && window.__dopamin.save.best.rush > 0), 'boss rush record saved');
   await page.click('#oShareBtn');
   ok((await page.textContent('#shareLink')).includes('m=r'), 'boss rush challenge link');
+  // blitz: 60 seconds, a timer in the HUD, its own record
+  await page.goto(`http://localhost:${PORT}/`);
+  await page.waitForTimeout(400);
+  const normalBest = await page.evaluate(() => window.__dopamin.save.best.score);
+  await page.click('#blitzBtn');
+  ok((await page.evaluate(() => window.__dopamin.run.mode)) === 'blitz' && (await page.evaluate(() => window.__dopamin.run.limit)) === 60, 'blitz starts');
+  await page.waitForTimeout(1500);
+  await shot('19b-blitz');
+  await page.evaluate(() => { const r = window.__dopamin.run; r.player.inv = 1e9; r.score = 7777; r.t0 = r.t - 59.5; });
+  await page.waitForTimeout(3500);
+  ok(await visible('over') && (await page.textContent('#oTitle')).includes('ZEIT UM'), 'blitz ends with the time');
+  ok(await page.evaluate((nb) => window.__dopamin.save.best.blitz >= 7777 && window.__dopamin.save.best.score === nb, normalBest), 'blitz has its own record');
+  await page.click('#oShareBtn');
+  ok((await page.textContent('#shareLink')).includes('m=b'), 'blitz challenge link');
   // the journey: stage grid, a stage with its goal in the HUD, stars, the next stage
   await page.goto(`http://localhost:${PORT}/`);
   await page.waitForTimeout(400);

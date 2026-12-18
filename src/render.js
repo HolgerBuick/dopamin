@@ -424,17 +424,17 @@ export function createRenderer(canvas, tr, probe) {
       ctx.fillText('★'.repeat(run.stars) + '☆'.repeat(3 - run.stars), W - 14, by + 50);
       ctx.fillStyle = 'rgba(255,255,255,0.08)'; roundRect(W - 114, by + 56, 100, 4, 2); ctx.fill();
       ctx.fillStyle = '#ffd23f'; roundRect(W - 114, by + 56, 100 * Math.min(1, v / goal), 4, 2); ctx.fill();
-      if (sg.limit) {
-        // the time left on a stage with a time limit (red in the last ten seconds)
-        const left = Math.max(0, sg.limit - (run.t - run.t0)), s = Math.ceil(left);
-        ctx.font = `900 14px ${font}`; ctx.fillStyle = left < 10 && Math.sin(time * 14) > -0.3 ? '#ff4d6d' : '#7df9ff';
-        ctx.fillText(`⏳ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, W - 14, by + 78);
-      }
+    }
+    if (run.limit) {
+      // the time left in a run with a time limit (red in the last ten seconds)
+      const left = Math.max(0, run.limit - (run.t - run.t0)), s = Math.ceil(left);
+      ctx.textAlign = 'right'; ctx.font = `900 14px ${font}`; ctx.fillStyle = left < 10 && Math.sin(time * 14) > -0.3 ? '#ff4d6d' : '#7df9ff';
+      ctx.fillText(`⏳ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, W - 14, by + (run.stage ? 78 : 32));
     }
     ctx.textAlign = 'center';
     const b = run.boss;
     if (b && b.phase !== 'leave') {
-      const yy = Math.max(by + (run.stage ? (run.stage.limit ? 88 : 68) : 22), py), k = Math.max(0, b.hp / b.maxHp);
+      const yy = Math.max(by + (run.stage ? (run.limit ? 88 : 68) : run.limit ? 42 : 22), py), k = Math.max(0, b.hp / b.maxHp);
       ctx.fillStyle = 'rgba(255,255,255,0.08)'; roundRect(bx, yy, bw, 10, 5); ctx.fill();
       ctx.fillStyle = b.hurt > 0 ? '#ffffff' : `rgb(${b.def.color})`; roundRect(bx, yy, Math.max(10, bw * k), 10, 5); ctx.fill();
       ctx.font = `900 11px ${font}`; ctx.fillStyle = '#fff';

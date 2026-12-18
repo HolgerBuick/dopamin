@@ -41,6 +41,7 @@ const emit = (run, type, data = {}) => run.out.push({ type, ...data });
 // mutators: ids from content/mutators.js chosen for this run.
 // mode: 'normal', 'daily' (same as normal, the seed makes it the same for everybody) or 'rush' (boss rush: one boss
 // after another, a free power after each one, no zones or events; a boss that escapes hurts), 'weekly', 'tutorial'
+// 'blitz' (60 s score attack: more sparks and power-ups, a zone every 20 s, bounties; it ends when the time is up)
 // or 'journey' with `stage` (content/journey.js: a goal with three stars; reaching the third ends the run as won).
 export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo = false, missions = [], mutators = [], mode = 'normal', stage = null } = {}) {
   const run = {
@@ -64,12 +65,17 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
   run.pendingLevels = run.startPicks;
   run.bossT = mode === 'rush' ? TUNE.rushFirst : TUNE.bossFirst / run.mods.bossRate;
   if (mode === 'rush') { run.evT = Infinity; run.zoneT = Infinity; }
+  if (mode === 'blitz') {
+    run.limit = TUNE.blitzTime; run.t = run.t0 = TUNE.blitzT0; run.paceT = run.t + TUNE.paceStep; run.trackT = run.t;
+    run.zoneT = TUNE.blitzZone; run.bossT = Infinity; run.powT = 2; run.evT = 8; run.bountyT = 5;
+  }
   if (stage) {
     // a journey stage: its own pace, zone, hazards and bosses; it stays in its zone
     run.stage = stage; run.stars = 0;
     run.t = run.t0 = stage.t0 || 0; run.paceT = run.t + TUNE.paceStep; run.trackT = run.t;
     run.zone = stage.zone || 0; run.zoneT = Infinity; run.zoneStart = -10;
     run.only = stage.only || null;
+    run.limit = stage.limit || 0;
     run.bossT = stage.bossAt ?? Infinity;
     if (stage.events === false) run.evT = Infinity;
     if (stage.bountyEvery) run.bountyT = 2.5; // the first bounty comes quickly
@@ -136,7 +142,7 @@ export function step(run, dt) {
   }
   run.spT -= wdt;
   if (run.spT <= 0) {
-    run.spT = TUNE.sparkEvery * rng.range(0.6, 1.4);
+    run.spT = TUNE.sparkEvery * rng.range(0.6, 1.4) * (run.mode === 'blitz' ? 0.55 : 1);
     if (run.sparks.length < TUNE.maxSparks) addSpark(run, rng.range(30, run.W - 30), rng.range(110, run.H - 60));
   }
   if (!run.demo && !run.boss) {
@@ -149,10 +155,10 @@ export function step(run, dt) {
     run.zoneT -= wdt;
     if (run.zoneT <= 0 && !run.boss) nextZone(run); // a boss fight is finished first
     run.powT -= wdt;
-    if (run.powT <= 0) { run.powT = (TUNE.powerEvery * rng.range(0.75, 1.25)) / m.powerRate; spawnPickup(run); }
+    if (run.powT <= 0) { run.powT = (TUNE.powerEvery * rng.range(0.75, 1.25) * (run.mode === 'blitz' ? 0.4 : 1)) / m.powerRate; spawnPickup(run); }
     // journey stages with bounties: one every few seconds
     // ... and with the perk 'hunter'
-    const huntEvery = run.stage?.bountyEvery || (m.hunter ? TUNE.huntEvery : 0);
+    const huntEvery = run.stage?.bountyEvery || (run.mode === 'blitz' ? TUNE.blitzBounty : 0) || (m.hunter ? TUNE.huntEvery : 0);
     if (huntEvery) { run.bountyT ??= 6; if ((run.bountyT -= wdt) <= 0) { run.bountyT = huntEvery; startEvent(run, 'bounty'); } }
     for (const q of run.pickups) updatePickup(run, q, dt, wdt);
     run.pickups = run.pickups.filter((q) => !q.dead);
@@ -172,11 +178,9 @@ export function step(run, dt) {
   for (const s of run.sparks) updateSpark(run, s, dt, wdt);
   run.sparks = run.sparks.filter((s) => !s.dead);
   checkMissions(run);
-  if (run.stage && !run.over) {
-    checkStage(run);
-    // a stage with a time limit ends when the time is up; the stars reached so far count
-    if (!run.over && run.stage.limit && run.t - run.t0 >= run.stage.limit) timeUp(run);
-  }
+  if (run.stage && !run.over) checkStage(run);
+  // a run with a time limit (blitz, some journey stages) ends when the time is up; stars reached so far count
+  if (run.limit && !run.over && run.t - run.t0 >= run.limit) timeUp(run);
 }
 
 // journey: a star for each target reached; the third one wins the stage
@@ -259,7 +263,7 @@ export function spawnHazard(run, id) {
 // The next zone: everything on the screen bursts into points, then new colours, music and hazard mix.
 export function nextZone(run) {
   run.zone++;
-  run.zoneT = TUNE.zoneEvery;
+  run.zoneT = run.mode === 'blitz' ? TUNE.blitzZone : TUNE.zoneEvery;
   run.zoneStart = run.t;
   let n = 0;
   for (const h of run.hazards) {

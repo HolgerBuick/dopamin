@@ -26,7 +26,8 @@ targets; some stages hand you powers from the start, some have a time limit or s
 A **bounty** sometimes shows up: a golden target that runs away from you – catch it for a shower of gold (the Hunter
 power brings one every 22 s, the legendary Heist makes them pay triple).
 Every target is a star, the third wins the stage; stars pay crystals, open the next chapters and a finished chapter fills the chest.
-From player level 3 the **boss rush** opens: one boss after another, up to the Prism with its sweeping
+The **blitz** is a 60-second score attack with its own record: it starts hot, sparks and power-ups come much
+more often, the zone changes every 20 seconds and bounties keep coming. From player level 3 the **boss rush** opens: one boss after another, up to the Prism with its sweeping
 beams, the Queen with her mines and snakes and the Tempest that rams the spot you stand on, a free power after each
 win – and an escaped boss costs a life. Ten **mutators** (giants, no magnet, boss hunt, mirror, fleeting …) make normal runs harder for more crystals. Every week a **weekly challenge** – two set mutators,
 the same world for everybody and a score to reach – pays a full chest. Besides skins and trails you can choose

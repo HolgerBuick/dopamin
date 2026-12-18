@@ -5,7 +5,7 @@ const KEY = 'dopamin.v2';
 export const HISTORY = 30; // runs kept in save.history
 export const newSave = () => ({
   v: 2, crystals: 0, meta: {}, runs: 0,
-  best: { score: 0, combo: 0, time: 0, level: 0, bosses: 0, pace: [], zone: 0, rush: 0, rushBosses: 0 }, // pace: score every 2 s of the record run; rush: boss rush record
+  best: { score: 0, combo: 0, time: 0, level: 0, bosses: 0, pace: [], zone: 0, rush: 0, rushBosses: 0, blitz: 0 }, // pace: score every 2 s of the record run; rush: boss rush record
   sound: true, music: true, vibrate: true,
   daily: { day: '', best: 0, ghost: null },   // ghost: { track, pace } of today's best daily run
   missions: { day: '', list: [] },        // today's missions (content/missions.js) and which are done

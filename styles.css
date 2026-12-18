@@ -195,6 +195,8 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 .modes { width: min(360px, 100%); }
 .modes button { font-size: 14px; padding: 11px 6px; }
 .modes .rush { border-color: #ff3d6b66; }
+.modes .blitz { border-color: #7df9ff66; }
+.modes #achBtn { grid-column: span 2; }
 .modes .rush.locked { opacity: 0.55; }
 /* the weekly challenge on the title screen */
 .weekly { width: min(340px, 100%); background: linear-gradient(135deg, rgba(122, 31, 255, 0.28), rgba(255, 61, 139, 0.22)); border: 1px solid #ff3d8b55; border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; text-align: left; }

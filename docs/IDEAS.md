@@ -8,7 +8,7 @@ more mutators, final bursts, the weekly challenge, the score curve after a run, 
 satellite / time field / lucky powers with three legendaries, the training for new players, a language switch, the meteor shower, the sixth boss (Queen), the last runs chart, the reward calendar, phoenix / start power / dash training upgrades,
 the last-life heartbeat, the journey (50 stages in five chapters with stars), stages with starting powers, a balance bot, the bounty, the mirror and fleeting mutators, the Storm chapter with time limits
 and bosses at the start, walls, the seventh boss (Tempest, ramming), ghost and golden rain power-ups, hunter / heist powers, first-meeting cards and the encounters list, "what got you" with a tip after a run,
-the pause screen with this run's powers, a touch control setting.
+the pause screen with this run's powers, a touch control setting, the 60-second blitz mode, a bot that finds the gap in walls.
 
 - **More bounty kinds:** one that splits in two, one that hides behind hazards.
 

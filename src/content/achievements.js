@@ -2,6 +2,7 @@
 // unlocks the achievement once and pays `reward` crystals. Text: ach.<id> = [name, description with {n}].
 import { PERKS } from './perks.js';
 import { totalStars, MAX_STARS } from './journey.js';
+import { LEXICON } from './lexicon.js';
 
 const NORMAL_PERKS = PERKS.filter((p) => p.rarity !== 'legendary').map((p) => p.id);
 
@@ -41,6 +42,8 @@ export const ACHIEVEMENTS = [
   { id: 'weekly1', icon: '🗓️', stat: (s) => s.stats.weeklies, goal: 1, reward: 80 },
   { id: 'weekly4', icon: '📆', stat: (s) => s.stats.weeklies, goal: 4, reward: 250 },
   { id: 'revive', icon: '🔥', stat: (s) => s.stats.revives, goal: 1, reward: 60 },
+  { id: 'blitz25k', icon: '⚡', stat: (s) => s.best.blitz, goal: 25000, reward: 100 },
+  { id: 'metAll', icon: '📖', stat: (s) => s.met.length, goal: LEXICON.length, reward: 250 },
   { id: 'bounty10', icon: '💰', stat: (s) => s.stats.bounties, goal: 10, reward: 100 },
   { id: 'stars30', icon: '⭐', stat: totalStars, goal: 30, reward: 120 },
   { id: 'starsAll', icon: '🌠', stat: totalStars, goal: MAX_STARS, reward: 600 },

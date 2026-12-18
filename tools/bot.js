@@ -43,6 +43,22 @@ export function botStep(run) {
       if (h.t < h.warn || d > h.R) { if (d < h.maxR + 30) { fx += ((p.x - h.x) / d) * 4; fy += ((p.y - h.y) / d) * 4; } }
     }
   }
+  // walls: head for the gap of a wall that is coming (blocks in one row move the same way)
+  const rows = new Map();
+  for (const h of run.hazards) if (h.type === 'wall' && !h.dead) {
+    const vert = Math.abs(h.vy) > Math.abs(h.vx), k = `${vert ? 'v' : 'h'}${Math.round(vert ? h.y : h.x)}`;
+    if (!rows.has(k)) rows.set(k, { vert, pos: vert ? h.y : h.x, dir: Math.sign(vert ? h.vy : h.vx), along: [] });
+    rows.get(k).along.push(vert ? h.x : h.y);
+  }
+  for (const w of rows.values()) {
+    const me = w.vert ? p.y : p.x, ahead = (me - w.pos) * w.dir; // > 0: the wall is still coming
+    if (ahead < -20 || ahead > 260 || w.along.length < 2) continue;
+    const a = w.along.sort((x, y) => x - y);
+    let gap = a[0], best = 0;
+    for (let i = 1; i < a.length; i++) if (a[i] - a[i - 1] > best) { best = a[i] - a[i - 1]; gap = (a[i] + a[i - 1]) / 2; }
+    const cur = w.vert ? p.x : p.y, pull = Math.max(-1, Math.min(1, (gap - cur) / 40)) * 6;
+    if (w.vert) fx += pull; else fy += pull;
+  }
   const b = run.boss;
   if (b && b.phase === 'fight') {
     const d = Math.hypot(b.x - p.x, b.y - p.y) || 1;

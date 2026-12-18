@@ -1085,3 +1085,23 @@ test('the Tempest marks a spot, rams it and glides back', async () => {
   for (let i = 0; i < 90; i++) step(run, 1 / 60);
   assert.equal(b.charge, null); assert.ok(b.y < 260, 'back up');
 });
+
+test('blitz: starts hot, lots of sparks and power-ups, zones every 20 s, bounties, ends after 60 s', async () => {
+  const { TUNE } = await import('../src/config.js');
+  const run = createRun({ seed: 9, mode: 'blitz' });
+  assert.equal(run.limit, TUNE.blitzTime); assert.equal(run.t0, TUNE.blitzT0); assert.equal(run.bossT, Infinity);
+  run.player.inv = 1e9; run.hzT = Infinity;
+  const seen = { power: 0, zone: 0, bounty: 0 };
+  for (let i = 0; i < 60 * 120 && !run.over; i++) {
+    run.pendingLevels = 0;
+    step(run, 1 / 60);
+    for (const e of run.out) { if (e.type === 'powerSpawn') seen.power++; if (e.type === 'zone') seen.zone++; if (e.type === 'event' && e.id === 'bounty') seen.bounty++; }
+    run.out.length = 0;
+  }
+  assert.ok(run.over && run.timeUp, 'ends with the time');
+  assert.ok(Math.abs(run.result.time - 60) < 0.2);
+  assert.ok(seen.power >= 6, 'many power-ups: ' + seen.power);
+  assert.equal(seen.zone, 2);
+  assert.ok(seen.bounty >= 3);
+  assert.ok(!run.boss && !run.bossKills);
+});

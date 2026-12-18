@@ -31,7 +31,8 @@ export const BASE = {
 
 // Pace and feel of a run.
 export const TUNE = {
-  huntEvery: 22,             // seconds between bounties with the perk 'hunter'
+  huntEvery: 22,
+  blitzTime: 60, blitzT0: 20, blitzZone: 20, blitzBounty: 15, // blitz: length, starting heat, seconds per zone and per bounty             // seconds between bounties with the perk 'hunter'
   playerR: 10,
   paceStep: 2,               // the score is noted every 2 s of run time (compared with the record run)
   trackStep: 0.2,            // the player's path is noted every 0.2 s (the ghost in the daily run)
