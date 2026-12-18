@@ -25,6 +25,7 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 | `src/content/weekly.js` | The weekly challenge: `weekKey()` (ISO week), `weeklyChallenge(week)` → mutators, seed, target |
 | `src/content/tutorial.js` | The training: steps with `start`/`tick`/`progress`/`goal`, driven by `tutorialStep` (run mode `'tutorial'`) |
 | `src/content/streak.js` | The daily reward calendar (7 days, day 7 fills the chest) |
+| `src/content/journey.js` | The journey: chapters and stages (`metric`, three `goals`, `only`, `t0`, bosses, mutators), stars and rewards |
 | `src/content/achievements.js` | Lifetime trophies: `stat(save)`, `goal`, `reward`; `unlockAchievements(save)` |
 | `src/qr.js` | QR code generator (byte mode, level M, versions 1–10) and `drawQR` |
 | `src/share.js` | Challenge links (`challengeLink` / `parseChallenge`) and the share picture (`drawCard`) |
@@ -126,6 +127,8 @@ after the daily reward and buying a skin). "Calm effects" (`save.calm`) tones do
   chest never gives it) and an entry in `LEVEL_ITEMS` (ranks.js).
 - **a game mode:** `createRun({ mode })` in game.js decides the rules (see `'rush'`: `bossT`, `nextBossIn`,
   `bossPerks`); main.js gives it a button, its record in `save.best` and a letter in challenge links (share.js).
+- **a journey stage:** a row in a chapter's `stages` in journey.js (`S(metric, [3 targets], options)`); a new
+  metric needs a function in `METRICS`, an icon and `goals.<metric>` texts.
 - **a rank:** a row in `RANKS` (+ `ranks.<id>`).
 - **a sound:** a function in `fx` in `audio.js`, called from `handleEvents` in `main.js`.
 - **a text:** both dictionaries in `i18n.js`.

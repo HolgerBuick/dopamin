@@ -1,6 +1,7 @@
 // Lifetime goals. `stat(save)` reads the save (totals in save.stats, records in save.best); reaching `goal`
 // unlocks the achievement once and pays `reward` crystals. Text: ach.<id> = [name, description with {n}].
 import { PERKS } from './perks.js';
+import { totalStars, MAX_STARS } from './journey.js';
 
 const NORMAL_PERKS = PERKS.filter((p) => p.rarity !== 'legendary').map((p) => p.id);
 
@@ -40,6 +41,8 @@ export const ACHIEVEMENTS = [
   { id: 'weekly1', icon: '🗓️', stat: (s) => s.stats.weeklies, goal: 1, reward: 80 },
   { id: 'weekly4', icon: '📆', stat: (s) => s.stats.weeklies, goal: 4, reward: 250 },
   { id: 'revive', icon: '🔥', stat: (s) => s.stats.revives, goal: 1, reward: 60 },
+  { id: 'stars30', icon: '⭐', stat: totalStars, goal: 30, reward: 120 },
+  { id: 'starsAll', icon: '🌠', stat: totalStars, goal: MAX_STARS, reward: 600 },
   { id: 'codex', icon: '📖', stat: (s) => NORMAL_PERKS.filter((id) => s.seen.includes(id)).length, goal: NORMAL_PERKS.length, reward: 150 },
 ];
 

@@ -4,6 +4,7 @@ import { fmt } from './util.js';
 import { multiplier, paceAt, ghostAt } from './game.js';
 import { SKINS } from './content/skins.js';
 import { ZONES, zoneOf } from './content/zones.js';
+import { metricOf } from './content/journey.js';
 import { POWER_BY_ID } from './content/powerups.js';
 
 const TAU = Math.PI * 2;
@@ -401,10 +402,20 @@ export function createRenderer(canvas, tr, probe) {
       ctx.fillStyle = `rgb(${def.color})`; roundRect(bx + 24, py + 4, 90 * Math.min(1, left / (def.time * run.mods.powerTime)), 6, 3); ctx.fill();
       py += 18;
     }
+    // journey: the goal, how far, and the stars so far
+    if (run.stage) {
+      const sg = run.stage, i = Math.min(2, run.stars), v = Math.floor(metricOf(sg, run)), goal = sg.goals[i];
+      ctx.textAlign = 'right'; ctx.font = `800 13px ${font}`; ctx.fillStyle = '#fff';
+      ctx.fillText(`${fmt(Math.min(v, goal))} / ${fmt(goal)}`, W - 14, by + 32);
+      ctx.font = `900 15px ${font}`; ctx.fillStyle = '#ffd23f';
+      ctx.fillText('★'.repeat(run.stars) + '☆'.repeat(3 - run.stars), W - 14, by + 50);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)'; roundRect(W - 114, by + 56, 100, 4, 2); ctx.fill();
+      ctx.fillStyle = '#ffd23f'; roundRect(W - 114, by + 56, 100 * Math.min(1, v / goal), 4, 2); ctx.fill();
+    }
     ctx.textAlign = 'center';
     const b = run.boss;
     if (b && b.phase !== 'leave') {
-      const yy = Math.max(by + 22, py), k = Math.max(0, b.hp / b.maxHp);
+      const yy = Math.max(by + (run.stage ? 68 : 22), py), k = Math.max(0, b.hp / b.maxHp);
       ctx.fillStyle = 'rgba(255,255,255,0.08)'; roundRect(bx, yy, bw, 10, 5); ctx.fill();
       ctx.fillStyle = b.hurt > 0 ? '#ffffff' : `rgb(${b.def.color})`; roundRect(bx, yy, Math.max(10, bw * k), 10, 5); ctx.fill();
       ctx.font = `900 11px ${font}`; ctx.fillStyle = '#fff';

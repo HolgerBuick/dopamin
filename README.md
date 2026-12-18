@@ -10,7 +10,7 @@ escapes. Level up during the run and pick one of three powers.
 
 Between runs: crystals buy permanent upgrades and skins; three **daily missions** and a **daily reward** calendar
 (day 7: a chest) bring you back; late upgrades give a free **start power** or a **phoenix** revival; the **daily run** is the same world for everybody each day. Take two matching powers
-and a **legendary** one appears. After a few runs, **mutators** make runs harder for more crystals, and 36
+and a **legendary** one appears. After a few runs, **mutators** make runs harder for more crystals, and 38
 **trophies** with a statistics screen track everything you have done. During a run you see whether you are ahead
 of your record (▲/▼); in the daily run your best try of the day races along as a ghost. Earned crystals fill a
 **chest** with crystals, skins or trails inside. Every 45 seconds the run enters a new **zone** (new colours, a new
@@ -20,6 +20,9 @@ wiggle across the screen, and **meteor showers** mark where they will hit; new p
 slows hazards near you and luckier power-ups – each with a legendary upgrade. Every run earns XP for your **player level**: each level pays crystals, every
 fifth a chest, and levels 5, 10, 20 and 30 give looks you cannot buy; ranks go from Rookie to Legend. The **power
 codex** on the trophy screen shows every power you have discovered – new ones are marked on the level-up cards.
+The **journey** has 30 stages in three chapters (Neon, Inferno, Abyss): each stage has one goal – survive,
+score, collect gold, close calls, combos, smash, dash, overdrive, bosses – with three targets. Every target is a
+star, the third wins the stage; stars pay crystals, open the next chapters and a finished chapter fills the chest.
 From player level 3 the **boss rush** opens: one boss after another, up to the Prism with its sweeping
 beams and the Queen with her mines and snakes, a free power after each win – and an escaped boss costs a life. Eight **mutators** (giants, no magnet,
 boss hunt …) make normal runs harder for more crystals. Every week a **weekly challenge** – two set mutators,

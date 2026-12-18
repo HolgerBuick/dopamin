@@ -10,6 +10,7 @@ import { MUTATOR_BY_ID, mutatorBonus } from './content/mutators.js';
 import { META } from './content/meta.js';
 import { zoneOf } from './content/zones.js';
 import { DEATH_BY_ID } from './content/deaths.js';
+import { starsOf } from './content/journey.js';
 import { POWERUPS, POWER_BY_ID } from './content/powerups.js';
 import { makeRng } from './rng.js';
 import { newFx, updateFx, burst, text, ring as fxRing, flash } from './fx.js';
@@ -38,8 +39,9 @@ const emit = (run, type, data = {}) => run.out.push({ type, ...data });
 // missions: today's missions not yet done ({ id, target, ... }); they are checked during the run.
 // mutators: ids from content/mutators.js chosen for this run.
 // mode: 'normal', 'daily' (same as normal, the seed makes it the same for everybody) or 'rush' (boss rush: one boss
-// after another, a free power after each one, no zones or events; a boss that escapes hurts).
-export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo = false, missions = [], mutators = [], mode = 'normal' } = {}) {
+// after another, a free power after each one, no zones or events; a boss that escapes hurts), 'weekly', 'tutorial'
+// or 'journey' with `stage` (content/journey.js: a goal with three stars; reaching the third ends the run as won).
+export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo = false, missions = [], mutators = [], mode = 'normal', stage = null } = {}) {
   const run = {
     W, H, demo, meta, rng: makeRng(seed), t: 0,
     score: 0, combo: 0, comboT: 0, maxCombo: 0, lastMs: 0, near: 0, smashed: 0, sparksGot: 0,
@@ -61,6 +63,15 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
   run.pendingLevels = run.startPicks;
   run.bossT = mode === 'rush' ? TUNE.rushFirst : TUNE.bossFirst / run.mods.bossRate;
   if (mode === 'rush') { run.evT = Infinity; run.zoneT = Infinity; }
+  if (stage) {
+    // a journey stage: its own pace, zone, hazards and bosses; it stays in its zone
+    run.stage = stage; run.stars = 0;
+    run.t = run.t0 = stage.t0 || 0; run.paceT = run.t + TUNE.paceStep; run.trackT = run.t;
+    run.zone = stage.zone || 0; run.zoneT = Infinity; run.zoneStart = -10;
+    run.only = stage.only || null;
+    run.bossT = stage.bossAt ?? Infinity;
+    if (stage.events === false) run.evT = Infinity;
+  }
   // the training (content/tutorial.js) sends everything itself: nothing comes on its own, no levels
   if (mode === 'tutorial') { run.pendingLevels = run.startPicks = run.revives = 0; run.evT = run.zoneT = run.bossT = run.powT = run.hzT = Infinity; run.xpNext = Infinity; run.missions = []; }
   run.player.shield = run.mods.shieldMax;
@@ -153,6 +164,20 @@ export function step(run, dt) {
   for (const s of run.sparks) updateSpark(run, s, dt, wdt);
   run.sparks = run.sparks.filter((s) => !s.dead);
   checkMissions(run);
+  if (run.stage && !run.over) checkStage(run);
+}
+
+// journey: a star for each target reached; the third one wins the stage
+function checkStage(run) {
+  const n = starsOf(run.stage, run);
+  if (n > run.stars) {
+    run.stars = n;
+    emit(run, 'star', { n });
+    const p = run.player;
+    fxRing(run.fx, p.x, p.y, '255,210,63', 160, 0.6, 8);
+    burst(run.fx, p.x, p.y, '255,210,63', 30, 320, 3);
+    if (n >= 3) win(run);
+  }
 }
 
 // perk 'orbit': satellites circle the player and smash what they touch, then recharge for a moment
@@ -211,7 +236,7 @@ function movePlayer(run, dt) {
 
 // The zone changes how often each hazard comes (zones.js weights). A builder may return several hazards.
 export function spawnHazard(run, id) {
-  const pool = HAZARDS.filter((h) => run.t >= h.from && (!run.demo || h.demo)), zw = zoneOf(run.zone).weights;
+  const pool = HAZARDS.filter((h) => (run.only ? run.only.includes(h.id) : run.t >= h.from) && (!run.demo || h.demo)), zw = zoneOf(run.zone).weights;
   const def = id ? HAZARD_BY_ID[id] : run.rng.weighted(pool, (h) => h.weight * (zw[h.id] ?? 1));
   const made = [].concat(def.spawn(run, run.rng)).map((h) => ({ ...h, type: def.id }));
   for (const h of made) addHazard(run, h);
@@ -538,16 +563,37 @@ function revive(run) {
   emit(run, 'revive');
 }
 
+function makeResult(run) {
+  return {
+    score: run.score, time: run.t - (run.t0 || 0), level: run.level, maxCombo: run.maxCombo, near: run.near, smashed: run.smashed, bossKills: run.bossKills,
+    sparks: run.sparksGot, gold: run.goldGot, dashNear: run.dashNear, od: run.odCount, legend: run.legendTaken,
+    mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), crystals: crystalsFor(run), mode: run.mode, revived: run.revived,
+    pace: [...run.pace, Math.round(run.score)], track: run.track, zone: run.zone + 1, powerups: run.powerGot,
+    stars: run.stars || 0, won: !!run.won,
+  };
+}
+
+// a journey stage with all three stars: the run ends as a win
+function win(run) {
+  const p = run.player;
+  run.over = true; run.won = true;
+  checkMissions(run);
+  run.result = makeResult(run);
+  for (const h of run.hazards) { if (h.kind === 'body') burst(run.fx, h.x, h.y, '255,255,255', 6, 200, 3); h.dead = true; }
+  run.hazards = [];
+  burst(run.fx, p.x, p.y, '255,210,63', 90, 520, 5);
+  burst(run.fx, p.x, p.y, '255,255,255', 50, 340, 3);
+  fxRing(run.fx, p.x, p.y, '255,210,63', 480, 1.1, 18);
+  flash(run.fx, '255,210,63', 0.7);
+  run.fx.shake = 16;
+  emit(run, 'win');
+}
+
 function die(run) {
   const p = run.player;
   run.over = true;
   checkMissions(run);
-  run.result = {
-    score: run.score, time: run.t, level: run.level, maxCombo: run.maxCombo, near: run.near, smashed: run.smashed, bossKills: run.bossKills,
-    sparks: run.sparksGot, gold: run.goldGot, dashNear: run.dashNear, od: run.odCount, legend: run.legendTaken,
-    mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), crystals: crystalsFor(run), mode: run.mode, revived: run.revived,
-    pace: [...run.pace, Math.round(run.score)], track: run.track, zone: run.zone + 1, powerups: run.powerGot,
-  };
+  run.result = makeResult(run);
   // the look of the death is the player's choice (run.death, run.skin set by main.js)
   (DEATH_BY_ID[run.death] || DEATH_BY_ID.classic).play(run.fx, p.x, p.y, run.skin?.glow || '125,249,255');
   run.fx.shake = 30;
@@ -555,7 +601,7 @@ function die(run) {
 }
 
 // ---------- bosses ----------
-const nextBossIn = (run) => (run.mode === 'rush' ? TUNE.rushBreak : TUNE.bossEvery / run.mods.bossRate);
+const nextBossIn = (run) => (run.mode === 'rush' ? TUNE.rushBreak : run.stage ? run.stage.bossEvery ?? Infinity : TUNE.bossEvery / run.mods.bossRate);
 
 export function spawnBoss(run) {
   const def = BOSSES[run.bossN % BOSSES.length], n = run.bossN++;

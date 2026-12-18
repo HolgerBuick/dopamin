@@ -47,6 +47,7 @@ button.big { font-size: 24px; padding: 18px 48px; min-width: 230px; background: 
 h1 { margin: 0; font-size: 40px; font-weight: 900; }
 #levelup h1 { color: var(--gold); text-shadow: 0 0 24px #ff9d00; animation: pop 0.5s; }
 h1.go { color: #ff5070; text-shadow: 0 0 24px #ff0030; animation: pop 0.5s; }
+h1.go.won { color: #ffd23f; text-shadow: 0 0 24px #ff9d00; }
 @keyframes pop { from { transform: scale(2.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 #cards { display: flex; flex-direction: column; gap: 12px; width: min(380px, 100%); perspective: 600px; }
@@ -227,3 +228,19 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 .gday.done { opacity: 0.45; color: var(--mint); }
 .gday.now { opacity: 1; background: linear-gradient(135deg, #ffd23f, #ff9d00); color: #2a1300; box-shadow: 0 0 12px rgba(255, 210, 63, 0.6); }
 .gday.now small { color: #2a1300; }
+/* the journey: the button on the title, chapter tabs, the stage grid, stars after a stage */
+.modes .journeybtn { grid-column: span 2; background: linear-gradient(135deg, rgba(255, 210, 63, 0.22), rgba(122, 31, 255, 0.3)); border-color: #ffd23f66; font-size: 16px; }
+#jTabs { flex-wrap: wrap; justify-content: center; }
+#jTabs button { font-size: 13px; padding: 8px 12px; }
+.jgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: min(360px, 100%); }
+.jtile { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 4px; border-radius: 14px; position: relative; }
+.jtile b { font-size: 18px; }
+.jtile .goal { font-size: 12px; color: #e9dcff; font-weight: 700; }
+.jtile .st { color: var(--gold); letter-spacing: 2px; font-size: 15px; }
+.jtile .mut { position: absolute; top: 4px; right: 6px; font-size: 11px; }
+.jtile.full { border-color: #ffd23f; box-shadow: 0 0 14px rgba(255, 210, 63, 0.35); }
+.jtile.boss { background: linear-gradient(135deg, #3a0f2a, #1d1238); }
+.jtile.locked { opacity: 0.4; }
+.ostage { display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 800; color: #ffe9a8; text-align: center; }
+.starrow { display: flex; gap: 10px; font-size: 46px; line-height: 1; color: rgba(255, 255, 255, 0.2); }
+.starrow .on { color: #ffd23f; text-shadow: 0 0 18px rgba(255, 210, 63, 0.8); animation: pop 0.45s both; }

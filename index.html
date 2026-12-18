@@ -38,6 +38,7 @@
     <div id="mutDesc" class="mutdesc"></div>
   </div>
   <div class="grid2 modes">
+    <button id="journeyBtn" class="journeybtn"><span data-t="journeyBtn"></span><small id="tJourney"></small></button>
     <button id="dailyBtn"><span data-t="daily"></span><small id="tDaily"></small></button>
     <button id="rushBtn" class="rush"><span data-t="rushBtn"></span><small id="tRush"></small></button>
     <button id="shopBtn" data-t="shopBtn"></button>
@@ -71,9 +72,10 @@
 </section>
 
 <section id="over" class="screen hidden">
-  <h1 class="go" data-t="gameOver"></h1>
+  <h1 id="oTitle" class="go" data-t="gameOver"></h1>
   <div id="oScore" class="bigscore">0</div>
   <div id="oRecord" class="record hidden" data-t="newRecord"></div>
+  <div id="oStage" class="ostage hidden"><div id="oStarRow" class="starrow"></div><div id="oStageTxt"></div></div>
   <dl id="oStats"></dl>
   <div id="oCurveBox" class="ocurve hidden"><canvas id="oCurve" width="600" height="150"></canvas><div class="legend"><span class="you" data-t="curveYou"></span><span class="rec" id="oCurveRec"></span></div></div>
   <div id="oMissions" class="omissions"></div>
@@ -82,6 +84,7 @@
   <div id="oLevel" class="olevel hidden"><div class="lvtop"><b id="oRank"></b><span id="oXp"></span></div><div class="cbar"><i id="oLvBar"></i></div><div id="oLvRewards" class="lvrw"></div></div>
   <div id="oChest" class="ochest"><div class="cbar"><i id="oChestBar"></i><span id="oChestTxt"></span></div><button id="oChestBtn" class="chestbtn hidden" data-t="chestOpen"></button></div>
   <div id="oChal" class="ochal"></div>
+  <button id="nextBtn" class="big hidden" data-t="nextStage"></button>
   <button id="againBtn" class="big" data-t="again"></button>
   <div class="row2"><button id="menuBtn" data-t="menu"></button><button id="oShareBtn" class="sharebtn" data-t="shareRes"></button></div>
 </section>
@@ -108,6 +111,15 @@
   <button id="chestBox" class="chestbox">🎁</button>
   <div id="chestText" class="chesttext"></div>
   <button id="chestBack" class="big hidden" data-t="back"></button>
+</section>
+
+<section id="journey" class="screen hidden">
+  <h1 data-t="journeyTitle"></h1>
+  <div id="jStars" class="crystals"></div>
+  <div id="jTabs" class="tabs"></div>
+  <div id="jChapter" class="dim"></div>
+  <div id="jGrid" class="jgrid"></div>
+  <button id="jBack" data-t="back"></button>
 </section>
 
 <section id="ach" class="screen hidden">

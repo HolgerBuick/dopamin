@@ -911,3 +911,52 @@ test('new upgrades: a free start power, the phoenix rises once, dash training; t
   assert.ok(giftFor(7).chest && !giftFor(6).chest && giftFor(8).c === STREAK[0].c);
   assert.ok(META_BY_ID.phoenix.max === 1);
 });
+
+test('journey: stages are open in order, stars by goals, the third star wins, rewards once', async () => {
+  const J = await import('../src/content/journey.js');
+  assert.equal(J.STAGES.length, 30); assert.equal(J.MAX_STARS, 90);
+  for (const s of J.STAGES) {
+    assert.ok(J.METRICS[s.metric], s.id);
+    assert.ok(s.goals[0] < s.goals[1] && s.goals[1] < s.goals[2], s.id);
+    assert.ok(en.goals[s.metric] && de.goals[s.metric]);
+    for (const id of s.only || []) assert.ok((await import('../src/content/hazards.js')).HAZARD_BY_ID[id], id);
+  }
+  for (const c of J.CHAPTERS) assert.ok(en.chapters[c.id] && de.chapters[c.id]);
+  const save = newSave();
+  const [s1, s2] = J.STAGES;
+  assert.ok(J.stageOpen(save, s1) && !J.stageOpen(save, s2) && !J.chapterOpen(save, 1));
+  // a time stage: a star per target, the third ends the run as won
+  const run = createRun({ seed: s1.seed, mode: 'journey', stage: s1 });
+  run.player.lives = 999;
+  // (game time runs slower in slow motion, so tick until it is there)
+  const go = () => { if (run.pendingLevels) pickPerk(run, rollChoices(run)[0]); step(run, 1 / 60); };
+  for (let i = 0; i < 60 * 40 && J.metricOf(s1, run) < s1.goals[0] + 0.1; i++) go();
+  assert.equal(run.stars, 1);
+  assert.ok(run.out.some((e) => e.type === 'star' && e.n === 1));
+  assert.ok(run.hazards.every((h) => h.type === 'drifter'), 'only the allowed hazards');
+  for (let i = 0; i < 60 * 120 && !run.over; i++) go();
+  assert.ok(run.over && run.won && run.result.stars === 3 && run.result.won);
+  assert.ok(Math.abs(run.result.time - s1.goals[2]) < 1, 'time counted from the stage start');
+  const c0 = save.crystals;
+  let rw = J.recordStage(save, s1, 3);
+  assert.equal(rw.fresh, 3); assert.equal(save.crystals - c0, 3 * J.STAGE_STAR_REWARD);
+  rw = J.recordStage(save, s1, 2);
+  assert.equal(rw.fresh, 0); assert.equal(save.journey.stars[s1.id], 3, 'the best stays');
+  assert.ok(J.stageOpen(save, s2));
+  // the chapter: every stage with a star gives a chest, once
+  const chest = save.chest;
+  for (const s of J.STAGES.slice(1, 10)) J.recordStage(save, s, 2);
+  assert.equal(save.chest, chest + 120); assert.deepEqual(save.journey.chapters, [0]);
+  J.recordStage(save, J.STAGES[1], 3);
+  assert.equal(save.chest, chest + 120);
+  assert.ok(J.chapterOpen(save, 1), '21 stars open chapter 2');
+  // a stage later in the pace, with a boss and in its zone
+  const b = J.STAGE_BY_ID['2-10'];
+  const br = createRun({ seed: b.seed, mode: 'journey', stage: b });
+  assert.equal(br.t, 60); assert.equal(br.zone, 1); assert.equal(br.bossT, 6);
+  assert.equal(createRun({ mode: 'journey', stage: J.STAGE_BY_ID['1-1'] }).bossT, Infinity, 'no boss unless the stage has one');
+  // old saves get an empty journey
+  const mem = { data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } };
+  mem.setItem('dopamin.v2', JSON.stringify({ v: 2, runs: 3 }));
+  assert.deepEqual(loadSave(mem).journey, { stars: {}, chapters: [] });
+});

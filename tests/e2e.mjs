@@ -361,6 +361,34 @@ try {
   ok(await page.evaluate(() => window.__dopamin.save.best.rushBosses === 1 && window.__dopamin.save.best.rush > 0), 'boss rush record saved');
   await page.click('#oShareBtn');
   ok((await page.textContent('#shareLink')).includes('m=r'), 'boss rush challenge link');
+  // the journey: stage grid, a stage with its goal in the HUD, stars, the next stage
+  await page.goto(`http://localhost:${PORT}/`);
+  await page.waitForTimeout(400);
+  await page.click('#journeyBtn');
+  ok(await visible('journey') && (await page.locator('#jGrid .jtile').count()) === 10, 'journey: ten stages in the chapter');
+  ok((await page.locator('#jGrid .jtile:not(.locked)').count()) === 1, 'only the first stage is open');
+  await shot('25-journey');
+  await page.locator('#jGrid .jtile').first().click();
+  ok(await page.evaluate(() => window.__dopamin.run.mode === 'journey' && window.__dopamin.run.stage.id === '1-1'), 'stage 1-1 started');
+  await page.evaluate(() => { const r = window.__dopamin.run; r.player.lives = 99; r.t = 16; });
+  await page.waitForTimeout(500);
+  ok(await page.evaluate(() => window.__dopamin.run.stars === 1) && (await page.textContent('#banner')).includes('★'), 'first star live');
+  await shot('26-stage');
+  await page.evaluate(() => { window.__dopamin.run.t = 41; });
+  await page.waitForTimeout(4000);
+  ok(await visible('over') && (await page.locator('#oStarRow .on').count()) === 3, 'three stars on the over screen');
+  ok(await visible('nextBtn') && (await page.textContent('#oStageTxt')).includes('GESCHAFFT'), 'stage cleared, next stage offered');
+  ok(await page.evaluate(() => window.__dopamin.save.journey.stars['1-1'] === 3), 'stars saved');
+  await page.waitForTimeout(800);
+  await shot('27-stage-won');
+  await page.click('#nextBtn');
+  ok(await page.evaluate(() => window.__dopamin.run.stage.id === '1-2'), 'next stage');
+  await kill();
+  await page.waitForTimeout(3800);
+  await page.click('#menuBtn');
+  ok(await visible('journey') && (await page.locator('#jGrid .jtile:not(.locked)').count()) === 2, 'back on the journey, stage 2 open');
+  await page.click('#jBack');
+
   // phoenix and start power from the shop's upgrades
   await page.goto(`http://localhost:${PORT}/`);
   await page.waitForTimeout(400);
