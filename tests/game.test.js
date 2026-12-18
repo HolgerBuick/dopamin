@@ -443,13 +443,14 @@ test('the chest opens when full: crystals or a look the player does not own', as
   assert.equal(s.crystals, r1.n);
   assert.equal(s.chest, CHEST_GOAL + 5);
   const r2 = openChest(s, () => 0.01);
-  assert.ok(r2.type === 'skin' || r2.type === 'trail');
-  assert.ok(s.skins.includes(r2.id) || s.trails.includes(r2.id));
+  assert.ok(['skin', 'trail', 'death'].includes(r2.type));
+  assert.ok(s[r2.type + 's'].includes(r2.id));
   assert.equal(s.stats.chests, 2);
   const j = newSave(); j.chest = CHEST_GOAL;
   assert.ok(openChest(j, () => 0.99).jackpot);
   // when everything is owned it is always crystals
   const all = newSave(); all.chest = CHEST_GOAL; all.trails = TRAILS.map((t) => t.id); all.skins = SKINS.map((x) => x.id);
+  all.deaths = (await import('../src/content/deaths.js')).DEATHS.map((d) => d.id);
   assert.equal(openChest(all, () => 0.01).type, 'crystals');
   for (const t of TRAILS) assert.ok(en.trails[t.id] && de.trails[t.id], t.id);
 });
@@ -592,12 +593,12 @@ test('player level: XP per run, a reward for every level, level looks and chests
   assert.ok(runXp({ score: 5000, time: 60, near: 10, bossKills: 1, zone: 2 }) > runXp({ score: 5000, time: 60, near: 10, bossKills: 0, zone: 1 }));
   assert.equal(rankOf(1).id, 'rookie'); assert.equal(rankOf(12).id, 'silver'); assert.equal(rankOf(99).id, 'legend');
   for (const [lv, it] of Object.entries(LEVEL_ITEMS)) {
-    const list = it.type === 'skin' ? SKINS : TRAILS;
+    const list = { skin: SKINS, trail: TRAILS, death: (await import('../src/content/deaths.js')).DEATHS }[it.type];
     const x = list.find((y) => y.id === it.id);
     assert.ok(x && x.level === +lv && x.cost == null, `${it.id} is a level look`);
     assert.equal(rewardFor(+lv).chest, false);
   }
-  assert.equal(rewardFor(15).chest, true);
+  assert.equal(rewardFor(25).chest, true);
   const s = newSave();
   const out = addXp(s, levelXp(1) + levelXp(2) + 5);
   assert.deepEqual(out.from, { level: 1, xp: 0 });
@@ -606,12 +607,12 @@ test('player level: XP per run, a reward for every level, level looks and chests
   let need = 0; for (let l = 3; l < 5; l++) need += levelXp(l);
   addXp(s, need);
   assert.equal(s.plevel, 5); assert.ok(s.trails.includes('flame'));
-  need = 0; for (let l = 5; l < 15; l++) need += levelXp(l);
+  need = 0; for (let l = 5; l < 25; l++) need += levelXp(l);
   const chest = s.chest; addXp(s, need);
-  assert.ok(s.skins.includes('nova')); assert.equal(s.chest, chest + CHEST_GOAL);
+  assert.ok(s.skins.includes('nova') && s.skins.includes('plasma') && s.deaths.includes('supernova')); assert.equal(s.chest, chest + CHEST_GOAL);
   // the chest never gives a look that is a level reward
   const fresh = newSave(); fresh.chest = CHEST_GOAL;
-  for (let i = 0; i < 200; i++) { const r = openChest({ ...fresh, chest: CHEST_GOAL, skins: ['classic'], trails: ['glow'] }, () => i / 200); if (r.type !== 'crystals') assert.ok(!['nova', 'plasma', 'legend', 'flame'].includes(r.id)); }
+  for (let i = 0; i < 200; i++) { const r = openChest({ ...fresh, chest: CHEST_GOAL, skins: ['classic'], trails: ['glow'] }, () => i / 200); if (r.type !== 'crystals') assert.ok(!['nova', 'plasma', 'legend', 'flame', 'supernova'].includes(r.id)); }
   // old save without a level: backlog from its runs; a save that has a level gets none
   const mem = { data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } };
   mem.setItem('dopamin.v2', JSON.stringify({ v: 2, runs: 10, stats: { bosses: 2 } }));
@@ -704,4 +705,55 @@ test('new mutators: giants are bigger, no magnet pulls nothing, boss hunt halves
   for (const id of ['giants', 'nomagnet', 'bossy']) { assert.ok(en.mutators[id] && de.mutators[id]); }
   const { challengeLink, parseChallenge } = await import('../src/share.js');
   assert.equal(parseChallenge(new URL(challengeLink('https://x.org/', { score: 500, mode: 'rush' })).search).mode, 'rush');
+});
+
+test('death effects: each plays particles, delayed ones wait, gravity pulls; the run uses the chosen one', async () => {
+  const { DEATHS } = await import('../src/content/deaths.js');
+  const { newFx, updateFx } = await import('../src/fx.js');
+  for (const d of DEATHS) {
+    const fx = newFx();
+    d.play(fx, 100, 100, '1,2,3');
+    assert.ok(fx.parts.length > 20, d.id);
+    assert.ok(en.deaths[d.id] && de.deaths[d.id], d.id);
+  }
+  assert.ok(DEATHS[0].cost === 0 && DEATHS[0].id === 'classic');
+  const fx = newFx();
+  fx.parts.push({ x: 0, y: 0, vx: 0, vy: 0, life: 1, max: 1, delay: 0.5, g: 1000, drag: 0, color: '1,1,1', size: 2 });
+  updateFx(fx, 0.25);
+  assert.equal(fx.parts[0].y, 0, 'waits');
+  updateFx(fx, 0.3); updateFx(fx, 0.2);
+  assert.ok(fx.parts[0].vy > 100 && fx.parts[0].y > 0, 'falls');
+  const run = quietRun();
+  run.death = 'confetti';
+  run.player.lives = 1;
+  run.hazards = [{ kind: 'body', type: 'drifter', x: run.player.x, y: run.player.y, vx: 0, vy: 0, r: 20, ttl: 5 }];
+  tick(run, 0.1);
+  assert.ok(run.over && run.fx.parts.some((p) => p.g === 380), 'confetti falls');
+});
+
+test('weekly challenge: ISO weeks, the same two mutators and target for everybody, links carry the week', async () => {
+  const { weekKey, weeklyChallenge } = await import('../src/content/weekly.js');
+  const { MUTATOR_BY_ID } = await import('../src/content/mutators.js');
+  assert.equal(weekKey(new Date('2026-12-18T12:00:00Z')), '2026-W51');
+  assert.equal(weekKey(new Date('2026-12-14T00:00:00Z')), '2026-W51', 'Monday starts the week');
+  assert.equal(weekKey(new Date('2026-12-13T23:59:00Z')), '2026-W50');
+  assert.equal(weekKey(new Date('2027-01-01T12:00:00Z')), '2026-W53', 'early January can belong to the old year');
+  const seen = new Set();
+  for (let w = 1; w <= 52; w++) {
+    const c = weeklyChallenge(`2027-W${String(w).padStart(2, '0')}`);
+    assert.deepEqual(c, weeklyChallenge(c.week));
+    assert.equal(c.mutators.length, 2); assert.notEqual(c.mutators[0], c.mutators[1]);
+    assert.ok(c.mutators.every((id) => MUTATOR_BY_ID[id]));
+    assert.ok(c.target >= 5000 && c.target <= 9000 && c.target % 500 === 0, String(c.target));
+    seen.add(c.mutators.join());
+  }
+  assert.ok(seen.size > 10, 'it changes from week to week');
+  const { challengeLink, parseChallenge } = await import('../src/share.js');
+  const l = challengeLink('https://x.org/', { score: 700, mode: 'weekly', week: '2026-W51' });
+  assert.deepEqual(parseChallenge(new URL(l).search), { score: 700, mode: 'weekly', day: null, week: '2026-W51' });
+  assert.equal(parseChallenge('?c=5&m=w&w=bad').mode, 'normal');
+  const mem = { data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } };
+  mem.setItem('dopamin.v2', JSON.stringify({ v: 2, plevel: 4 }));
+  const s = loadSave(mem);
+  assert.deepEqual(s.deaths, ['classic']); assert.equal(s.death, 'classic'); assert.equal(s.weekly.done, false); assert.equal(s.stats.weeklies, 0);
 });

@@ -37,6 +37,8 @@ export const ACHIEVEMENTS = [
   { id: 'rank30', icon: '💎', stat: (s) => s.plevel, goal: 30, reward: 300 },
   { id: 'rush3', icon: '⚔️', stat: (s) => s.best.rushBosses, goal: 3, reward: 100 },
   { id: 'rush5', icon: '🔆', stat: (s) => s.best.rushBosses, goal: 5, reward: 250 },
+  { id: 'weekly1', icon: '🗓️', stat: (s) => s.stats.weeklies, goal: 1, reward: 80 },
+  { id: 'weekly4', icon: '📆', stat: (s) => s.stats.weeklies, goal: 4, reward: 250 },
   { id: 'codex', icon: '📖', stat: (s) => NORMAL_PERKS.filter((id) => s.seen.includes(id)).length, goal: NORMAL_PERKS.length, reward: 150 },
 ];
 

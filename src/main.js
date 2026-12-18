@@ -11,6 +11,8 @@ import { SKINS, SKIN_BY_ID } from './content/skins.js';
 import { MUTATORS, UNLOCK_RUNS, mutatorBonus } from './content/mutators.js';
 import { ACHIEVEMENTS, unlockAchievements } from './content/achievements.js';
 import { TRAILS } from './content/trails.js';
+import { DEATHS, DEATH_BY_ID } from './content/deaths.js';
+import { weekKey, weeklyChallenge, WEEK, WEEKLY_REWARD } from './content/weekly.js';
 import { CHEST_GOAL, openChest } from './content/chest.js';
 import { zoneOf } from './content/zones.js';
 import { rankOf, levelXp, runXp, addXp, RUSH_LEVEL } from './content/ranks.js';
@@ -111,6 +113,7 @@ function refreshTitle() {
   $('tBest').textContent = `🏆 ${tr('best')}: ${fmt(save.best.score)}`;
   $('tCrystals').textContent = `💎 ${fmt(save.crystals)}`;
   $('tDaily').textContent = save.daily.day === dayKey() ? tr('dailyBest', { n: fmt(save.daily.best) }) : '';
+  renderWeekly();
   const rushOpen = save.plevel >= RUSH_LEVEL;
   $('rushBtn').classList.toggle('locked', !rushOpen);
   $('tRush').textContent = !rushOpen ? tr('lockedLevel', { n: RUSH_LEVEL }) : save.best.rushBosses ? tr('rushBest', { n: save.best.rushBosses }) : '';
@@ -122,7 +125,7 @@ function refreshTitle() {
   show('tChestBtn', save.chest >= CHEST_GOAL);
   // a challenge from a friend's link
   show('challenge', !!challenge && !challenge.beaten);
-  if (challenge) $('chalText').textContent = tr(chalDaily() ? 'chalTextDaily' : challenge.mode === 'rush' ? 'chalTextRush' : 'chalText', { n: fmt(challenge.score) });
+  if (challenge) $('chalText').textContent = tr(chalDaily() ? 'chalTextDaily' : chalWeekly() ? 'chalTextWeekly' : challenge.mode === 'rush' ? 'chalTextRush' : 'chalText', { n: fmt(challenge.score) });
   show('howto', save.runs < 3);
   $('tAch').textContent = `${save.ach.length}/${ACHIEVEMENTS.length}`;
   const rk = rankOf(save.plevel);
@@ -168,6 +171,21 @@ function renderMutators(descId) {
   $('mutDesc').textContent = descId ? `${tr(`mutators.${descId}.1`)} · +${Math.round(MUTATORS.find((x) => x.id === descId).bonus * 100)} %` : '';
 }
 
+// The weekly challenge card on the title screen (after the first few runs, like the mutators).
+function renderWeekly() {
+  const wk = weeklyChallenge(weekKey());
+  if (save.weekly.week !== wk.week) { save.weekly = { week: wk.week, best: 0, done: false }; writeSave(save); }
+  show('weekly', save.runs >= UNLOCK_RUNS);
+  const now = new Date(), days = 7 - ((now.getUTCDay() + 6) % 7); // days left until Monday (UTC)
+  $('wLeft').textContent = tr(days === 1 ? 'weeklyLast' : 'weeklyLeft', { n: days });
+  const box = $('wMuts');
+  box.textContent = '';
+  for (const id of wk.mutators) { const mu = MUTATORS.find((x) => x.id === id); box.append(el('span', 'chip', `${mu.icon} ${tr(`mutators.${id}.0`)}`)); }
+  $('wGoal').textContent = save.weekly.done ? tr('weeklyDone')
+    : `${tr('weeklyGoal', { n: fmt(wk.target), c: WEEKLY_REWARD })}${save.weekly.best ? ' · ' + tr('weeklyBest', { n: fmt(save.weekly.best) }) : ''}`;
+  $('weekly').classList.toggle('done', save.weekly.done);
+}
+
 let bannerT;
 function banner(txt, tone = '') {
   const b = $('banner');
@@ -187,8 +205,12 @@ function startRun(m = 'normal', { challenge: ch = null } = {}) {
   mode = m;
   const day = dayKey();
   const missions = todaysMissions().map((x, i) => ({ ...x, index: i })).filter((x) => !x.done);
-  const mutators = m !== 'normal' || save.runs < UNLOCK_RUNS ? [] : save.mutators;
-  run = createRun({ ...sz(), mode: m, meta: save.meta, missions, mutators, seed: m === 'daily' ? daySeed(day) : (Date.now() ^ (Math.random() * 1e9)) >>> 0 });
+  const wk = m === 'weekly' ? weeklyChallenge(weekKey()) : null;
+  const mutators = wk ? wk.mutators : m !== 'normal' || save.runs < UNLOCK_RUNS ? [] : save.mutators;
+  const seed = m === 'daily' ? daySeed(day) : wk ? wk.seed : (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+  run = createRun({ ...sz(), mode: m, meta: save.meta, missions, mutators, seed });
+  run.weekly = wk;
+  run.death = save.death;
   run.mode = m;
   run.day = day;
   run.keys = keys;
@@ -199,6 +221,7 @@ function startRun(m = 'normal', { challenge: ch = null } = {}) {
   run.ghost = m === 'daily' ? (today ? save.daily.ghost : null) : save.best.pace.length > 1 ? { pace: save.best.pace } : null;
   run.recordTarget = m === 'daily' ? (today ? save.daily.best : 0) : m === 'rush' ? save.best.rush : save.best.score;
   if (m === 'rush') run.ghost = null;
+  if (wk && !save.weekly.done) run.recordTarget = wk.target; // the HUD's 🎯 shows the weekly target
   if (ch) { run.challenge = ch; run.recordTarget = ch.score; }
   if (m === 'rush' && !save.best.rushBosses) setTimeout(() => { if (run?.mode === 'rush' && screen === 'play') banner(tr('rushHint'), 'cyan'); }, 1300);
   if (run.ghost?.track) setTimeout(() => { if (run?.mode === 'daily' && screen === 'play') banner(tr('ghostHint'), 'cyan'); }, 900);
@@ -206,7 +229,7 @@ function startRun(m = 'normal', { challenge: ch = null } = {}) {
   dying = 0;
   if (save.runs < 3) { show('hint', false); void $('hint').offsetWidth; show('hint', true); setTimeout(() => show('hint', false), 6000); }
   setScreen('play');
-  banner(tr(m === 'daily' ? 'daily' : m === 'rush' ? 'rushGo' : 'go'), m === 'rush' ? 'red' : 'cyan');
+  banner(tr(m === 'daily' ? 'daily' : m === 'rush' ? 'rushGo' : m === 'weekly' ? 'weeklyTitle' : 'go'), m === 'rush' ? 'red' : 'cyan');
 }
 
 function togglePause() {
@@ -274,6 +297,15 @@ function startDying() {
       save.daily.ghost = { track: r.track, pace: r.pace };
     }
   }
+  // weekly challenge: the best of the week, and the reward the first time the target is reached
+  if (run.weekly && save.weekly.week === run.weekly.week) {
+    save.weekly.best = Math.max(save.weekly.best, r.score);
+    if (!save.weekly.done && r.score >= run.weekly.target) {
+      save.weekly.done = true; save.stats.weeklies++;
+      save.crystals += WEEKLY_REWARD; save.chest += CHEST_GOAL;
+      r.weeklyWon = true;
+    }
+  }
   r.chestFrom = save.chest;
   save.chest += r.crystals;
   save.runs++;
@@ -331,6 +363,8 @@ function showOver() {
   const ch = run.challenge;
   if (ch && r.score > ch.score) ch.beaten = true;
   $('oChal').textContent = !ch ? '' : ch.beaten ? tr('chalOverWon') : tr('chalOverLost', { n: fmt(ch.score - r.score) });
+  if (run.weekly && !ch) $('oChal').textContent = r.weeklyWon ? tr('weeklyWon', { c: WEEKLY_REWARD }) : save.weekly.done ? '' : tr('weeklyMiss', { n: fmt(run.weekly.target - r.score) });
+  drawCurve(r);
   $('oAch').textContent = r.newAch.length ? `🏆 ${tr('achDone')}: ${r.newAch.map((a) => tr('ach.' + a.id + '.0')).join(', ')} (+${r.newAch.reduce((x, a) => x + a.reward, 0)} 💎)` : '';
   $('oMissions').textContent = done.length ? `✅ ${tr('missionsRun')}: ${done.length} (+${done.reduce((a, m) => a + m.reward, 0)} 💎)` : '';
   // Count the score up with ticking sounds, then the record fanfare, then the crystals.
@@ -391,7 +425,7 @@ function levelBar(r) {
       bar.style.transition = 'none'; bar.style.width = '0%';
       const parts = [`+${rw.crystals} 💎`];
       if (rw.chest) parts.push(tr('rewardChest'));
-      if (rw.item) parts.push(tr('rewardItem', { name: tr(`${rw.item.type === 'skin' ? 'skins' : 'trails'}.${rw.item.id}`) }));
+      if (rw.item) parts.push(tr('rewardItem', { name: tr(`${rw.item.type}s.${rw.item.id}`) }));
       rewards.push(parts.join(' · '));
       $('oLvRewards').textContent = rewards[rewards.length - 1];
       banner(tr('plevelUp', { n: lvl }), 'gold');
@@ -405,12 +439,43 @@ function levelBar(r) {
   setTimeout(next, 100);
 }
 
+// After a run: the score over time, against the record run (or today's best daily run) when there is one.
+function drawCurve(r) {
+  const other = run.ghost?.pace, me = r.pace;
+  const on = me.length >= 4 && other?.length >= 2;
+  show('oCurveBox', on);
+  if (!on) return;
+  $('oCurveRec').textContent = tr(run.mode === 'daily' ? 'curveDaily' : 'curveRecord');
+  const cv = $('oCurve'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height, pad = 8;
+  const n = Math.max(me.length, other.length), top = Math.max(1, ...me, ...other);
+  const X = (i) => pad + (i / (n - 1)) * (W - pad * 2), Y = (v) => H - pad - (v / top) * (H - pad * 2);
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 2;
+  for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.moveTo(pad, Y((top * k) / 4)); ctx.lineTo(W - pad, Y((top * k) / 4)); ctx.stroke(); }
+  const path = (arr, color, w, dash) => {
+    ctx.setLineDash(dash); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineJoin = 'round';
+    ctx.beginPath(); arr.forEach((v, i) => ctx[i ? 'lineTo' : 'moveTo'](X(i), Y(v))); ctx.stroke();
+  };
+  path(other, 'rgba(125,249,255,0.8)', 4, [12, 10]);
+  // this run, drawn on with a short animation
+  const t0 = performance.now();
+  const anim = (now) => {
+    if (screen !== 'over' || run?.result !== r) return;
+    const k = Math.min(1, (now - t0) / 900), m = Math.max(2, Math.ceil(me.length * k));
+    path(me.slice(0, m), '#ff3d8b', 6, []);
+    if (k < 1) requestAnimationFrame(anim);
+    else { ctx.setLineDash([]); ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(X(me.length - 1), Y(me[me.length - 1]), 7, 0, Math.PI * 2); ctx.fill(); }
+  };
+  requestAnimationFrame(anim);
+}
+
 // Live during a run: the moment the record (or today's daily best) is passed.
 function checkLiveRecord() {
   if (run.recordHit || run.recordTarget <= 0 || run.score <= run.recordTarget) return;
   run.recordHit = true;
   const ghostRun = run.mode === 'daily' && run.ghost;
-  banner(tr(run.challenge ? 'chalWon' : ghostRun ? 'ghostBeaten' : 'recordLive'), 'gold');
+  const weeklyHit = run.weekly && !save.weekly.done && !run.challenge;
+  banner(tr(run.challenge ? 'chalWon' : weeklyHit ? 'weeklyLive' : ghostRun ? 'ghostBeaten' : 'recordLive'), 'gold');
   audio.sfx.record();
   vib([40, 40, 40, 40, 120]);
   const p = run.player;
@@ -459,10 +524,10 @@ $('chestBox').onclick = () => {
     $('chestText').textContent = `${rw.jackpot ? tr('chestJackpot') + ' ' : ''}+${rw.n} 💎`;
     audio.sfx.pick(rw.jackpot ? 'legendary' : 'epic');
   } else {
-    if (rw.type === 'skin') save.skin = rw.id; else save.trail = rw.id; // wear the new look at once
+    save[rw.type] = rw.id; // wear the new look at once (save.skin / trail / death)
     writeSave(save);
-    box.textContent = rw.type === 'skin' ? '🌟' : TRAILS.find((t) => t.id === rw.id).icon;
-    $('chestText').textContent = tr('chestNew', { name: tr(`${rw.type === 'skin' ? 'skins' : 'trails'}.${rw.id}`) });
+    box.textContent = rw.type === 'skin' ? '🌟' : rw.type === 'trail' ? TRAILS.find((t) => t.id === rw.id).icon : DEATH_BY_ID[rw.id].icon;
+    $('chestText').textContent = tr('chestNew', { name: tr(`${rw.type}s.${rw.id}`) });
     audio.sfx.pick('legendary');
   }
   checkAchievements();
@@ -520,6 +585,27 @@ function renderShop() {
     }));
   }
   renderTrails(list, bought);
+  renderDeaths(list, bought);
+}
+// Death effects: choosing one plays it in the background as a preview.
+function renderDeaths(list, bought) {
+  list.append(el('h3', null, tr('deathsHead')));
+  for (const d of DEATHS) {
+    const owned = save.deaths.includes(d.id), active = save.death === d.id;
+    const row = shopRow(el('div', 'icon', d.icon), tr('deaths.' + d.id), [], active ? tr('active') : owned ? tr('select') : price(d), {
+      on: active,
+      disabled: active || (!owned && (d.cost == null || save.crystals < d.cost)),
+      onClick: () => {
+        if (!owned) { if (d.cost == null || save.crystals < d.cost) return; save.crystals -= d.cost; save.deaths.push(d.id); }
+        save.death = d.id;
+        const { W, H } = sz();
+        d.play(demo.fx, W / 2, H * 0.3, (SKIN_BY_ID[save.skin] || SKINS[0]).glow);
+        bought();
+        checkAchievements();
+      },
+    });
+    list.append(row);
+  }
 }
 // a price in crystals, or the player level that unlocks it
 const price = (x) => (x.cost == null ? tr('lockedLevel', { n: x.level }) : `${fmt(x.cost)} 💎`);
@@ -573,7 +659,7 @@ function renderAchievements() {
   dl.textContent = '';
   const st = save.stats;
   for (const [k, v] of [['runs', save.runs], ['time', fmtTime(st.time)], ['near', st.near], ['sparks', st.sparks], ['gold', st.gold],
-    ['smashed', st.smashed], ['bosses', st.bosses], ['dashNear', st.dashNear], ['od', st.od], ['missions', st.missions], ['legend', st.legend], ['powerups', st.powerups], ['zone', save.best.zone], ['plevel', save.plevel], ['rush', save.best.rushBosses]]) {
+    ['smashed', st.smashed], ['bosses', st.bosses], ['dashNear', st.dashNear], ['od', st.od], ['missions', st.missions], ['legend', st.legend], ['powerups', st.powerups], ['zone', save.best.zone], ['plevel', save.plevel], ['rush', save.best.rushBosses], ['weeklies', st.weeklies]]) {
     dl.append(el('dt', null, tr('stats.' + k)), el('dd', null, typeof v === 'number' ? fmt(v) : v));
   }
 }
@@ -587,7 +673,8 @@ let challenge = parseChallenge(location.search);
 if (challenge) history.replaceState(null, '', location.pathname);
 const BASE = location.origin + location.pathname;
 const chalDaily = () => challenge?.mode === 'daily' && challenge.day === dayKey(); // an old daily run is played as a normal run
-$('chalGo').onclick = () => startRun(chalDaily() ? 'daily' : challenge.mode === 'rush' ? 'rush' : 'normal', { challenge });
+const chalWeekly = () => challenge?.mode === 'weekly' && challenge.week === weekKey(); // so is last week's challenge
+$('chalGo').onclick = () => startRun(chalDaily() ? 'daily' : chalWeekly() ? 'weekly' : challenge.mode === 'rush' ? 'rush' : 'normal', { challenge });
 $('chalNo').onclick = () => { challenge = null; audio.sfx.ui(); refreshTitle(); };
 
 // What is shared: after a run its score (and for the daily run the same world), else the record, else just the game.
@@ -595,8 +682,8 @@ let shareData = null;
 function openShare(from) {
   audio.init(); audio.sfx.ui();
   const r = from === 'over' && run?.result ? run.result : null, best = save.best.score;
-  const link = r ? challengeLink(BASE, { score: r.score, mode: run.mode, day: run.day }) : challengeLink(BASE, { score: best });
-  const text = r ? tr(run.mode === 'daily' ? 'shareTextDaily' : run.mode === 'rush' ? 'shareTextRush' : 'shareTextRun', { n: fmt(r.score), b: r.bossKills }) : best ? tr('shareTextBest', { n: fmt(best) }) : tr('shareText');
+  const link = r ? challengeLink(BASE, { score: r.score, mode: run.mode, day: run.day, week: run.weekly?.week }) : challengeLink(BASE, { score: best });
+  const text = r ? tr(run.mode === 'daily' ? 'shareTextDaily' : run.mode === 'rush' ? 'shareTextRush' : run.mode === 'weekly' ? 'shareTextWeekly' : 'shareTextRun', { n: fmt(r.score), b: r.bossKills }) : best ? tr('shareTextBest', { n: fmt(best) }) : tr('shareText');
   shareData = { from, r, link, text, card: null };
   setScreen('share');
   $('shareSub').textContent = r ? tr('shareSubRun', { n: fmt(r.score) }) : tr('shareSubGame');
@@ -661,6 +748,7 @@ $('oShareBtn').onclick = () => openShare('over');
 // ---------- buttons ----------
 $('playBtn').onclick = () => startRun('normal');
 $('dailyBtn').onclick = () => startRun('daily');
+$('weeklyBtn').onclick = () => startRun('weekly');
 $('rushBtn').onclick = () => {
   if (save.plevel >= RUSH_LEVEL) return startRun('rush');
   audio.init(); audio.sfx.ui(); vib(15);
@@ -820,7 +908,7 @@ window.__dopamin = { get run() { return run; }, get screen() { return screen; },
 // fetch the game's files fresh and compare them with what was loaded; if they differ the page reloads - at
 // once on the title screen, otherwise as soon as the player is back there (never in the middle of a run).
 const APP_FILES = ['index.html', 'styles.css', ...['audio', 'config', 'fx', 'game', 'i18n', 'main', 'qr', 'render', 'rng', 'save', 'share', 'util'].map((n) => `src/${n}.js`),
-  ...['achievements', 'bosses', 'events', 'hazards', 'meta', 'missions', 'mutators', 'perks', 'skins', 'trails', 'chest', 'zones', 'powerups', 'ranks'].map((n) => `src/content/${n}.js`)];
+  ...['achievements', 'bosses', 'events', 'hazards', 'meta', 'missions', 'mutators', 'perks', 'skins', 'trails', 'chest', 'zones', 'powerups', 'ranks', 'deaths', 'weekly'].map((n) => `src/content/${n}.js`)];
 let baseline = null, updatePending = false, lastCheck = 0;
 async function fingerprint() {
   const parts = await Promise.all(APP_FILES.map((f) => fetch(f, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''))));

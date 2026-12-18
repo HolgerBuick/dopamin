@@ -20,7 +20,7 @@ export const levelXp = (level) => Math.round(220 + 110 * (level - 1) + 6 * (leve
 export const runXp = (r) => Math.round(r.score / 25 + r.time + r.near * 2 + r.bossKills * 60 + Math.max(0, (r.zone || 1) - 1) * 40);
 
 // Looks you get at certain levels (they are also in SKINS / TRAILS with `level` and no price).
-export const LEVEL_ITEMS = { 5: { type: 'trail', id: 'flame' }, 10: { type: 'skin', id: 'nova' }, 20: { type: 'skin', id: 'plasma' }, 30: { type: 'skin', id: 'legend' } };
+export const LEVEL_ITEMS = { 5: { type: 'trail', id: 'flame' }, 10: { type: 'skin', id: 'nova' }, 15: { type: 'death', id: 'supernova' }, 20: { type: 'skin', id: 'plasma' }, 30: { type: 'skin', id: 'legend' } };
 
 export function rewardFor(level) {
   const item = LEVEL_ITEMS[level] || null;
@@ -39,7 +39,7 @@ export function addXp(save, xp) {
     save.crystals += rw.crystals;
     if (rw.chest) save.chest += CHEST_GOAL;
     if (rw.item) {
-      const list = rw.item.type === 'skin' ? save.skins : save.trails;
+      const list = save[rw.item.type + 's']; // skins, trails, deaths
       if (!list.includes(rw.item.id)) list.push(rw.item.id);
     }
     ups.push(rw);

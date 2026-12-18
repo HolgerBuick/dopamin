@@ -42,6 +42,12 @@
     <button id="shopBtn" data-t="shopBtn"></button>
     <button id="achBtn"><span data-t="achBtn"></span><small id="tAch"></small></button>
   </div>
+  <div id="weekly" class="weekly hidden">
+    <div class="wtop"><b data-t="weeklyTitle"></b><small id="wLeft"></small></div>
+    <div id="wMuts" class="wmuts"></div>
+    <div id="wGoal" class="wgoal"></div>
+    <button id="weeklyBtn" data-t="weeklyGo"></button>
+  </div>
   <div class="missions"><div class="mtitle" data-t="missionsTitle"></div><ul id="missionList"></ul></div>
   <button id="installBtn" class="install hidden" data-t="install"></button>
   <button id="tShareBtn" class="sharebtn" data-t="shareBtn"></button>
@@ -68,6 +74,7 @@
   <div id="oScore" class="bigscore">0</div>
   <div id="oRecord" class="record hidden" data-t="newRecord"></div>
   <dl id="oStats"></dl>
+  <div id="oCurveBox" class="ocurve hidden"><canvas id="oCurve" width="600" height="150"></canvas><div class="legend"><span class="you" data-t="curveYou"></span><span class="rec" id="oCurveRec"></span></div></div>
   <div id="oMissions" class="omissions"></div>
   <div id="oAch" class="oach"></div>
   <div id="oCrystals"></div>

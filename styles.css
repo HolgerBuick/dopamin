@@ -191,3 +191,19 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 .modes button { font-size: 14px; padding: 11px 6px; }
 .modes .rush { border-color: #ff3d6b66; }
 .modes .rush.locked { opacity: 0.55; }
+/* the weekly challenge on the title screen */
+.weekly { width: min(340px, 100%); background: linear-gradient(135deg, rgba(122, 31, 255, 0.28), rgba(255, 61, 139, 0.22)); border: 1px solid #ff3d8b55; border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.weekly .wtop { display: flex; justify-content: space-between; align-items: baseline; }
+.weekly .wtop small { color: var(--gold); font-weight: 700; font-size: 11px; }
+.weekly .wmuts { display: flex; gap: 6px; flex-wrap: wrap; }
+.weekly .chip { font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: #1d1238; }
+.weekly .wgoal { font-size: 13px; font-weight: 700; color: #e9dcff; }
+.weekly button { align-self: flex-start; padding: 8px 18px; font-size: 14px; }
+.weekly.done { opacity: 0.7; }
+.weekly.done button { display: none; }
+/* the score curve after a run */
+.ocurve { width: min(300px, 80vw); display: flex; flex-direction: column; gap: 2px; }
+#oCurve { position: static; inset: auto; width: 100%; height: auto; aspect-ratio: 4 / 1; touch-action: auto; background: rgba(29, 18, 56, 0.6); border-radius: 10px; }
+.ocurve .legend { display: flex; justify-content: center; gap: 14px; font-size: 11px; font-weight: 700; }
+.ocurve .you { color: #ff3d8b; } .ocurve .rec { color: #7df9ff; }
+.ocurve .you::before { content: '━ '; } .ocurve .rec::before { content: '┅ '; }

@@ -25,7 +25,12 @@ export function flash(fx, color, amount) {
 }
 
 export function updateFx(fx, dt) {
-  for (const p of fx.parts) { p.life -= dt; p.vx *= 1 - 2.5 * dt; p.vy *= 1 - 2.5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+  // optional per particle: delay (wait before it appears), drag (slow-down, default 2.5), g (gravity)
+  for (const p of fx.parts) {
+    if (p.delay > 0) { p.delay -= dt; continue; }
+    const d = 1 - (p.drag ?? 2.5) * dt;
+    p.life -= dt; p.vx *= d; p.vy = p.vy * d + (p.g || 0) * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+  }
   fx.parts = fx.parts.filter((p) => p.life > 0);
   for (const t of fx.texts) { t.life -= dt; t.y -= 45 * dt; }
   fx.texts = fx.texts.filter((t) => t.life > 0);

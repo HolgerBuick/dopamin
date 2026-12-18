@@ -102,11 +102,15 @@ try {
   await page.evaluate(() => { window.__dopamin.save.crystals = 2000; });
   await page.click('#shopBtn');
   await page.click('#tabStyle');
-  ok((await page.locator('#metaList .mrow').count()) === 15, 'nine skins and six trails');
+  ok((await page.locator('#metaList .mrow').count()) === 21, 'nine skins, six trails, six death effects');
   ok((await page.locator('#metaList .mrow').nth(8).textContent()).includes('Stufe 30'), 'level skin locked with its level');
   await page.locator('#metaList .mrow').nth(5).locator('button').click();
   ok((await page.evaluate(() => window.__dopamin.save.skin)) === 'rainbow', 'skin bought and chosen');
   await shot('7-skins');
+  await page.locator('#metaList .mrow').nth(17).locator('button').click();
+  ok((await page.evaluate(() => window.__dopamin.save.death)) === 'confetti', 'death effect bought and chosen');
+  ok((await page.locator('#metaList .mrow').nth(20).textContent()).includes('Stufe 15'), 'supernova is a level reward');
+  ok((await page.locator('#metaList h3').count()) === 3, 'skins, trails and death sections');
   await page.click('#tabUp');
   ok((await page.locator('#metaList .mrow').count()) >= 7, 'upgrades tab');
   await page.click('#shopBack');
@@ -185,7 +189,7 @@ try {
   await page.evaluate(() => { window.__dopamin.save.crystals = 2000; window.__dopamin.save.trails = ['glow']; window.__dopamin.save.trail = 'glow'; });
   await page.click('#shopBtn');
   await page.click('#tabStyle');
-  ok((await page.locator('#metaList h3').count()) === 2, 'skins and trails sections');
+  ok((await page.locator('#metaList h3').count()) === 3, 'skins, trails and death sections (again)');
   await page.locator('#metaList .mrow').nth(10).locator('button').click();
   ok((await page.evaluate(() => window.__dopamin.save.trail)) === 'comet', 'trail bought and chosen');
   await shot('13-trails');
@@ -267,6 +271,34 @@ try {
   ok((await page.textContent('#oChal')).includes('geschafft'), 'challenge result on the over screen');
   await page.click('#menuBtn');
   ok(!(await visible('challenge')), 'beaten challenge gone');
+
+  // weekly challenge: same mutators and world for everybody, a reward once, the score curve after the run
+  ok(await visible('weekly') && (await page.locator('#wMuts .chip').count()) === 2, 'weekly challenge on the title');
+  await shot('21-weekly');
+  const wk = await page.evaluate(async () => (await import('/src/content/weekly.js')).weeklyChallenge((await import('/src/content/weekly.js')).weekKey()));
+  await page.click('#weeklyBtn');
+  ok(await page.evaluate((w) => { const r = window.__dopamin.run; return r.mode === 'weekly' && r.mutators.join() === w.mutators.join() && r.recordTarget === w.target; }, wk), 'weekly run with its mutators and target');
+  await page.evaluate(() => { const r = window.__dopamin.run; r.player.lives = 99; r.mods.dark = 0; });
+  await page.waitForTimeout(2500);
+  const pre2 = await page.evaluate(() => ({ c: window.__dopamin.save.crystals, chest: window.__dopamin.save.chest }));
+  await page.evaluate((t) => { window.__dopamin.run.score = t + 100; }, wk.target);
+  await page.waitForTimeout(300);
+  ok((await page.textContent('#banner')).includes('WOCHENZIEL'), 'weekly goal reached live');
+  await page.waitForTimeout(2600);
+  await kill();
+  await page.waitForTimeout(500);
+  await shot('22-death-confetti');
+  await page.waitForTimeout(3400);
+  ok((await page.textContent('#oChal')).includes('Wochen-Challenge geschafft'), 'weekly done on the over screen');
+  ok(await page.evaluate((p) => { const s = window.__dopamin.save; return s.weekly.done && s.stats.weeklies === 1 && s.chest >= p.chest + 120 && s.ach.includes('weekly1'); }, pre2), 'weekly reward and trophy');
+  ok(await visible('oCurveBox'), 'score curve after the run');
+  await page.waitForTimeout(1200);
+  await shot('23-weekly-over');
+  await page.click('#oShareBtn');
+  ok((await page.textContent('#shareLink')).includes('m=w&w=' + wk.week), 'weekly challenge link');
+  await page.click('#shareBack');
+  await page.click('#menuBtn');
+  ok((await page.textContent('#wGoal')).includes('geschafft'), 'weekly card says done');
 
   // boss rush: locked below its level, then a boss at once, the prism's sweeping beams, a free power after a boss
   await page.evaluate(() => { window.__dopamin.save.plevel = 1; });

@@ -9,6 +9,7 @@ import { MISSION_BY_ID } from './content/missions.js';
 import { MUTATOR_BY_ID, mutatorBonus } from './content/mutators.js';
 import { META } from './content/meta.js';
 import { zoneOf } from './content/zones.js';
+import { DEATH_BY_ID } from './content/deaths.js';
 import { POWERUPS, POWER_BY_ID } from './content/powerups.js';
 import { makeRng } from './rng.js';
 import { newFx, updateFx, burst, text, ring as fxRing, flash } from './fx.js';
@@ -479,10 +480,8 @@ function die(run) {
     mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), crystals: crystalsFor(run), mode: run.mode,
     pace: [...run.pace, Math.round(run.score)], track: run.track, zone: run.zone + 1, powerups: run.powerGot,
   };
-  burst(run.fx, p.x, p.y, '255,255,255', 60, 500, 4);
-  burst(run.fx, p.x, p.y, '125,249,255', 60, 300, 3);
-  fxRing(run.fx, p.x, p.y, '255,30,60', 400, 1, 16);
-  flash(run.fx, '255,30,60', 0.8);
+  // the look of the death is the player's choice (run.death, run.skin set by main.js)
+  (DEATH_BY_ID[run.death] || DEATH_BY_ID.classic).play(run.fx, p.x, p.y, run.skin?.glow || '125,249,255');
   run.fx.shake = 30;
   emit(run, 'death');
 }

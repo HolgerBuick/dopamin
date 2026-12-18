@@ -75,7 +75,7 @@ export function createRenderer(canvas, tr, probe) {
     for (const q of run.pickups || []) if (!blink(q)) g(POWER_BY_ID[q.id].color, q.x, q.y, 46 + 6 * Math.sin(time * 6), 0.9);
     if (run.boss) g(run.boss.def.color, run.boss.x, run.boss.y, run.boss.r * 2.6, run.boss.hurt > 0 ? 1 : 0.7);
     if (!run.demo) playerGlow(run, time);
-    for (const q of fx.parts) { ctx.globalAlpha = Math.max(0, q.life / q.max); ctx.fillStyle = `rgb(${q.color})`; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); }
+    for (const q of fx.parts) { if (q.delay > 0) continue; ctx.globalAlpha = Math.max(0, q.life / q.max); ctx.fillStyle = `rgb(${q.color})`; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); }
     ctx.globalAlpha = 1;
     for (const r of fx.rings) { const k = 1 - r.life / r.max; circle(r.x, r.y, r.maxR * easeOut(k), `rgba(${r.color},${(1 - k) * 0.9})`, r.width * (1 - k) + 1); }
 

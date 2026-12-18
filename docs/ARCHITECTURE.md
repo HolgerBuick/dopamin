@@ -21,6 +21,8 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 | `src/content/chest.js` | The chest: filled by earned crystals, `openChest(save)` picks the reward |
 | `src/content/mutators.js` | Optional challenges before a run: `mod` + crystal `bonus` |
 | `src/content/ranks.js` | Player level: `levelXp`, `runXp(result)`, ranks, `LEVEL_ITEMS`, `addXp(save, xp)` pays rewards |
+| `src/content/deaths.js` | Final bursts (death effects): `play(fx, x, y, color)` per look |
+| `src/content/weekly.js` | The weekly challenge: `weekKey()` (ISO week), `weeklyChallenge(week)` → mutators, seed, target |
 | `src/content/achievements.js` | Lifetime trophies: `stat(save)`, `goal`, `reward`; `unlockAchievements(save)` |
 | `src/qr.js` | QR code generator (byte mode, level M, versions 1–10) and `drawQR` |
 | `src/share.js` | Challenge links (`challengeLink` / `parseChallenge`) and the share picture (`drawCard`) |
@@ -28,7 +30,7 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 | `src/audio.js` | WebAudio sound effects and the step-sequencer music (tempo follows intensity) |
 | `src/fx.js` | Particles, floating texts, rings, shake, flash (visual only, kept in `run.fx`) |
 | `src/i18n.js` | English + German texts |
-| `src/save.js` | localStorage progress (crystals, upgrades, records, lifetime stats, trophies, mutators, missions, streak, skins, player level, codex, options) |
+| `src/save.js` | localStorage progress (crystals, upgrades, records, lifetime stats, trophies, mutators, missions, streak, skins, trails, final bursts, weekly challenge, player level, codex, options) |
 | `sw.js`, `manifest.webmanifest`, `icons/`, `icon.svg` | PWA: install + offline (`tools/make-icons.mjs` draws the PNGs) |
 | `tools/serve.js` | Static file server for local play and the browser test |
 
@@ -113,6 +115,7 @@ after the daily reward and buying a skin). "Calm effects" (`save.calm`) tones do
 - **a power-up:** a row in `POWERUPS` (+ `powerups.<id>` banner text); a timed one is read via `run.buffs.<id>`,
   an instant one in `takePower` (game.js).
 - **a trail:** a row in `TRAILS` (+ `trails.<id>`), and its drawing as a `style` branch in `playerGlow`.
+- **a final burst:** a row in `DEATHS` with `play` (+ `deaths.<id>`). Particles may use `g`, `drag`, `delay` (fx.js).
 - **a mutator:** a row in `MUTATORS` (+ `mutators.<id>: [name, description]`).
 - **a trophy:** a row in `ACHIEVEMENTS` (+ `ach.<id>: [name, description with {n}]`). A new lifetime number goes
   into `save.stats` (newSave + it is merged on load) and is added up in `startDying` in main.js.

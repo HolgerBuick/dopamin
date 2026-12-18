@@ -1,16 +1,18 @@
 // Sharing: links (with a challenge to beat a score), and the picture that goes with a shared result.
-// A challenge link carries the score to beat (c), the mode (m: n = normal, d = daily run, r = boss rush) and the day of a daily
+// A challenge link carries the score to beat (c), the mode (m: n = normal, d = daily run, r = boss rush, w = weekly challenge with its week in w) and the day of a daily
 // run (d) – nothing about the player. The friend who opens it sees the challenge on the title screen.
 import { qrMatrix, drawQR } from './qr.js';
 import { fmt, fmtTime } from './util.js';
+import { WEEK } from './content/weekly.js';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 // base: the game's address without query (location.origin + location.pathname in the browser)
-export function challengeLink(base, { score, mode = 'normal', day } = {}) {
+export function challengeLink(base, { score, mode = 'normal', day, week } = {}) {
   if (!score) return base;
-  const p = new URLSearchParams({ c: String(Math.round(score)), m: mode === 'daily' ? 'd' : mode === 'rush' ? 'r' : 'n' });
+  const p = new URLSearchParams({ c: String(Math.round(score)), m: { daily: 'd', rush: 'r', weekly: 'w' }[mode] || 'n' });
   if (mode === 'daily' && day) p.set('d', day);
+  if (mode === 'weekly' && week) p.set('w', week);
   return `${base}?${p}`;
 }
 
@@ -20,6 +22,8 @@ export function parseChallenge(search) {
   const score = Number(p.get('c'));
   if (!Number.isInteger(score) || score <= 0 || score > 1e9) return null;
   const daily = p.get('m') === 'd' && DAY.test(p.get('d') || '');
+  const weekly = p.get('m') === 'w' && WEEK.test(p.get('w') || '');
+  if (weekly) return { score, mode: 'weekly', day: null, week: p.get('w') };
   return { score, mode: daily ? 'daily' : p.get('m') === 'r' ? 'rush' : 'normal', day: daily ? p.get('d') : null };
 }
 

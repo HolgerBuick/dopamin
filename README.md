@@ -10,7 +10,7 @@ escapes. Level up during the run and pick one of three powers.
 
 Between runs: crystals buy permanent upgrades and skins; three **daily missions** and a **daily reward** with a
 streak bring you back; the **daily run** is the same world for everybody each day. Take two matching powers
-and a **legendary** one appears. After a few runs, **mutators** make runs harder for more crystals, and 33
+and a **legendary** one appears. After a few runs, **mutators** make runs harder for more crystals, and 35
 **trophies** with a statistics screen track everything you have done. During a run you see whether you are ahead
 of your record (▲/▼); in the daily run your best try of the day races along as a ghost. Earned crystals fill a
 **chest** with crystals, skins or trails inside. Every 45 seconds the run enters a new **zone** (new colours, a new
@@ -20,7 +20,10 @@ fifth a chest, and levels 5, 10, 20 and 30 give looks you cannot buy; ranks go f
 codex** on the trophy screen shows every power you have discovered – new ones are marked on the level-up cards.
 From player level 3 the **boss rush** opens: one boss after another, ending with the Prism and its sweeping
 beams, a free power after each win – and an escaped boss costs a life. Eight **mutators** (giants, no magnet,
-boss hunt …) make normal runs harder for more crystals.
+boss hunt …) make normal runs harder for more crystals. Every week a **weekly challenge** – two set mutators,
+the same world for everybody and a score to reach – pays a full chest. Besides skins and trails you can choose
+how your core bursts at the end (**final burst**: shatter, confetti, black hole …), and after each run a **score
+curve** shows where you were ahead of or behind your record.
 
 **Share** it from the title or after a run: QR code, the phone's share sheet, WhatsApp, Telegram, e-mail, SMS or a
 picture of your result. A shared result is a **challenge link** – your friend sees your score and tries to beat it
