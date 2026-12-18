@@ -374,6 +374,7 @@ function startDying() {
   st.revives += r.revived;
   st.bounties += r.bounties || 0;
   save.best.zone = Math.max(save.best.zone, r.zone);
+  save.best.overtime = Math.max(save.best.overtime, r.overtime || 0);
   r.xp = runXp(r);
   r.lv = addXp(save, r.xp);
   r.newAch = unlockAchievements(save);
@@ -403,6 +404,7 @@ function showOver() {
   const r = run.result;
   show('oRecord', false);
   $('oCrystals').textContent = '';
+  $('oWhy').textContent = '';
   show('oLevel', false);
   chestRow(Math.min(r.chestFrom, CHEST_GOAL), false);
   const dl = $('oStats');
@@ -411,6 +413,7 @@ function showOver() {
   if (r.zone > 1) rows.push(['zone', `${r.zone} · ${tr('zones.' + zoneOf(r.zone - 1).id)}`]);
   if (r.bossKills) rows.push(['bossKills', r.bossKills]);
   if (r.bounties) rows.push(['bounties', r.bounties]);
+  if (r.overtime) rows.push(['overtimeRow', `⏱ +${r.overtime}`]);
   // what got you, with a tip how to deal with it next time
   show('oKiller', !!r.killer);
   if (r.killer) {
@@ -455,10 +458,19 @@ function showOver() {
       c = Math.min(r.crystals, c + Math.max(1, Math.ceil(r.crystals / 20)));
       $('oCrystals').textContent = `+${c} 💎`;
       audio.sfx.coin(c);
-      if (c >= r.crystals) { clearInterval(iv); chestRow(save.chest, true); setTimeout(() => levelBar(r), 300); }
+      if (c >= r.crystals) { clearInterval(iv); $('oWhy').textContent = crystalWhy(r); chestRow(save.chest, true); setTimeout(() => levelBar(r), 300); }
     }, 45);
   };
   requestAnimationFrame(tick);
+}
+
+// Where the crystals of a run come from (game.js crystalParts): points, time, level, bosses, mutator bonus.
+function crystalWhy(r) {
+  const w = r.why;
+  if (!w) return '';
+  const parts = [['score', w.score], ['time', w.time], ['level', w.level], ['boss', w.boss]].filter(([, v]) => v > 0).map(([k, v]) => `${tr('why.' + k)} ${v}`);
+  if (r.bonus) parts.push(`${tr('why.bonus')} +${Math.round(r.bonus * 100)} %`);
+  return parts.join(' · ');
 }
 
 // After a run: the XP bar fills up, level by level, each level-up with its reward.
@@ -1035,6 +1047,7 @@ function handleEvents(r) {
       case 'bossHit': audio.sfx.bossHit(); vib(40); break;
       case 'powerSpawn': audio.sfx.powerSpawn(); meet(e.id); break;
       case 'bossCharge': audio.sfx.charge(); vib(60); break;
+      case 'bossBlink': audio.sfx.blink(); vib(30); break;
       case 'dashRefund': audio.sfx.refund(); break;
       case 'bossDown': audio.sfx.bossDown(); vib([60, 40, 60, 40, 60, 40, 250]); banner(tr('bossDown'), 'gold'); break;
       case 'bossGone': audio.sfx.comboLost(); banner(tr(run.mode === 'rush' ? 'bossGoneRush' : 'bossGone'), run.mode === 'rush' ? 'red' : ''); break;

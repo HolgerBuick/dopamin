@@ -203,6 +203,7 @@ try {
   await page.waitForTimeout(3800);
   ok((await page.textContent('#oStats')).includes('110'), 'mutator bonus on the over screen');
   ok((await page.textContent('#oChestTxt')).includes('🎁'), 'chest progress on the over screen');
+  ok((await page.textContent('#oWhy')).includes('Mutatoren +110 %'), 'where the crystals come from');
 
   // record chase: passing the record during a run
   await page.evaluate(() => { window.__dopamin.save.mutators = []; });

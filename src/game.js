@@ -37,7 +37,13 @@ export const multiplier = (run) => (1 + Math.min(run.combo, 180) * 0.05) * (run.
 // logarithm: a run of a minute brings about 30, a strong run of four minutes about 100, ten minutes about 250.
 // Mutators add their bonus on top.
 export const scoreLog = (score) => Math.log2(1 + Math.max(0, score) / 2000);
-export const crystalsFor = (run) => Math.round((6 * scoreLog(run.score) + (run.t - (run.t0 || 0)) / 6 + run.level + run.bossKills * 12) * (1 + mutatorBonus(run.mutators)));
+export const crystalParts = (run) => ({
+  score: Math.round(6 * scoreLog(run.score)), time: Math.round((run.t - (run.t0 || 0)) / 6), level: run.level, boss: run.bossKills * 12,
+});
+export const crystalsFor = (run) => {
+  const c = crystalParts(run);
+  return Math.round((c.score + c.time + c.level + c.boss) * (1 + mutatorBonus(run.mutators)));
+};
 
 const emit = (run, type, data = {}) => run.out.push({ type, ...data });
 const OVERTIME_MODES = ['normal', 'daily', 'weekly', 'rush'];
@@ -664,7 +670,7 @@ function makeResult(run) {
   return {
     score: run.score, time: run.t - (run.t0 || 0), level: run.level, maxCombo: run.maxCombo, near: run.near, smashed: run.smashed, bossKills: run.bossKills,
     sparks: run.sparksGot, gold: run.goldGot, dashNear: run.dashNear, od: run.odCount, legend: run.legendTaken,
-    mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), crystals: crystalsFor(run), mode: run.mode, revived: run.revived,
+    mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), crystals: crystalsFor(run), why: crystalParts(run), overtime: Math.ceil(run.overtime), mode: run.mode, revived: run.revived,
     pace: [...run.pace, Math.round(run.score)], track: run.track, zone: run.zone + 1, powerups: run.powerGot,
     stars: run.stars || 0, won: !!run.won, bounties: run.bounties, timeUp: !!run.timeUp,
     killer: run.won || run.timeUp ? null : run.lastHit || null,
@@ -738,8 +744,23 @@ function updateBoss(run, b, dt) {
     return;
   }
   const px = run.W / 2 + Math.sin(b.t * 0.6) * run.W * 0.28, py = run.H * 0.22 + Math.sin(b.t * 1.1) * 30;
-  const c = b.charge; // pattern 'charge': wait (the spot is marked), ram it, then glide back
-  if (!c) { b.x = px; b.y = py; }
+  const c = b.charge, bl = b.blink; // pattern 'charge': wait (the spot is marked), ram it, then glide back
+  if (bl) {
+    // pattern 'blink': fade out, appear at the marked spot with a ring of bullets, stay, then glide back
+    bl.t += dt;
+    if (bl.t < bl.warn) { b.x = bl.sx; b.y = bl.sy; }
+    else if (bl.t < bl.warn + bl.stay) {
+      b.x = bl.tx; b.y = bl.ty;
+      if (!bl.went) {
+        bl.went = true;
+        emit(run, 'bossBlink');
+        fxRing(run.fx, b.x, b.y, b.def.color, 120, 0.4, 6);
+        const api = eventApi(run), off = run.rng() * Math.PI * 2;
+        for (let i = 0; i < 12; i++) if (i % 4) api.bullet(b.x, b.y, off + (i * Math.PI * 2) / 12, 140 * run.speedF); // three gaps
+      }
+    } else if (bl.t < bl.warn + bl.stay + 0.8) { const k = (bl.t - bl.warn - bl.stay) / 0.8; b.x = bl.tx + (px - bl.tx) * k; b.y = bl.ty + (py - bl.ty) * k; }
+    else { b.blink = null; b.x = px; b.y = py; }
+  } else if (!c) { b.x = px; b.y = py; }
   else {
     c.t += dt;
     if (c.t < c.warn) { b.x = c.sx; b.y = c.sy; }

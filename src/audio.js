@@ -163,6 +163,8 @@ export function createAudio() {
     countdown(t, last) { tone(last ? 1320 : 880, t, last ? 0.25 : 0.09, { type: 'square', vol: 0.05, filter: 5000 }); },
     // time up: a soft gong
     timeUp(t) { [110, 165, 220, 330].forEach((f, j) => tone(f, t, 1.4 - j * 0.2, { type: j ? 'sine' : 'triangle', vol: 0.12 / (j + 1) })); },
+    // the Eclipse appears somewhere else: a quick shimmer up and down
+    blink(t) { tone(700, t, 0.16, { type: 'sine', to: 2100, vol: 0.1 }); tone(2100, t + 0.1, 0.22, { type: 'triangle', to: 500, vol: 0.06 }); },
     // a legendary chain: dash ready again
     refund(t) { tone(1200, t, 0.08, { type: 'triangle', to: 2400, vol: 0.06 }); },
   };

@@ -25,6 +25,8 @@ Points multiply fast (combo, overdrive, value), so they only count by their loga
 | 2–3 minutes, 1–2 bosses | 75–120 | 50–80 |
 | 6–8 minutes, strong build | 180–240 | 120–180 |
 
+The over screen lists the parts (points · time · level · bosses · mutators).
+
 Before economy 2 a run paid `score / 150`: 500–2 000 for two minutes and 40 000–200 000 for a long run.
 
 ## Other income

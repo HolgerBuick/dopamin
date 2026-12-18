@@ -11,6 +11,7 @@ export const BOSSES = [
   { id: 'prism', color: '255,235,110', hp: 10, patterns: ['sweep', 'swarm', 'aimed', 'sweep', 'ring', 'swarm'] },
   { id: 'queen', color: '150,255,90', hp: 11, patterns: ['brood', 'serpent', 'aimed', 'brood', 'ring', 'serpent'] },
   { id: 'tempest', color: '190,215,255', hp: 12, patterns: ['charge', 'rain', 'aimed', 'charge', 'spiral', 'rain'] },
+  { id: 'eclipse', color: '180,140,255', hp: 13, patterns: ['blink', 'bloom', 'aimed', 'blink', 'seekers', 'bloom'] },
 ];
 
 const TAU = Math.PI * 2;
@@ -91,6 +92,24 @@ export const PATTERNS = {
     for (let i = 0; i < 5; i++) api.later(i * 0.22, () => {
       const x = Math.min(run.W - 20, Math.max(20, x0 + (i - 2) * 62 + rng.range(-10, 10)));
       api.add({ ...meteor(run, rng, x), type: 'meteor', fromBoss: true });
+    });
+  },
+  // the boss fades out, shows where it will appear (never right next to the player), then appears there with a
+  // burst of bullets and stays a moment – the best chance to dash into it (updateBoss in game.js moves it)
+  blink(run, b, rng) {
+    const p = run.player;
+    let tx = b.x, ty = b.y;
+    for (let i = 0; i < 12; i++) {
+      tx = rng.range(60, run.W - 60); ty = rng.range(140, run.H * 0.7);
+      if (Math.hypot(tx - p.x, ty - p.y) > 170) break;
+    }
+    b.blink = { sx: b.x, sy: b.y, tx, ty, t: 0, warn: 0.75, stay: 1.5 };
+  },
+  // three rings, each turned half a step, so the gaps move: a flower opening
+  bloom(run, b, rng, api) {
+    const n = 11, off = rng() * TAU;
+    for (let k = 0; k < 3; k++) api.later(k * 0.4, () => {
+      for (let i = 0; i < n; i++) api.bullet(b.x, b.y, off + ((i + k * 0.5) * TAU) / n, 125 * run.speedF);
     });
   },
   lasers(run, b, rng, api) {

@@ -44,6 +44,8 @@ export const ACHIEVEMENTS = [
   { id: 'revive', icon: '🔥', stat: (s) => s.stats.revives, goal: 1, reward: 60 },
   { id: 'blitz25k', icon: '⚡', stat: (s) => s.best.blitz, goal: 25000, reward: 100 },
   { id: 'metAll', icon: '📖', stat: (s) => s.met.length, goal: LEXICON.length, reward: 250 },
+  { id: 'overtime1', icon: '⏱️', stat: (s) => s.best.overtime, goal: 1, reward: 100 },
+  { id: 'overtime3', icon: '🕰️', stat: (s) => s.best.overtime, goal: 3, reward: 250 },
   { id: 'bounty10', icon: '💰', stat: (s) => s.stats.bounties, goal: 10, reward: 100 },
   { id: 'stars30', icon: '⭐', stat: totalStars, goal: 30, reward: 120 },
   { id: 'starsAll', icon: '🌠', stat: totalStars, goal: MAX_STARS, reward: 600 },

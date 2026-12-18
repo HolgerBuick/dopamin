@@ -463,7 +463,14 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
 
   // A big spiky core with an eye that follows the player; flashes white when hit.
   function bossShape(run, b, time) {
-    const p = run.player, c = b.hurt > 0 ? '255,255,255' : b.def.color, ch = b.charge;
+    const p = run.player, c = b.hurt > 0 ? '255,255,255' : b.def.color, ch = b.charge, bl = b.blink;
+    if (bl && bl.t < bl.warn) {
+      // the blink: the boss fades and a ring shrinks onto the spot where it will appear
+      const k = bl.t / bl.warn;
+      circle(bl.tx, bl.ty, b.r * (2.2 - 1.2 * k), `rgba(${b.def.color},${0.25 + 0.6 * k})`, 3);
+      circle(bl.tx, bl.ty, b.r * 0.4, `rgba(${b.def.color},${0.5 * k})`, 2);
+      ctx.globalAlpha = 1 - 0.8 * k;
+    }
     if (ch && ch.t < ch.warn) {
       // the charge: a blinking line to the spot it will ram, and a cross there
       const a = 0.35 + 0.35 * Math.sin(time * 34);
@@ -486,6 +493,7 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
     circle(b.x, b.y, b.r + 10, 'rgba(255,255,255,0.15)', 3);
     ctx.strokeStyle = `rgba(${b.def.color},0.9)`; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 10, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0, b.hp / b.maxHp)); ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
   return { resize, draw, size: () => ({ W, H }) };

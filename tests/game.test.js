@@ -1176,6 +1176,9 @@ test('economy: crystals and XP grow slowly with huge scores, a run fills at most
   const long = crystalsFor(run);
   assert.ok(long > minute * 4 && long < 400, `ten strong minutes pay ${long}`);
   assert.ok(runXp({ score: 3e7, time: 600, near: 400, bossKills: 6, zone: 12 }) < 2500);
+  const { crystalParts } = await import('../src/game.js');
+  const w = crystalParts(run);
+  assert.equal(w.score + w.time + w.level + w.boss, long, 'the parts add up');
   const { RUN_CHEST_MAX, CHEST_GOAL, chestsReady } = await import('../src/content/chest.js');
   assert.equal(RUN_CHEST_MAX, CHEST_GOAL);
   assert.equal(chestsReady({ chest: CHEST_GOAL * 2 + 1 }), 2);
@@ -1224,4 +1227,28 @@ test('overtime: from four minutes on every minute is harder; not in journey stag
   const st = quietRun({ mode: 'journey', stage: STAGES[0] });
   st.t = 400; step(st, 1 / 60);
   assert.equal(st.overtime, 0);
+});
+
+test('the Eclipse blinks: marks a spot away from the player, appears there with a ring, stays, glides back', async () => {
+  const { spawnBoss } = await import('../src/game.js');
+  const { BOSSES, PATTERNS } = await import('../src/content/bosses.js');
+  const run = createRun({ seed: 8 });
+  run.hzT = run.evT = run.zoneT = run.powT = Infinity;
+  run.bossN = BOSSES.findIndex((b) => b.id === 'eclipse');
+  const b = spawnBoss(run);
+  assert.equal(b.def.id, 'eclipse');
+  for (let i = 0; i < 120; i++) step(run, 1 / 60);
+  run.player.inv = 99;
+  PATTERNS.blink(run, b, run.rng);
+  b.patT = 99;
+  const bl = b.blink, x0 = b.x, y0 = b.y;
+  assert.ok(Math.hypot(bl.tx - run.player.x, bl.ty - run.player.y) > 170, 'not next to the player');
+  for (let i = 0; i < 30; i++) step(run, 1 / 60);
+  assert.ok(Math.hypot(b.x - x0, b.y - y0) < 1, 'waits while the spot is marked');
+  const n = run.hazards.length;
+  for (let i = 0; i < 30; i++) step(run, 1 / 60);
+  assert.ok(Math.hypot(b.x - bl.tx, b.y - bl.ty) < 1, 'appears at the spot');
+  assert.ok(run.hazards.length >= n + 8 && run.out.some((e) => e.type === 'bossBlink'), 'with a ring of bullets');
+  for (let i = 0; i < 150; i++) step(run, 1 / 60);
+  assert.equal(b.blink, null);
 });

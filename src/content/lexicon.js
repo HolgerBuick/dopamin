@@ -13,7 +13,7 @@ export const LEXICON = [
   { id: 'warden', icon: '🛡️', kind: 'boss' }, { id: 'spinner', icon: '🌪️', kind: 'boss' },
   { id: 'hydra', icon: '🐉', kind: 'boss' }, { id: 'weaver', icon: '🕸️', kind: 'boss' },
   { id: 'prism', icon: '🔷', kind: 'boss' }, { id: 'queen', icon: '👑', kind: 'boss' },
-  { id: 'tempest', icon: '⛈️', kind: 'boss' },
+  { id: 'tempest', icon: '⛈️', kind: 'boss' }, { id: 'eclipse', icon: '🌑', kind: 'boss' },
   { id: 'magnet', icon: '🧲', kind: 'power' }, { id: 'slow', icon: '⏳', kind: 'power' },
   { id: 'double', icon: '⭐', kind: 'power' }, { id: 'bubble', icon: '🫧', kind: 'power' },
   { id: 'bomb', icon: '💥', kind: 'power' }, { id: 'ghost', icon: '👻', kind: 'power' },

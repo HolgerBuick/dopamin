@@ -12,7 +12,8 @@ the pause screen with this run's powers, a touch control setting, the 60-second 
 slipstream / meltdown legendaries, sounds for bounties, the Tempest's charge and the countdown, a daily mission swap
 and bounty / blitz / star missions, the splitting bounty, three more skins (ice, sunset, void) and two trails
 (ribbon, bubbles), a live style preview in the shop, economy 2 (crystals and XP by the logarithm of the score, overtime, capped
-adrenaline, one chest per run, opening several chests in a row).
+adrenaline, one chest per run, opening several chests in a row), the eighth boss (Eclipse, blinking), where the crystals of a run come
+from on the over screen, overtime trophies.
 
 - **More bounty kinds:** one that hides behind hazards.
 
