@@ -462,6 +462,16 @@ try {
   await page.goBack();
   await page.waitForTimeout(300);
   ok((await screen()) === 'pause', 'back pauses the run');
+  // a first meeting: the card goes to the half the player is not in, and fades when the player is under it
+  await page.click('#resumeBtn');
+  await page.evaluate(() => { const r = window.__dopamin.run, s = window.__dopamin.save; s.met = s.met.filter((x) => x !== 'splitter'); r.player.y = r.player.ty = r.H * 0.75; r.player.inv = 99;
+    r.hazards.push({ kind: 'body', type: 'splitter', x: 60, y: 200, vx: 0, vy: 0, r: 16, ttl: 20, entered: true, burstIn: 9, burst0: 9 }); });
+  await page.waitForTimeout(400);
+  ok(await visible('meet') && await page.evaluate(() => document.getElementById('meet').classList.contains('top')), 'encounter card at the top while the player is low');
+  await page.evaluate(() => { const r = window.__dopamin.run, b = document.getElementById('meet').getBoundingClientRect(); r.player.x = r.player.tx = (b.left + b.right) / 2; r.player.y = r.player.ty = (b.top + b.bottom) / 2; });
+  await page.waitForTimeout(200);
+  ok(await page.evaluate(() => document.getElementById('meet').classList.contains('faded')), 'and see-through with the player under it');
+  await page.click('#pauseBtn');
   await page.click('#quitBtn');
   ok(await visible('tGoal') && /💎|kaufbar/.test(await page.textContent('#tGoal')), 'the next thing to save for on the title');
   await page.locator('#tGoal').click({ force: true });

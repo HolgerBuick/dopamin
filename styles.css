@@ -264,6 +264,10 @@ h2 { margin: 8px 0 0; font-size: 22px; }
   z-index: 6; pointer-events: none; display: flex; gap: 10px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 14px;
   background: rgba(20, 12, 44, 0.88); border: 1px solid #7df9ff66; box-shadow: 0 0 20px rgba(125, 249, 255, 0.25); font-size: 13px; animation: meetIn 0.35s; }
 @keyframes meetIn { from { opacity: 0; transform: translate(-50%, 30px); } to { opacity: 1; transform: translate(-50%, 0); } }
+/* the card goes to the half of the screen the player is not in, and fades while the player is under it */
+.meet.top { bottom: auto; top: calc(150px + env(safe-area-inset-top)); }
+.meet { transition: opacity 0.2s; }
+.meet.faded { opacity: 0.25; }
 .meet .mi { font-size: 30px; }
 .meet b { color: #7df9ff; font-size: 14px; }
 .meet b em { font-style: normal; color: var(--gold); margin-right: 6px; }

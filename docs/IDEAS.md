@@ -15,7 +15,8 @@ and bounty / blitz / star missions, the splitting bounty, three more skins (ice,
 adrenaline, one chest per run, opening several chests in a row), the eighth boss (Eclipse, blinking), where the crystals of a run come
 from on the over screen, overtime trophies, the phone's back button (pauses, closes screens), silence in the
 background, calm effects when the phone asks for less motion, points instead of an empty choice when every power is taken, the splitter hazard, the next thing to save
-for on the title, trying looks on in the shop, a weekly target that fits today's points, violet seekers.
+for on the title, trying looks on in the shop, a weekly target that fits today's points, violet seekers,
+encounter cards that keep out of the player's way.
 
 - **More bounty kinds:** one that hides behind hazards.
 

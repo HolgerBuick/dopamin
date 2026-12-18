@@ -1051,7 +1051,15 @@ function meetHazards(dt) {
   $('meetName').append(el('em', null, tr('newThing')), tr(`lex.${id}.0`));
   $('meetTip').textContent = tr(`lex.${id}.1`);
   show('meet', false); void $('meet').offsetWidth; show('meet', true);
+  $('meet').classList.toggle('top', run.player.y > sz().H * 0.5);
   meetT = 3.4;
+}
+// while the card shows: see through it when the player is under it
+function meetFade() {
+  const card = $('meet');
+  if (card.classList.contains('hidden')) return;
+  const r = card.getBoundingClientRect(), p = run.player, m = 40;
+  card.classList.toggle('faded', p.x > r.left - m && p.x < r.right + m && p.y > r.top - m && p.y < r.bottom + m);
 }
 
 // The pause screen: the stage goal, the mutators and every power taken in this run (tap one for what it does).
@@ -1198,7 +1206,7 @@ function frame(now) {
     const n = dt > 0.02 ? 2 : 1; // two smaller steps on slow frames, so fast things don't skip through the player
     for (let i = 0; i < n; i++) step(run, dt / n);
     if (tut) tutorialFrame(dt);
-    else meetHazards(dt);
+    else { meetHazards(dt); meetFade(); }
     countdown();
     handleEvents(run);
     if (run.over) startDying();

@@ -1,0 +1,36 @@
+import { createRequire } from 'node:module';
+import { serve } from '../tools/serve.js';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const server = serve(3131);
+const browser = await chromium.launch();
+const D = '/tmp/claude-0/s/453160127100/scratchpad/shots/';
+const errs = [];
+async function shots(name, viewport, locale) {
+  const ctx = await browser.newContext({ viewport, hasTouch: true, locale });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errs.push(name + ': ' + e.message));
+  await page.goto('http://localhost:3131/');
+  await page.evaluate(() => { const s = window.__dopamin.save; s.tutorial = true; s.runs = 10; s.crystals = 300; s.plevel = 4; s.streak.last = new Date().toISOString().slice(0, 10); });
+  await page.click('#calmBtn'); await page.click('#calmBtn');
+  if (await page.evaluate(() => !document.getElementById('gift').classList.contains('hidden'))) await page.click('#giftBtn');
+  await page.evaluate(() => { document.querySelectorAll('.screen').forEach((s) => { s.scrollTop = 0; }); scrollTo(0, 0); });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: D + name + '-title.png' });
+  await page.click('#shopBtn'); await page.waitForTimeout(200);
+  await page.screenshot({ path: D + name + '-shop.png' });
+  await page.click('#shopBack');
+  await page.click('#playBtn'); await page.waitForTimeout(300);
+  for (let i = 0; i < 3 && await page.evaluate(() => window.__dopamin.screen === 'levelup'); i++) await page.locator('.card').first().click();
+  await page.evaluate(() => { window.__dopamin.run.player.lives = 99; window.__dopamin.run.t = 100; });
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: D + name + '-play.png' });
+  await page.evaluate(() => { const r = window.__dopamin.run, p = r.player; r.od = 0; p.inv = 0; p.shield = 0; p.lives = 1; r.revives = 0; r.hazards.push({ kind: 'body', type: 'drifter', x: p.x, y: p.y, vx: 0, vy: 0, r: 20, ttl: 5 }); });
+  await page.waitForTimeout(4500);
+  await page.screenshot({ path: D + name + '-over.png' });
+  await ctx.close();
+}
+await shots('en', { width: 390, height: 800 }, 'en-US');
+await shots('land', { width: 800, height: 380 }, 'de-DE');
+await shots('tab', { width: 1024, height: 768 }, 'de-DE');
+console.log('errors', errs);
+await browser.close(); server.close();
