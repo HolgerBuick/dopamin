@@ -71,6 +71,8 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
     run.only = stage.only || null;
     run.bossT = stage.bossAt ?? Infinity;
     if (stage.events === false) run.evT = Infinity;
+    for (const id of stage.perks || []) run.perks[id] = (run.perks[id] || 0) + 1; // powers the stage gives
+    if (stage.perks) recompute(run);
   }
   // the training (content/tutorial.js) sends everything itself: nothing comes on its own, no levels
   if (mode === 'tutorial') { run.pendingLevels = run.startPicks = run.revives = 0; run.evT = run.zoneT = run.bossT = run.powT = run.hzT = Infinity; run.xpNext = Infinity; run.missions = []; }

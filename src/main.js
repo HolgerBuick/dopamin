@@ -492,7 +492,9 @@ function renderJourney() {
     const ok = stageOpen(save, sg), n = save.journey.stars[sg.id] || 0;
     const b = el('button', `jtile${ok ? '' : ' locked'}${n === 3 ? ' full' : ''}${sg.bossAt != null ? ' boss' : ''}`);
     b.append(el('b', null, ok ? sg.id : '🔒'), el('span', 'goal', `${METRIC_ICON[sg.metric]} ${fmt(sg.goals[0])}`), el('span', 'st', starStr(n)));
-    if (sg.mutators?.length) b.append(el('span', 'mut', sg.mutators.map((id) => MUTATORS.find((x) => x.id === id).icon).join('')));
+    // mutators and the powers the stage gives from the start, as small icons
+    const icons = [...(sg.mutators || []).map((id) => MUTATORS.find((x) => x.id === id).icon), ...(sg.perks || []).map((id) => PERK_BY_ID[id].icon)];
+    if (icons.length) b.append(el('span', 'mut', icons.join('')));
     b.disabled = !ok;
     b.onclick = () => startRun('journey', { stage: sg });
     grid.append(b);

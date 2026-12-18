@@ -6,9 +6,9 @@ the chest, the fourth boss (Weaver), zones, power-ups, bouncer and orbiter hazar
 sharing with QR code and challenge links, player levels with ranks and level looks, the power codex, the boss rush, the fifth boss (Prism) and three
 more mutators, final bursts, the weekly challenge, the score curve after a run, mines, snakes, the minefield event,
 satellite / time field / lucky powers with three legendaries, the training for new players, a language switch, the meteor shower, the sixth boss (Queen), the last runs chart, the reward calendar, phoenix / start power / dash training upgrades,
-the last-life heartbeat, the journey (30 stages with stars).
+the last-life heartbeat, the journey (50 stages in five chapters with stars), stages with starting powers, a balance bot.
 
-- **More journey chapters** (Toxic, Void) and stages with special rules.
+- **Journey stages with special rules:** one life only, a timer instead of survival, a boss at the start.
 
 - **More bosses** with new patterns; a weekly boss rush with the same order for everybody.
 - **More mutators:** gold rain, mirror controls, giant hazards.

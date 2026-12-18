@@ -914,7 +914,11 @@ test('new upgrades: a free start power, the phoenix rises once, dash training; t
 
 test('journey: stages are open in order, stars by goals, the third star wins, rewards once', async () => {
   const J = await import('../src/content/journey.js');
-  assert.equal(J.STAGES.length, 30); assert.equal(J.MAX_STARS, 90);
+  assert.equal(J.STAGES.length, 50); assert.equal(J.MAX_STARS, 150);
+  // a stage can hand out powers from the start and count power-ups
+  const gift = J.STAGE_BY_ID['4-3'], gr = createRun({ seed: 1, mode: 'journey', stage: gift });
+  assert.equal(gr.perks.orbit, 1); assert.ok(gr.mods.orbits > 0);
+  assert.equal(J.metricOf(J.STAGE_BY_ID['4-2'], { ...gr, powerGot: 4 }), 4);
   for (const s of J.STAGES) {
     assert.ok(J.METRICS[s.metric], s.id);
     assert.ok(s.goals[0] < s.goals[1] && s.goals[1] < s.goals[2], s.id);

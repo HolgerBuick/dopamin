@@ -36,6 +36,7 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 | `src/save.js` | localStorage progress (crystals, upgrades, records, lifetime stats, trophies, mutators, missions, streak, skins, trails, final bursts, weekly challenge, player level, codex, options) |
 | `sw.js`, `manifest.webmanifest`, `icons/`, `icon.svg` | PWA: install + offline (`tools/make-icons.mjs` draws the PNGs) |
 | `tools/serve.js` | Static file server for local play and the browser test |
+| `tools/bot.js` | A computer player for balance checks: `node tools/bot.js` prints the stars it gets on every journey stage; `tests/bot.test.js` makes sure every stage can be won |
 
 ## The loop of a run
 
@@ -127,8 +128,9 @@ after the daily reward and buying a skin). "Calm effects" (`save.calm`) tones do
   chest never gives it) and an entry in `LEVEL_ITEMS` (ranks.js).
 - **a game mode:** `createRun({ mode })` in game.js decides the rules (see `'rush'`: `bossT`, `nextBossIn`,
   `bossPerks`); main.js gives it a button, its record in `save.best` and a letter in challenge links (share.js).
-- **a journey stage:** a row in a chapter's `stages` in journey.js (`S(metric, [3 targets], options)`); a new
-  metric needs a function in `METRICS`, an icon and `goals.<metric>` texts.
+- **a journey stage:** a row in a chapter's `stages` in journey.js (`S(metric, [3 targets], options)`; options: `only`,
+  `mutators`, `perks` given at the start, `t0`, `bossAt`/`bossEvery`, `events: false`); check the targets with
+  `node tools/bot.js` – a person needs more slack than the bot. A new metric needs a function in `METRICS`, an icon and `goals.<metric>` texts.
 - **a rank:** a row in `RANKS` (+ `ranks.<id>`).
 - **a sound:** a function in `fx` in `audio.js`, called from `handleEvents` in `main.js`.
 - **a text:** both dictionaries in `i18n.js`.

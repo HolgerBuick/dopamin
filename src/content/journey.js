@@ -4,14 +4,15 @@ import { CHEST_GOAL } from './chest.js';
 // The journey: stages in chapters, each with one goal measured during the run (`metric`) and three targets
 // (`goals`): reaching each one is a star, reaching the third ends the stage at once. A stage always has the same
 // world (seed), may allow only some hazards (`only`), start later in the pace (`t0`, seconds: more and faster
-// hazards), bring bosses (`bossAt`, `bossEvery`), mutators and no events (`events: false`).
+// hazards), bring bosses (`bossAt`, `bossEvery`), mutators, powers taken from the start (`perks`) and no events
+// (`events: false`). The targets were checked with tools/bot.js (a test makes sure the bot gets a star).
 // A chapter opens with enough stars (`need`). Text: journey.chapters.<id>, journey.goal.<metric> with {n}.
 export const METRICS = {
   time: (r) => r.t - (r.t0 || 0), score: (r) => r.score, sparks: (r) => r.sparksGot, gold: (r) => r.goldGot,
   near: (r) => r.near, combo: (r) => r.maxCombo, smash: (r) => r.smashed, dash: (r) => r.dashNear, od: (r) => r.odCount,
-  boss: (r) => r.bossKills,
+  boss: (r) => r.bossKills, power: (r) => r.powerGot,
 };
-export const METRIC_ICON = { time: '⏱️', score: '🎯', sparks: '✨', gold: '🌟', near: '😬', combo: '⛓️', smash: '💥', dash: '💨', od: '⚡', boss: '👾' };
+export const METRIC_ICON = { time: '⏱️', score: '🎯', sparks: '✨', gold: '🌟', near: '😬', combo: '⛓️', smash: '💥', dash: '💨', od: '⚡', boss: '👾', power: '🔋' };
 
 const S = (metric, goals, extra = {}) => ({ metric, goals, ...extra });
 export const CHAPTERS = [
@@ -22,34 +23,58 @@ export const CHAPTERS = [
     S('score', [1500, 3000, 5000]),
     S('gold', [3, 6, 10]),
     S('combo', [15, 30, 50]),
-    S('time', [25, 40, 60], { mutators: ['horde'] }),
+    S('time', [20, 30, 45], { mutators: ['horde'] }),
     S('smash', [4, 10, 18]),
-    S('dash', [2, 5, 9]),
+    S('dash', [2, 4, 7]),
     S('score', [3000, 6000, 10000], { bossAt: 8 }),
   ] },
   { id: 'inferno', need: 15, zone: 1, t0: 40, stages: [
     S('time', [20, 35, 50], { only: ['chaser', 'drifter'] }),
-    S('near', [8, 15, 25], { only: ['laser', 'ring'], events: false }),
+    S('near', [6, 12, 20], { only: ['laser', 'ring'], events: false }),
     S('score', [4000, 8000, 13000], { mutators: ['turbo'] }),
     S('gold', [5, 10, 16], { mutators: ['nomagnet'] }),
     S('smash', [8, 16, 28]),
     S('time', [20, 35, 50], { mutators: ['dark'] }),
     S('combo', [30, 60, 100]),
-    S('dash', [4, 8, 14], { only: ['bouncer', 'drifter'] }),
+    S('dash', [3, 6, 10], { only: ['bouncer', 'drifter'] }),
     S('od', [1, 2, 4]),
     S('boss', [1, 2, 3], { bossAt: 6, bossEvery: 8, t0: 60, events: false }),
   ] },
   { id: 'abyss', need: 40, zone: 2, t0: 80, stages: [
     S('time', [25, 40, 60], { only: ['mine'] }),
-    S('near', [10, 20, 35], { only: ['snake', 'orbiter'] }),
-    S('score', [8000, 15000, 25000], { mutators: ['glass'] }),
-    S('time', [20, 35, 50], { only: ['laser', 'ring'], mutators: ['turbo'] }),
-    S('gold', [8, 14, 22], { mutators: ['horde'] }),
-    S('combo', [40, 80, 130], { mutators: ['giants'] }),
-    S('smash', [12, 24, 40]),
-    S('dash', [6, 12, 20], { mutators: ['dark'] }),
+    S('near', [20, 40, 70], { only: ['snake', 'orbiter'] }),
+    S('score', [6000, 12000, 20000], { mutators: ['glass'] }),
+    S('time', [15, 25, 40], { only: ['laser', 'ring'], mutators: ['turbo'] }),
+    S('gold', [6, 12, 18], { mutators: ['horde'] }),
+    S('combo', [50, 100, 180], { mutators: ['giants'] }),
+    S('smash', [20, 40, 70]),
+    S('dash', [4, 8, 13], { mutators: ['dark'] }),
     S('time', [30, 50, 75], { mutators: ['horde', 'turbo'] }),
     S('boss', [1, 2, 3], { bossAt: 5, bossEvery: 6, t0: 120, events: false }),
+  ] },
+  { id: 'toxic', need: 70, zone: 3, t0: 100, stages: [
+    S('time', [30, 55, 85], { only: ['snake', 'orbiter'] }),
+    S('power', [3, 5, 7], { perks: ['lucky', 'lucky'] }),
+    S('smash', [30, 60, 110], { perks: ['orbit'] }),
+    S('near', [25, 50, 90], { mutators: ['giants'] }),
+    S('score', [25000, 60000, 120000], { perks: ['slowfield'] }),
+    S('gold', [8, 15, 25], { mutators: ['nomagnet', 'turbo'] }),
+    S('combo', [80, 160, 280], { only: ['mine', 'drifter'] }),
+    S('od', [3, 6, 10], { perks: ['adren', 'adren'] }),
+    S('time', [30, 55, 85], { mutators: ['dark', 'horde'] }),
+    S('boss', [1, 2, 3], { bossAt: 5, bossEvery: 6, t0: 140, mutators: ['giants'], events: false }),
+  ] },
+  { id: 'void', need: 105, zone: 4, t0: 130, stages: [
+    S('time', [15, 30, 50], { mutators: ['glass'] }),
+    S('near', [30, 60, 100], { only: ['bouncer', 'orbiter', 'snake'] }),
+    S('score', [30000, 80000, 150000], { mutators: ['turbo', 'horde'] }),
+    S('power', [3, 5, 8], { perks: ['lucky', 'lucky'], mutators: ['dark'] }),
+    S('smash', [30, 70, 120], { perks: ['orbit', 'shield'] }),
+    S('dash', [4, 7, 11], { mutators: ['giants'] }),
+    S('gold', [10, 18, 26], { mutators: ['nomagnet'] }),
+    S('combo', [40, 90, 160], { mutators: ['glass'] }),
+    S('time', [35, 60, 95], { mutators: ['turbo', 'horde', 'dark'] }),
+    S('boss', [2, 3, 5], { bossAt: 4, bossEvery: 5, t0: 180, events: false }),
   ] },
 ];
 export const STAGE_STAR_REWARD = 15; // crystals per new star, times the chapter's number
