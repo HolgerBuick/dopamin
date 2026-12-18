@@ -12,7 +12,7 @@ export const newSave = () => ({
   skin: 'classic', skins: ['classic'],
   trail: 'glow', trails: ['glow'],
   chest: 0,                               // crystals towards the next chest (content/chest.js)
-  stats: { near: 0, sparks: 0, gold: 0, smashed: 0, bosses: 0, dashNear: 0, od: 0, time: 0, missions: 0, legend: 0, mutantBest: 0, chests: 0, ghosts: 0, powerups: 0 },
+  stats: { near: 0, sparks: 0, gold: 0, smashed: 0, bosses: 0, dashNear: 0, od: 0, time: 0, missions: 0, legend: 0, mutantBest: 0, chests: 0, ghosts: 0, powerups: 0, shares: 0 },
   ach: [],                                // ids of unlocked achievements (content/achievements.js)
   mutators: [],                           // mutators chosen for the next runs (content/mutators.js)
   calm: false,                            // fewer flashes and less shaking

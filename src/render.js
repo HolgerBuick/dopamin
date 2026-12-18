@@ -296,10 +296,16 @@ export function createRenderer(canvas, tr, probe) {
     ctx.fillText(fmt(run.score), 14, y + 40);
     ctx.shadowBlur = 0;
     // ahead of (green) or behind (red) the record run at this moment
-    if (run.ghost?.pace?.length > 1) {
+    if (run.ghost?.pace?.length > 1 && !run.challenge) {
       const sx = 14 + ctx.measureText(fmt(run.score)).width + 8, d = Math.round(run.score - paceAt(run.ghost.pace, run.t));
       ctx.font = `800 14px ${font}`; ctx.fillStyle = d >= 0 ? '#50ffc8' : '#ff4f7b';
       ctx.fillText(`${d >= 0 ? '▲' : '▼'} ${fmt(Math.abs(d))}`, sx, y + 38);
+    }
+    // a friend's challenge: the score to beat, ticked off once passed
+    if (run.challenge) {
+      const sx = 14 + ctx.measureText(fmt(run.score)).width + 8;
+      ctx.font = `800 14px ${font}`; ctx.fillStyle = run.score > run.challenge.score ? '#50ffc8' : '#ff7fb0';
+      ctx.fillText(`${run.score > run.challenge.score ? '✅' : '🎯'} ${fmt(run.challenge.score)}`, sx, y + 38);
     }
     if (run.combo >= 2) {
       const txt = `×${multiplier(run).toFixed(1)} · ${run.combo}`;

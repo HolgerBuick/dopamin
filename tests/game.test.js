@@ -547,3 +547,38 @@ test('power-ups: each does its thing, timed ones run out, the upgrade makes them
   tick(run, 10);
   assert.ok(run.pickups.every((p) => p.life > 0));
 });
+
+test('QR codes: right size, finder patterns, valid format bits and error correction', async () => {
+  const { qrMatrix, codewords, rsEncode, formatBits, gfMul, gfExp } = await import('../src/qr.js');
+  // a known Reed-Solomon example from the QR standard (version 1-M, "01234567" in numeric mode)
+  assert.deepEqual(rsEncode([16, 32, 12, 86, 97, 128, 236, 17, 236, 17, 236, 17, 236, 17, 236, 17], 10), [165, 36, 212, 193, 237, 54, 199, 135, 44, 85]);
+  for (const text of ['https://example.org/dopamin/', 'x'.repeat(100), 'y'.repeat(200)]) {
+    const q = qrMatrix(text);
+    assert.equal(q.size, 17 + 4 * q.version);
+    for (const [r0, c0] of [[0, 0], [0, q.size - 7], [q.size - 7, 0]]) {
+      for (let i = 0; i < 7; i++) assert.ok(q.dark(r0, c0 + i) && q.dark(r0 + 6, c0 + i) && q.dark(r0 + i, c0), 'finder ring');
+      assert.ok(q.dark(r0 + 3, c0 + 3) && !q.dark(r0 + 1, c0 + 1), 'finder centre');
+    }
+    // the format bits next to the top-left finder are a valid code for level M and the chosen mask
+    const f = formatBits(q.mask);
+    for (let i = 0; i < 6; i++) assert.equal(q.dark(i, 8), !!((f >>> i) & 1));
+    // every block: data + EC codewords evaluate to 0 at α^0 … α^(n-1) (syndromes) – so a scanner can read it
+    const { blocks, ec } = codewords(text);
+    for (const b of blocks) {
+      const all = [...b.d, ...b.e];
+      for (let i = 0; i < ec; i++) assert.equal(all.reduce((acc, x) => gfMul(acc, gfExp(i)) ^ x, 0), 0);
+    }
+  }
+  assert.throws(() => qrMatrix('z'.repeat(300)));
+});
+
+test('challenge links: score, mode and day go in, anything odd is ignored', async () => {
+  const { challengeLink, parseChallenge } = await import('../src/share.js');
+  const base = 'https://example.org/dopamin/';
+  assert.equal(challengeLink(base, {}), base);
+  const l = challengeLink(base, { score: 12345.4, mode: 'daily', day: '2026-12-18' });
+  assert.deepEqual(parseChallenge(new URL(l).search), { score: 12345, mode: 'daily', day: '2026-12-18' });
+  assert.deepEqual(parseChallenge(new URL(challengeLink(base, { score: 99 })).search), { score: 99, mode: 'normal', day: null });
+  for (const bad of ['', '?c=abc', '?c=-5', '?c=1.5', '?c=99999999999', '?x=1']) assert.equal(parseChallenge(bad), null, bad);
+  assert.equal(parseChallenge('?c=50&m=d&d=<script>').mode, 'normal', 'a broken day makes it a normal run');
+});

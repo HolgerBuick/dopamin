@@ -8,7 +8,9 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const PORT = 3123, shots = process.env.SHOTS;
 const server = serve(PORT);
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 390, height: 800 }, hasTouch: true, locale: 'de-DE' });
+const context = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, locale: 'de-DE', acceptDownloads: true });
+await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: `http://localhost:${PORT}` });
+const page = await context.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -218,6 +220,40 @@ try {
   await kill();
   await page.waitForTimeout(3800);
   ok((await page.textContent('#oStats')).includes('Inferno'), 'zone on the over screen');
+  // sharing after a run: QR code, link with the score, copy, picture
+  await page.click('#oShareBtn');
+  ok(await visible('share'), 'share screen');
+  const link = await page.textContent('#shareLink');
+  const score = await page.evaluate(() => window.__dopamin.run.result.score);
+  ok(link.includes(`?c=${Math.round(score)}&m=n`), 'link carries the score ' + link);
+  ok(await page.evaluate(() => { const c = document.getElementById('qrCanvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let dark = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 100) dark++; return c.width > 100 && dark > 500; }), 'QR code drawn');
+  await shot('16-share');
+  await page.click('#shareCopy');
+  ok((await page.evaluate(() => navigator.clipboard.readText())).includes(link), 'link copied');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#shareImg')]);
+  ok(dl.suggestedFilename() === 'dopamin.png', 'picture saved');
+  if (shots) await dl.saveAs(`${shots}/17-card.png`);
+  ok((await page.evaluate(() => window.__dopamin.save.stats.shares)) === 2 && (await page.evaluate(() => window.__dopamin.save.ach.includes('share1'))), 'shares counted, trophy');
+  await page.click('#shareBack');
+  ok((await screen()) === 'over', 'back to the result');
+
+  // a friend opens a challenge link
+  await page.goto(`http://localhost:${PORT}/?c=4321&m=n`);
+  await page.waitForTimeout(600);
+  ok(await visible('challenge'), 'challenge shown on the title screen');
+  ok((await page.textContent('#chalText')).includes('4321'), 'challenge score');
+  ok(!(await page.evaluate(() => location.search)), 'address cleaned');
+  await shot('18-challenge');
+  await page.click('#chalGo');
+  ok(await page.evaluate(() => window.__dopamin.run.recordTarget === 4321 && window.__dopamin.run.challenge.score === 4321), 'challenge run');
+  await page.evaluate(() => { const r = window.__dopamin.run; r.player.lives = 99; r.score = 5000; });
+  await page.waitForTimeout(300);
+  ok(await page.evaluate(() => window.__dopamin.run.recordHit), 'challenge beaten during the run');
+  await kill();
+  await page.waitForTimeout(3800);
+  ok((await page.textContent('#oChal')).includes('geschafft'), 'challenge result on the over screen');
+  await page.click('#menuBtn');
+  ok(!(await visible('challenge')), 'beaten challenge gone');
   ok(errors.length === 0, 'no browser errors ' + JSON.stringify(errors));
   console.log('e2e passed');
 } finally {

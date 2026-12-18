@@ -28,6 +28,7 @@
   <div class="stats"><span id="tBest"></span><span id="tCrystals"></span></div>
   <div id="gift" class="gift hidden"><div id="giftText"></div><button id="giftBtn"></button></div>
   <button id="tChestBtn" class="chestbtn hidden" data-t="chestOpen"></button>
+  <div id="challenge" class="chal hidden"><div><b data-t="chalTitle"></b><div id="chalText"></div></div><button id="chalGo" data-t="chalGo"></button><button id="chalNo" class="x" aria-label="✕">✕</button></div>
   <button id="playBtn" class="big" data-t="play"></button>
   <div id="muts" class="muts">
     <div class="mtitle"><span data-t="mutTitle"></span> <b id="mutBonus"></b></div>
@@ -41,6 +42,7 @@
   </div>
   <div class="missions"><div class="mtitle" data-t="missionsTitle"></div><ul id="missionList"></ul></div>
   <button id="installBtn" class="install hidden" data-t="install"></button>
+  <button id="tShareBtn" class="sharebtn" data-t="shareBtn"></button>
   <p id="iosHint" class="howto hidden" data-t="iosInstall"></p>
   <p id="howto" class="howto" data-t="howto"></p>
   <div class="toggles"><button id="sndBtn"></button><button id="musBtn"></button><button id="vibBtn"></button><button id="calmBtn"></button></div>
@@ -68,8 +70,26 @@
   <div id="oAch" class="oach"></div>
   <div id="oCrystals"></div>
   <div id="oChest" class="ochest"><div class="cbar"><i id="oChestBar"></i><span id="oChestTxt"></span></div><button id="oChestBtn" class="chestbtn hidden" data-t="chestOpen"></button></div>
+  <div id="oChal" class="ochal"></div>
   <button id="againBtn" class="big" data-t="again"></button>
-  <button id="menuBtn" data-t="menu"></button>
+  <div class="row2"><button id="menuBtn" data-t="menu"></button><button id="oShareBtn" class="sharebtn" data-t="shareRes"></button></div>
+</section>
+
+<section id="share" class="screen hidden">
+  <h1 data-t="shareTitle"></h1>
+  <div id="shareSub" class="howto"></div>
+  <div class="qrbox"><canvas id="qrCanvas"></canvas></div>
+  <div id="shareLink" class="sharelink"></div>
+  <button id="shareNative" class="big" data-t="shareNative"></button>
+  <div class="grid3 sharegrid">
+    <button id="shareCopy" data-t="copy"></button>
+    <button id="shareImg" data-t="saveImg"></button>
+    <button id="shareWa" data-t="whatsapp"></button>
+    <button id="shareTg" data-t="telegram"></button>
+    <button id="shareMail" data-t="email"></button>
+    <button id="shareSms" data-t="sms"></button>
+  </div>
+  <button id="shareBack" data-t="back"></button>
 </section>
 
 <section id="chest" class="screen hidden">

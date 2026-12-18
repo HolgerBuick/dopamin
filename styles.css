@@ -153,3 +153,18 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 @keyframes copen { 40% { transform: scale(1.5); } 100% { transform: scale(1.15); } }
 .chesttext { font-size: 26px; font-weight: 900; min-height: 70px; color: var(--gold); text-align: center; }
 #metaList h3 { margin: 8px 0 0; font-size: 14px; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; text-align: left; }
+
+/* sharing: QR code, link, buttons; the challenge card on the title screen */
+.sharebtn { background: linear-gradient(135deg, #3d7bff, #7df9ff); color: #041226; border: none; }
+.row2 { display: flex; gap: 10px; }
+.qrbox { background: #fff; padding: 12px; border-radius: 20px; box-shadow: 0 0 40px #7df9ff55; line-height: 0; }
+#qrCanvas { position: static; display: block; inset: auto; z-index: auto; width: min(220px, 56vw); height: min(220px, 56vw); image-rendering: pixelated; touch-action: auto; }
+.sharelink { font-size: 13px; color: var(--dim); word-break: break-all; max-width: 320px; text-align: center; }
+.sharegrid { width: min(360px, 100%); }
+.sharegrid button { font-size: 13px; }
+.chal { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 16px; max-width: 360px;
+  background: linear-gradient(135deg, #ff3d8b33, #ffd23f22); border: 1px solid #ff3d8b88; text-align: left; font-size: 14px; }
+.chal b { color: #ff7fb0; }
+.chal button { padding: 9px 12px; background: linear-gradient(135deg, #ff3d8b, #ff9d00); color: #fff; border: none; }
+.chal button.x { background: none; color: var(--dim); padding: 6px; }
+.ochal { color: #ff7fb0; font-weight: 800; }

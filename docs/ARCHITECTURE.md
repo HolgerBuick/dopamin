@@ -21,6 +21,8 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 | `src/content/chest.js` | The chest: filled by earned crystals, `openChest(save)` picks the reward |
 | `src/content/mutators.js` | Optional challenges before a run: `mod` + crystal `bonus` |
 | `src/content/achievements.js` | Lifetime trophies: `stat(save)`, `goal`, `reward`; `unlockAchievements(save)` |
+| `src/qr.js` | QR code generator (byte mode, level M, versions 1–10) and `drawQR` |
+| `src/share.js` | Challenge links (`challengeLink` / `parseChallenge`) and the share picture (`drawCard`) |
 | `src/render.js` | Canvas drawing and the in-game HUD |
 | `src/audio.js` | WebAudio sound effects and the step-sequencer music (tempo follows intensity) |
 | `src/fx.js` | Particles, floating texts, rings, shake, flash (visual only, kept in `run.fx`) |
@@ -63,6 +65,14 @@ Every run notes its score every `TUNE.paceStep` s (`run.pace`) and its path ever
 `save.best.pace`; today's best daily run as `save.daily.ghost = { track, pace }`. main.js gives the run
 `run.ghost` and `run.recordTarget`: the HUD shows ▲/▼ against the pace (`paceAt`), the daily run draws the
 ghost (`ghostAt`), and passing the target gives a banner during the run (`checkLiveRecord`).
+
+## Sharing and challenges
+
+The share screen (main.js `openShare`) shows a QR code of a link and offers the phone's share sheet (with the
+picture from `drawCard` where files can be shared), copy, picture download, WhatsApp, Telegram, e-mail and SMS.
+After a run the link is a challenge: `?c=<score>&m=n|d&d=<day>` – no personal data. Opening it shows the
+challenge on the title screen; the run then has `run.challenge` and `recordTarget` = that score (a daily run of
+today is played in the same world). The address bar is cleaned so a reload starts normally.
 
 ## Automatic updates
 

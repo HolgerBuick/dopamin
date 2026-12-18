@@ -13,6 +13,8 @@ import { ACHIEVEMENTS, unlockAchievements } from './content/achievements.js';
 import { TRAILS } from './content/trails.js';
 import { CHEST_GOAL, openChest } from './content/chest.js';
 import { zoneOf } from './content/zones.js';
+import { challengeLink, parseChallenge, drawCard } from './share.js';
+import { qrMatrix, drawQR } from './qr.js';
 import { makeTr } from './i18n.js';
 import { fmt, fmtTime, dayKey, daySeed, prevDay } from './util.js';
 import { burst } from './fx.js';
@@ -79,7 +81,7 @@ function checkAchievements() {
 }
 
 // ---------- screens ----------
-const OVERLAYS = ['title', 'levelup', 'pause', 'over', 'shop', 'ach', 'chest'];
+const OVERLAYS = ['title', 'levelup', 'pause', 'over', 'shop', 'ach', 'chest', 'share'];
 function setScreen(name) {
   screen = name;
   if (name === 'title') setTimeout(reloadIfIdle, 0);
@@ -113,6 +115,9 @@ function refreshTitle() {
   t('vibBtn', save.vibrate, '📳', 'vibrate');
   t('calmBtn', save.calm, '🧘', 'calm');
   show('tChestBtn', save.chest >= CHEST_GOAL);
+  // a challenge from a friend's link
+  show('challenge', !!challenge && !challenge.beaten);
+  if (challenge) $('chalText').textContent = tr(chalDaily() ? 'chalTextDaily' : 'chalText', { n: fmt(challenge.score) });
   show('howto', save.runs < 3);
   $('tAch').textContent = `${save.ach.length}/${ACHIEVEMENTS.length}`;
   renderMutators();
@@ -167,7 +172,8 @@ function banner(txt, tone = '') {
 }
 
 // ---------- runs ----------
-function startRun(m = 'normal') {
+// challenge: { score, mode, day } from a friend's link – the score to beat in this run
+function startRun(m = 'normal', { challenge: ch = null } = {}) {
   audio.init();
   audio.sfx.ui();
   mode = m;
@@ -184,6 +190,7 @@ function startRun(m = 'normal') {
   const today = save.daily.day === day;
   run.ghost = m === 'daily' ? (today ? save.daily.ghost : null) : save.best.pace.length > 1 ? { pace: save.best.pace } : null;
   run.recordTarget = m === 'daily' ? (today ? save.daily.best : 0) : save.best.score;
+  if (ch) { run.challenge = ch; run.recordTarget = ch.score; }
   if (run.ghost?.track) setTimeout(() => { if (run?.mode === 'daily' && screen === 'play') banner(tr('ghostHint'), 'cyan'); }, 900);
   run.missionsDone = [];
   dying = 0;
@@ -303,6 +310,9 @@ function showOver() {
   if (r.bonus) rows.push(['bonus', `+${Math.round(r.bonus * 100)} %`]);
   for (const [k, v] of rows) dl.append(el('dt', null, tr(k)), el('dd', null, String(v)));
   const done = run.missionsDone;
+  const ch = run.challenge;
+  if (ch && r.score > ch.score) ch.beaten = true;
+  $('oChal').textContent = !ch ? '' : ch.beaten ? tr('chalOverWon') : tr('chalOverLost', { n: fmt(ch.score - r.score) });
   $('oAch').textContent = r.newAch.length ? `🏆 ${tr('achDone')}: ${r.newAch.map((a) => tr('ach.' + a.id + '.0')).join(', ')} (+${r.newAch.reduce((x, a) => x + a.reward, 0)} 💎)` : '';
   $('oMissions').textContent = done.length ? `✅ ${tr('missionsRun')}: ${done.length} (+${done.reduce((a, m) => a + m.reward, 0)} 💎)` : '';
   // Count the score up with ticking sounds, then the record fanfare, then the crystals.
@@ -342,7 +352,7 @@ function checkLiveRecord() {
   if (run.recordHit || run.recordTarget <= 0 || run.score <= run.recordTarget) return;
   run.recordHit = true;
   const ghostRun = run.mode === 'daily' && run.ghost;
-  banner(tr(ghostRun ? 'ghostBeaten' : 'recordLive'), 'gold');
+  banner(tr(run.challenge ? 'chalWon' : ghostRun ? 'ghostBeaten' : 'recordLive'), 'gold');
   audio.sfx.record();
   vib([40, 40, 40, 40, 120]);
   const p = run.player;
@@ -499,10 +509,87 @@ $('achBtn').onclick = () => { audio.init(); audio.sfx.ui(); setScreen('ach'); };
 $('achBack').onclick = () => { audio.sfx.ui(); setScreen('title'); };
 $('calmBtn').onclick = () => { save.calm = !save.calm; writeSave(save); refreshTitle(); audio.sfx.ui(); };
 
+// ---------- sharing ----------
+// A friend's challenge link (?c=score&m=n|d&d=day). The address bar is cleaned so a reload starts normally.
+let challenge = parseChallenge(location.search);
+if (challenge) history.replaceState(null, '', location.pathname);
+const BASE = location.origin + location.pathname;
+const chalDaily = () => challenge?.mode === 'daily' && challenge.day === dayKey(); // an old daily run is played as a normal run
+$('chalGo').onclick = () => startRun(chalDaily() ? 'daily' : 'normal', { challenge });
+$('chalNo').onclick = () => { challenge = null; audio.sfx.ui(); refreshTitle(); };
+
+// What is shared: after a run its score (and for the daily run the same world), else the record, else just the game.
+let shareData = null;
+function openShare(from) {
+  audio.init(); audio.sfx.ui();
+  const r = from === 'over' && run?.result ? run.result : null, best = save.best.score;
+  const link = r ? challengeLink(BASE, { score: r.score, mode: run.mode, day: run.day }) : challengeLink(BASE, { score: best });
+  const text = r ? tr(run.mode === 'daily' ? 'shareTextDaily' : 'shareTextRun', { n: fmt(r.score) }) : best ? tr('shareTextBest', { n: fmt(best) }) : tr('shareText');
+  shareData = { from, r, link, text, card: null };
+  setScreen('share');
+  $('shareSub').textContent = r ? tr('shareSubRun', { n: fmt(r.score) }) : tr('shareSubGame');
+  $('shareLink').textContent = link;
+  const cv = $('qrCanvas'), q = qrMatrix(link), px = Math.ceil((q.size + 8) * 4);
+  cv.width = cv.height = px;
+  drawQR(cv.getContext('2d'), q, 0, 0, px);
+  show('shareNative', !!navigator.share);
+}
+// The picture is drawn when first needed.
+function card() {
+  if (!shareData.card) {
+    const r = shareData.r;
+    shareData.card = drawCard(document.createElement('canvas'), { r, best: save.best.score, link: shareData.link, tr, zoneName: r ? tr('zones.' + zoneOf(r.zone - 1).id) : '' });
+  }
+  return shareData.card;
+}
+const cardFile = () => new Promise((ok) => card().toBlob((b) => ok(new File([b], 'dopamin.png', { type: 'image/png' })), 'image/png'));
+function shared() {
+  save.stats.shares++;
+  writeSave(save);
+  checkAchievements();
+}
+$('shareNative').onclick = async () => {
+  const { text, link } = shareData;
+  try {
+    const file = await cardFile();
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'DOPAMIN', text: `${text} ${link}` });
+    else await navigator.share({ title: 'DOPAMIN', text, url: link });
+    shared();
+  } catch { /* closed without sharing */ }
+};
+$('shareCopy').onclick = async () => {
+  const s = `${shareData.text} ${shareData.link}`;
+  try { await navigator.clipboard.writeText(s); }
+  catch {
+    const ta = el('textarea'); ta.value = s; document.body.append(ta); ta.select();
+    try { document.execCommand('copy'); } catch {}
+    ta.remove();
+  }
+  banner(tr('copied'), 'cyan'); audio.sfx.ui(); vib(15);
+  shared();
+};
+$('shareImg').onclick = async () => {
+  const a = el('a');
+  a.href = URL.createObjectURL(await cardFile());
+  a.download = 'dopamin.png';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  shared();
+};
+const enc = encodeURIComponent;
+const openLink = (url) => { window.open(url, '_blank', 'noopener'); shared(); };
+$('shareWa').onclick = () => openLink(`https://wa.me/?text=${enc(`${shareData.text} ${shareData.link}`)}`);
+$('shareTg').onclick = () => openLink(`https://t.me/share/url?url=${enc(shareData.link)}&text=${enc(shareData.text)}`);
+$('shareMail').onclick = () => { location.href = `mailto:?subject=${enc('DOPAMIN')}&body=${enc(`${shareData.text}\n\n${shareData.link}`)}`; shared(); };
+$('shareSms').onclick = () => { location.href = `sms:?&body=${enc(`${shareData.text} ${shareData.link}`)}`; shared(); };
+$('shareBack').onclick = () => { audio.sfx.ui(); setScreen(shareData.from === 'over' && run?.result ? 'over' : 'title'); };
+$('tShareBtn').onclick = () => openShare('title');
+$('oShareBtn').onclick = () => openShare('over');
+
 // ---------- buttons ----------
 $('playBtn').onclick = () => startRun('normal');
 $('dailyBtn').onclick = () => startRun('daily');
-$('againBtn').onclick = () => startRun(mode);
+$('againBtn').onclick = () => startRun(mode, { challenge: run?.challenge && !run.challenge.beaten ? run.challenge : null });
 $('shopBtn').onclick = () => { audio.init(); audio.sfx.ui(); setScreen('shop'); };
 $('shopBack').onclick = () => { audio.sfx.ui(); setScreen('title'); };
 $('menuBtn').onclick = () => { audio.sfx.ui(); setScreen('title'); };
@@ -645,7 +732,7 @@ window.__dopamin = { get run() { return run; }, get screen() { return screen; },
 // An installed app can stay open for days. When it comes back to the foreground (at most every 5 minutes) we
 // fetch the game's files fresh and compare them with what was loaded; if they differ the page reloads - at
 // once on the title screen, otherwise as soon as the player is back there (never in the middle of a run).
-const APP_FILES = ['index.html', 'styles.css', ...['audio', 'config', 'fx', 'game', 'i18n', 'main', 'render', 'rng', 'save', 'util'].map((n) => `src/${n}.js`),
+const APP_FILES = ['index.html', 'styles.css', ...['audio', 'config', 'fx', 'game', 'i18n', 'main', 'qr', 'render', 'rng', 'save', 'share', 'util'].map((n) => `src/${n}.js`),
   ...['achievements', 'bosses', 'events', 'hazards', 'meta', 'missions', 'mutators', 'perks', 'skins', 'trails', 'chest', 'zones', 'powerups'].map((n) => `src/content/${n}.js`)];
 let baseline = null, updatePending = false, lastCheck = 0;
 async function fingerprint() {
