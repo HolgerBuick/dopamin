@@ -7,6 +7,8 @@ export const TRAILS = [
   { id: 'pixel', cost: 450, icon: '👾' },
   { id: 'bolt', cost: 700, icon: '⚡' },
   { id: 'stars', cost: 900, icon: '⭐' },
+  { id: 'ribbon', cost: 1100, icon: '🎀' },
+  { id: 'bubbles', cost: 1300, icon: '🫧' },
   { id: 'flame', level: 5, icon: '🔥' },
 ];
 export const TRAIL_BY_ID = Object.fromEntries(TRAILS.map((t) => [t.id, t]));

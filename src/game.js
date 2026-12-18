@@ -509,7 +509,7 @@ function checkOverdrive(run) {
 
 function contact(run, h) {
   const p = run.player, fx = run.fx;
-  if (h.bounty) { catchBounty(run, h); return; }
+  if (h.bounty) { if (!(h.safe > 0)) catchBounty(run, h); return; } // the small ones fly off a moment before they count
   if (p.dashGrace > 0 && run.od <= 0) { h.close = true; h.dashed = true; return; }
   if (run.buffs.ghost > 0 && run.od <= 0) { h.close = true; return; } // power-up 'ghost': through everything
   h.hit = true; h.close = false;
@@ -571,13 +571,14 @@ function smash(run, h) {
 // The bounty runs from the player and stays on the screen while `stay` lasts; then it gives up and leaves.
 function flee(run, h, dt) {
   const p = run.player;
+  if (h.safe > 0) h.safe -= dt;
   if (h.stay > 0) {
     h.stay -= dt;
     if (h.stay <= 0) { emit(run, 'bountyGone'); return; }
     const dx = h.x - p.x, dy = h.y - p.y, d = Math.hypot(dx, dy) || 1;
     if (d < 230) { const k = (1 - d / 230) * 1400 * dt; h.vx += (dx / d) * k; h.vy += (dy / d) * k; }
     h.vx += run.rng.range(-1, 1) * 400 * dt; h.vy += run.rng.range(-1, 1) * 400 * dt; // a little jinking
-    const sp = Math.hypot(h.vx, h.vy) || 1, want = clamp(sp, 200, 330);
+    const sp = Math.hypot(h.vx, h.vy) || 1, want = clamp(sp, h.small ? 280 : 200, h.small ? 420 : 330);
     h.vx *= want / sp; h.vy *= want / sp;
     if (h.entered) {
       const m = h.r + 6;
@@ -604,6 +605,12 @@ function catchBounty(run, h) {
   fx.shake = Math.max(fx.shake, 10);
   run.hitstop = Math.max(run.hitstop, 0.06);
   emit(run, 'bountyCaught', { pts });
+  // the big one bursts into three small, quick ones
+  if (h.split) for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + run.rng() * 2;
+    addHazard(run, { kind: 'body', type: 'bounty', x: h.x, y: h.y, vx: Math.cos(a) * 340, vy: Math.sin(a) * 340, r: 9, bounty: true, small: true,
+      stay: 5, stay0: 5, ttl: 12, entered: true, nearDone: true, safe: 0.35 });
+  }
 }
 
 // Blast everything near the player away (epic perk).

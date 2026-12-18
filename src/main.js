@@ -675,6 +675,7 @@ function renderShop() {
   $('sCrystals').textContent = `💎 ${fmt(save.crystals)}`;
   $('tabUp').classList.toggle('on', shopTab === 'up');
   $('tabStyle').classList.toggle('on', shopTab === 'style');
+  show('stylePreview', shopTab === 'style');
   const list = $('metaList');
   list.textContent = '';
   const bought = () => { writeSave(save); audio.sfx.pick('rare'); vib(25); renderShop(); };
@@ -1110,7 +1111,8 @@ $('langBtn').onclick = () => { save.lang = lang === 'de' ? 'en' : 'de'; writeSav
 // ---------- frame loop ----------
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  // the first frame's time stamp can be a little older than the start time: never step backwards
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = now; time += dt;
   let shown = demo;
   if (screen === 'play') {
@@ -1142,7 +1144,25 @@ function frame(now) {
   const inRun = shown === run && !!run;
   audio.music(['play', 'levelup', 'pause'].includes(screen) ? 'run' : screen === 'dying' ? 'off' : 'menu', (run?.intensity ?? 1) + (run?.boss ? 0.6 : 0), !!(inRun && (run.od > 0 || run.boss)));
   renderer.draw(shown, { time, pulse: audio.pulse(), hud: inRun && screen !== 'over' && screen !== 'dying', calm: save.calm });
+  if (screen === 'shop' && shopTab === 'style') drawPreview(dt);
   requestAnimationFrame(frame);
+}
+
+// The style preview in the shop: your figure with the chosen skin and trail flies a figure eight in a small box.
+const pvCanvas = $('stylePreview'), pvRenderer = createRenderer(pvCanvas, tr, null, { box: true });
+let pvRun = null;
+function drawPreview(dt) {
+  if (!pvRun) {
+    pvRenderer.resize();
+    pvRun = createRun({ W: pvCanvas.clientWidth || 340, H: pvCanvas.clientHeight || 120, demo: true, seed: 1 });
+    pvRun.showcase = true; pvRun.hzT = pvRun.spT = pvRun.evT = Infinity; pvRun.sparks = [];
+  }
+  const p = pvRun.player;
+  pvRun.skin = SKIN_BY_ID[save.skin] || SKINS[0]; pvRun.trailStyle = save.trail;
+  p.tx = pvRun.W / 2 + Math.sin(time * 1.6) * pvRun.W * 0.38; p.ty = pvRun.H / 2 + Math.sin(time * 3.2) * pvRun.H * 0.3;
+  step(pvRun, dt);
+  pvRun.out.length = 0;
+  pvRenderer.draw(pvRun, { time, calm: save.calm });
 }
 
 // Players from before player levels: XP for their past runs, once.

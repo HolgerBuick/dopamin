@@ -10,14 +10,14 @@ the last-life heartbeat, the journey (50 stages in five chapters with stars), st
 and bosses at the start, walls, the seventh boss (Tempest, ramming), ghost and golden rain power-ups, hunter / heist powers, first-meeting cards and the encounters list, "what got you" with a tip after a run,
 the pause screen with this run's powers, a touch control setting, the 60-second blitz mode, a bot that finds the gap in walls,
 slipstream / meltdown legendaries, sounds for bounties, the Tempest's charge and the countdown, a daily mission swap
-and bounty / blitz / star missions.
+and bounty / blitz / star missions, the splitting bounty, three more skins (ice, sunset, void) and two trails
+(ribbon, bubbles), a live style preview in the shop.
 
-- **More bounty kinds:** one that splits in two, one that hides behind hazards.
+- **More bounty kinds:** one that hides behind hazards.
 
 - **More bosses** with new patterns; a weekly boss rush with the same order for everybody.
 - **More mutators:** gold rain.
 - **More legendary perks** (the codex already shows which pairs unlock what).
 - **Prestige** after level 40: start again at level 1 with a permanent badge.
-- **A skin preview** on the title screen.
 - **Ghost of your best run** to race against (the rules are deterministic with the seed).
 - **Haptic patterns** tuned per event.

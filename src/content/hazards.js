@@ -10,10 +10,12 @@ export function body(x, y, vx, vy, r, extra = {}) {
 
 // Enters from a screen edge and flies at the player (chance `aim`) or across the screen.
 // The bounty: a golden target that comes in, runs from the player for a few seconds and then leaves. It does no
-// harm – touching it catches it (game.js catchBounty) and pays a lot.
+// harm – touching it catches it (game.js catchBounty) and pays a lot. Now and then a bigger one comes that bursts
+// into three small, quick ones when caught (`split`).
 export function bounty(run, rng) {
-  const h = fromEdge(run, rng, { r: 13, speed: 260, aim: 0 });
-  return { ...h, bounty: true, stay: run.mods.hunter ? 12 : 8, ttl: 20, nearDone: true };
+  const split = rng() < 0.25, h = fromEdge(run, rng, { r: split ? 17 : 13, speed: 260, aim: 0 });
+  const stay = run.mods.hunter ? 12 : 8;
+  return { ...h, bounty: true, split, stay, stay0: stay, ttl: 20, nearDone: true };
 }
 
 export function fromEdge(run, rng, { r, speed, aim = 0.5, edge }) {

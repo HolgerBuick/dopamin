@@ -131,14 +131,15 @@ try {
   await page.evaluate(() => { window.__dopamin.save.crystals = 2000; });
   await page.click('#shopBtn');
   await page.click('#tabStyle');
-  ok((await page.locator('#metaList .mrow').count()) === 21, 'nine skins, six trails, six death effects');
-  ok((await page.locator('#metaList .mrow').nth(8).textContent()).includes('Stufe 30'), 'level skin locked with its level');
+  ok(await page.locator('#stylePreview').isVisible(), 'style tab shows the live preview');
+  ok((await page.locator('#metaList .mrow').count()) === 26, 'twelve skins, eight trails, six death effects');
+  ok((await page.locator('#metaList .mrow').nth(11).textContent()).includes('Stufe 30'), 'level skin locked with its level');
   await page.locator('#metaList .mrow').nth(5).locator('button').click();
   ok((await page.evaluate(() => window.__dopamin.save.skin)) === 'rainbow', 'skin bought and chosen');
   await shot('7-skins');
-  await page.locator('#metaList .mrow').nth(17).locator('button').click();
+  await page.locator('#metaList .mrow').nth(22).locator('button').click();
   ok((await page.evaluate(() => window.__dopamin.save.death)) === 'confetti', 'death effect bought and chosen');
-  ok((await page.locator('#metaList .mrow').nth(20).textContent()).includes('Stufe 15'), 'supernova is a level reward');
+  ok((await page.locator('#metaList .mrow').nth(25).textContent()).includes('Stufe 15'), 'supernova is a level reward');
   ok((await page.locator('#metaList h3').count()) === 3, 'skins, trails and death sections');
   await page.click('#tabUp');
   ok((await page.locator('#metaList .mrow').count()) >= 7, 'upgrades tab');
@@ -155,10 +156,13 @@ try {
   await page.click('#quitBtn');
   ok((await screen()) === 'title', 'back to the menu');
   const mBefore = await page.evaluate(() => window.__dopamin.save.missions.list.map((m) => m.id).join());
+  const mList = await page.evaluate(() => JSON.stringify(window.__dopamin.save.missions.list));
   const swaps = await page.locator('#missionList .swap').count();
   ok(swaps >= 1, 'missions can be swapped');
   await page.locator('#missionList .swap').first().click();
   ok((await page.evaluate(() => window.__dopamin.save.missions.list.map((m) => m.id).join())) !== mBefore && (await page.locator('#missionList .swap').count()) === 0, 'one swap a day');
+  // back to today's missions: a random new one could be done at once later and its banner would hide others
+  await page.evaluate((l) => { window.__dopamin.save.missions.list = JSON.parse(l); }, mList);
   ok(!(await visible('mutChips')) || (await page.locator('#mutChips button').count()) === 0, 'mutators locked at first');
   await page.click('#achBtn');
   ok(await visible('ach'), 'trophy screen');
@@ -231,7 +235,7 @@ try {
   await page.click('#shopBtn');
   await page.click('#tabStyle');
   ok((await page.locator('#metaList h3').count()) === 3, 'skins, trails and death sections (again)');
-  await page.locator('#metaList .mrow').nth(10).locator('button').click();
+  await page.locator('#metaList .mrow').nth(13).locator('button').click();
   ok((await page.evaluate(() => window.__dopamin.save.trail)) === 'comet', 'trail bought and chosen');
   await shot('13-trails');
   await page.click('#shopBack');

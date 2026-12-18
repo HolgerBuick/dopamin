@@ -1144,3 +1144,20 @@ test('a mission can be swapped for another of the same tier', async () => {
     }
   }
 });
+
+test('a big bounty bursts into three small ones that can be caught too', async () => {
+  const { bounty } = await import('../src/content/hazards.js');
+  const run = createRun({ seed: 8 });
+  run.hzT = run.evT = run.bossT = run.zoneT = run.powT = Infinity;
+  let big = null;
+  for (let s = 0; s < 200 && !big; s++) { const h = bounty(run, run.rng); if (h.split) big = h; }
+  assert.ok(big && big.r > 13);
+  run.hazards.push({ ...big, type: 'bounty', x: run.player.x, y: run.player.y, entered: true });
+  step(run, 1 / 60);
+  assert.equal(run.bounties, 1);
+  const small = run.hazards.filter((h) => h.small && !h.dead);
+  assert.equal(small.length, 3);
+  for (let i = 0; i < 10; i++) step(run, 1 / 60);
+  for (const h of small) { run.player.x = run.player.tx = h.x; run.player.y = run.player.ty = h.y; for (let i = 0; i < 30 && !h.dead; i++) { step(run, 1 / 60); run.player.x = run.player.tx = h.x; run.player.y = run.player.ty = h.y; } }
+  assert.equal(run.bounties, 4);
+});

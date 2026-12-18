@@ -17,14 +17,15 @@ const COL = {
 const easeOut = (k) => 1 - (1 - k) * (1 - k);
 const DEFAULT_SKIN = SKINS[0];
 
-export function createRenderer(canvas, tr, probe) {
+// box: the canvas is a small box on the page (the style preview), not the whole screen
+export function createRenderer(canvas, tr, probe, { box = false } = {}) {
   const ctx = canvas.getContext('2d');
   let W = 1, H = 1, DPR = 1, top = 0;
   const sprites = new Map();
 
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
-    W = window.innerWidth; H = window.innerHeight;
+    W = box ? canvas.clientWidth || 340 : window.innerWidth; H = box ? canvas.clientHeight || 120 : window.innerHeight;
     canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
     top = probe ? parseFloat(getComputedStyle(probe).paddingTop) || 0 : 0;
   }
@@ -76,7 +77,7 @@ export function createRenderer(canvas, tr, probe) {
     for (const h of run.hazards) hazardGlow(h, od);
     for (const q of run.pickups || []) if (!blink(q)) g(POWER_BY_ID[q.id].color, q.x, q.y, 46 + 6 * Math.sin(time * 6), 0.9);
     if (run.boss) g(run.boss.def.color, run.boss.x, run.boss.y, run.boss.r * 2.6, run.boss.hurt > 0 ? 1 : 0.7);
-    if (!run.demo) playerGlow(run, time);
+    if (!run.demo || run.showcase) playerGlow(run, time);
     for (const q of fx.parts) { if (q.delay > 0) continue; ctx.globalAlpha = Math.max(0, q.life / q.max); ctx.fillStyle = `rgb(${q.color})`; ctx.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); }
     ctx.globalAlpha = 1;
     for (const r of fx.rings) { const k = 1 - r.life / r.max; circle(r.x, r.y, r.maxR * easeOut(k), `rgba(${r.color},${(1 - k) * 0.9})`, r.width * (1 - k) + 1); }
@@ -88,7 +89,7 @@ export function createRenderer(canvas, tr, probe) {
     for (const q of run.pickups || []) if (!blink(q)) pickup(q, time);
     if (run.boss) bossShape(run, run.boss, time);
     if (run.ghost?.track && !run.over) ghost(run, time);
-    if (!run.demo) playerShape(run, time);
+    if (!run.demo || run.showcase) playerShape(run, time);
     if (!run.demo && !run.over) extras(run, time);
     texts(fx);
     ctx.restore();
@@ -145,12 +146,13 @@ export function createRenderer(canvas, tr, probe) {
       ctx.fillStyle = `rgb(${bodyColor(h, od)})`;
       if (h.bounty) {
         // the bounty: a golden coin with a star; the ring around it shows how long it stays
-        const k = Math.max(0, h.stay / 8), pulse = 1 + 0.08 * Math.sin(time * 12);
+        const k = Math.max(0, h.stay / (h.stay0 || 8)), pulse = 1 + 0.08 * Math.sin(time * 12);
         circle(h.x, h.y, h.r + 9, 'rgba(255,210,63,0.25)', 3);
         if (k > 0) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 9, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke(); }
         ctx.beginPath(); ctx.arc(h.x, h.y, h.r * pulse, 0, TAU); ctx.fill();
         ctx.fillStyle = '#7a4a00'; ctx.font = `900 ${Math.round(h.r * 1.3)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('★', h.x, h.y + 1); ctx.textBaseline = 'alphabetic';
+        if (h.split) ctx.font = `900 ${Math.round(h.r * 0.95)}px system-ui,sans-serif`;
+        ctx.fillText(h.split ? '×3' : '★', h.x, h.y + 1); ctx.textBaseline = 'alphabetic';
       } else if (h.type === 'wall') {
         // a block of a wall
         ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(Math.PI / 4);
@@ -227,7 +229,7 @@ export function createRenderer(canvas, tr, probe) {
 
   function skinColor(skin, time, i = 0) {
     if (!skin.rainbow) return skin.glow;
-    const h = ((time * 120 + i * 25) % 360) / 60, x = Math.round(255 * (1 - Math.abs((h % 2) - 1)));
+    const h = ((((time * 120 + i * 25) % 360) + 360) % 360) / 60, x = Math.round(255 * (1 - Math.abs((h % 2) - 1)));
     const rgb = [[255, x, 0], [x, 255, 0], [0, 255, x], [0, x, 255], [x, 0, 255], [255, 0, x]][Math.floor(h) % 6];
     return rgb.join(',');
   }
@@ -243,6 +245,18 @@ export function createRenderer(canvas, tr, probe) {
         ctx.strokeStyle = `rgba(${col(i)},${(i / n) * 0.8})`; ctx.lineWidth = p.r * 2.2 * (i / n);
         ctx.beginPath(); ctx.moveTo(tr[i * 2 - 2], tr[i * 2 - 1]); ctx.lineTo(tr[i * 2], tr[i * 2 + 1]); ctx.stroke();
       }
+    } else if (style === 'ribbon' && n > 2) {
+      // two bands that twist around each other along the path
+      for (const side of [1, -1]) {
+        ctx.beginPath();
+        for (let i = 1; i < n; i++) {
+          const x = tr[i * 2], y = tr[i * 2 + 1], dx = x - tr[i * 2 - 2], dy = y - tr[i * 2 - 1], d = Math.hypot(dx, dy) || 1;
+          const w = Math.sin(i * 0.7 - time * 9) * 7 * side * (i / n);
+          ctx[i > 1 ? 'lineTo' : 'moveTo'](x - (dy / d) * w, y + (dx / d) * w);
+        }
+        ctx.strokeStyle = side > 0 ? `rgba(${col(n)},0.8)` : 'rgba(255,255,255,0.55)'; ctx.lineWidth = side > 0 ? 4 : 2;
+        ctx.stroke();
+      }
     } else if (style === 'bolt' && n > 1) {
       // a jittery line, new every frame
       for (const [w, a] of [[6, 0.35], [2, 1]]) {
@@ -257,6 +271,11 @@ export function createRenderer(canvas, tr, probe) {
       if (style === 'glow') g(col(i), x, y, p.r * (0.6 + k * 1.4), k * 0.35);
       else if (style === 'pixel') { const s = Math.round(3 + k * 9); ctx.globalAlpha = 0.25 + k * 0.6; ctx.fillStyle = `rgb(${col(i)})`; ctx.fillRect(Math.round(x / 6) * 6 - s / 2, Math.round(y / 6) * 6 - s / 2, s, s); ctx.globalAlpha = 1; }
       else if (style === 'stars' && i % 2 === 0) star(x, y, 4 + k * 9, time * 3 + i, col(i), 0.35 + k * 0.65);
+      else if (style === 'bubbles' && i % 2 === 0) {
+        // bubbles that grow and fade as they get older, wobbling a little
+        const r = 3 + (1 - k) * 9, wob = Math.sin(time * 6 + i) * (1 - k) * 4;
+        circle(x + wob, y - (1 - k) * 10, r, `rgba(${col(i)},${0.15 + k * 0.6})`, 1.5);
+      }
       else if (style === 'flame') {
         // fire: older points rise and flicker, yellow near the player, deep orange behind
         const up = (1 - k) * 22, jx = Math.sin(time * 23 + i * 1.7) * (1 - k) * 6;

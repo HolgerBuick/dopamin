@@ -8,6 +8,9 @@ export const SKINS = [
   { id: 'ghost', cost: 400, core: '#ffffff', glow: '210,210,255', sparkle: true },
   { id: 'royal', cost: 600, core: '#ffe680', glow: '170,90,255', sparkle: true },
   { id: 'rainbow', cost: 1000, core: '#ffffff', glow: '255,80,160', rainbow: true },
+  { id: 'ice', cost: 1200, core: '#eafcff', glow: '150,230,255', sparkle: true },
+  { id: 'sunset', cost: 1500, core: '#fff0e0', glow: '255,100,80' },
+  { id: 'void', cost: 2000, core: '#1a0030', glow: '200,60,255', sparkle: true }, // a dark core in a violet glow
   { id: 'nova', level: 10, core: '#ffffff', glow: '255,255,255', sparkle: true },
   { id: 'plasma', level: 20, core: '#d8f4ff', glow: '60,120,255', sparkle: true },
   { id: 'legend', level: 30, core: '#fff3b0', glow: '255,190,40', sparkle: true },
