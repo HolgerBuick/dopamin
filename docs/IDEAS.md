@@ -6,12 +6,13 @@ the chest, the fourth boss (Weaver), zones, power-ups, bouncer and orbiter hazar
 sharing with QR code and challenge links, player levels with ranks and level looks, the power codex, the boss rush, the fifth boss (Prism) and three
 more mutators, final bursts, the weekly challenge, the score curve after a run, mines, snakes, the minefield event,
 satellite / time field / lucky powers with three legendaries, the training for new players, a language switch, the meteor shower, the sixth boss (Queen), the last runs chart, the reward calendar, phoenix / start power / dash training upgrades,
-the last-life heartbeat, the journey (50 stages in five chapters with stars), stages with starting powers, a balance bot.
+the last-life heartbeat, the journey (50 stages in five chapters with stars), stages with starting powers, a balance bot, the bounty, the mirror and fleeting mutators, the Storm chapter with time limits
+and bosses at the start.
 
-- **Journey stages with special rules:** one life only, a timer instead of survival, a boss at the start.
+- **More bounty kinds:** one that splits in two, one that hides behind hazards.
 
 - **More bosses** with new patterns; a weekly boss rush with the same order for everybody.
-- **More mutators:** gold rain, mirror controls, giant hazards.
+- **More mutators:** gold rain.
 - **More legendary perks** (the codex already shows which pairs unlock what).
 - **Prestige** after level 40: start again at level 1 with a permanent badge.
 - **A skin preview** on the title screen.

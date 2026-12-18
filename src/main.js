@@ -351,6 +351,7 @@ function startDying() {
   st.mutantBest = Math.max(st.mutantBest, r.mutators);
   st.powerups += r.powerups;
   st.revives += r.revived;
+  st.bounties += r.bounties || 0;
   save.best.zone = Math.max(save.best.zone, r.zone);
   r.xp = runXp(r);
   r.lv = addXp(save, r.xp);
@@ -480,7 +481,8 @@ function renderJourney() {
   const tabs = $('jTabs');
   tabs.textContent = '';
   CHAPTERS.forEach((c, ci) => {
-    const b = el('button', ci === jChapter ? 'on' : null, `${chapterOpen(save, ci) ? '' : '🔒 '}${ci + 1}. ${tr('chapters.' + c.id)}`);
+    // only the chosen chapter shows its name, so all chapters fit in one row on a phone
+    const b = el('button', ci === jChapter ? 'on' : null, `${chapterOpen(save, ci) ? '' : '🔒'}${ci + 1}${ci === jChapter ? '. ' + tr('chapters.' + c.id) : ''}`);
     b.onclick = () => { jChapter = ci; audio.sfx.ui(); renderJourney(); };
     tabs.append(b);
   });
@@ -493,7 +495,7 @@ function renderJourney() {
     const b = el('button', `jtile${ok ? '' : ' locked'}${n === 3 ? ' full' : ''}${sg.bossAt != null ? ' boss' : ''}`);
     b.append(el('b', null, ok ? sg.id : '🔒'), el('span', 'goal', `${METRIC_ICON[sg.metric]} ${fmt(sg.goals[0])}`), el('span', 'st', starStr(n)));
     // mutators and the powers the stage gives from the start, as small icons
-    const icons = [...(sg.mutators || []).map((id) => MUTATORS.find((x) => x.id === id).icon), ...(sg.perks || []).map((id) => PERK_BY_ID[id].icon)];
+    const icons = [...(sg.limit ? ['⏳'] : []), ...(sg.mutators || []).map((id) => MUTATORS.find((x) => x.id === id).icon), ...(sg.perks || []).map((id) => PERK_BY_ID[id].icon)];
     if (icons.length) b.append(el('span', 'mut', icons.join('')));
     b.disabled = !ok;
     b.onclick = () => startRun('journey', { stage: sg });
@@ -507,7 +509,7 @@ $('nextBtn').onclick = () => { const n = nextStage(stage); if (n) startRun('jour
 // the over screen of a stage: stars (new ones glow), what they paid, and the way on
 function showStage(r) {
   const sg = run.stage;
-  $('oTitle').textContent = tr(r.won ? 'wonTitle' : 'gameOver');
+  $('oTitle').textContent = tr(r.won ? 'wonTitle' : r.timeUp ? 'timeUpTitle' : 'gameOver');
   $('oTitle').classList.toggle('won', !!r.won);
   show('oStage', !!sg);
   const nx = sg && nextStage(sg);
@@ -749,7 +751,7 @@ function renderAchievements() {
   dl.textContent = '';
   const st = save.stats;
   for (const [k, v] of [['runs', save.runs], ['time', fmtTime(st.time)], ['near', st.near], ['sparks', st.sparks], ['gold', st.gold],
-    ['smashed', st.smashed], ['bosses', st.bosses], ['dashNear', st.dashNear], ['od', st.od], ['missions', st.missions], ['legend', st.legend], ['powerups', st.powerups], ['zone', save.best.zone], ['plevel', save.plevel], ['rush', save.best.rushBosses], ['weeklies', st.weeklies], ['stars', totalStars(save)]]) {
+    ['smashed', st.smashed], ['bosses', st.bosses], ['dashNear', st.dashNear], ['od', st.od], ['missions', st.missions], ['legend', st.legend], ['powerups', st.powerups], ['zone', save.best.zone], ['plevel', save.plevel], ['rush', save.best.rushBosses], ['weeklies', st.weeklies], ['stars', totalStars(save)], ['bounties', st.bounties]]) {
     dl.append(el('dt', null, tr('stats.' + k)), el('dd', null, typeof v === 'number' ? fmt(v) : v));
   }
 }
@@ -878,9 +880,10 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   if (screen !== 'play' || !run) return;
   const p = run.player;
-  if (e.pointerType === 'mouse') { p.tx = e.clientX; p.ty = e.clientY; return; }
+  const mirror = run.mods.mirror; // mutator 'mirror': left and right are swapped
+  if (e.pointerType === 'mouse') { p.tx = mirror ? run.W - e.clientX : e.clientX; p.ty = e.clientY; return; }
   if (!drag || e.pointerId !== drag.id) return;
-  p.tx += (e.clientX - drag.x) * SENS;
+  p.tx += (e.clientX - drag.x) * SENS * (mirror ? -1 : 1);
   p.ty += (e.clientY - drag.y) * SENS;
   drag.x = e.clientX; drag.y = e.clientY;
 });
@@ -918,7 +921,10 @@ function handleEvents(r) {
       case 'odEnd': audio.sfx.odEnd(); break;
       case 'levelup': audio.sfx.levelUp(); vib(40); break;
       case 'milestone': audio.sfx.milestone(); vib(30); banner(tr('milestones.' + e.n), 'gold'); break;
-      case 'event': audio.sfx.alarm(); banner(tr('events.' + e.id), e.id === 'goldrush' ? 'gold' : 'red'); break;
+      case 'event': audio.sfx.alarm(); banner(tr('events.' + e.id), e.id === 'goldrush' || e.id === 'bounty' ? 'gold' : 'red'); break;
+      case 'bountyCaught': audio.sfx.power(); vib([20, 30, 20, 30, 80]); banner(tr('bountyCaught', { n: fmt(e.pts) }), 'gold'); break;
+      case 'bountyGone': audio.sfx.comboLost(); banner(tr('bountyGone')); break;
+      case 'timeUp': audio.sfx.milestone(); vib([60, 40, 120]); banner(tr('timeUp'), 'cyan'); break;
       case 'boss':
         audio.sfx.bossIn(); vib([80, 60, 80, 60, 200]);
         banner(tr('bossIn', { name: tr('bosses.' + e.id) }), 'red');

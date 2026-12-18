@@ -169,7 +169,7 @@ try {
   await page.evaluate(() => { window.__dopamin.save.runs = 5; });
   await page.click('#calmBtn');
   ok(!(await visible('howto')), 'how-to hidden after a few runs');
-  ok((await page.locator('#mutChips button').count()) === 8, 'eight mutator chips');
+  ok((await page.locator('#mutChips button').count()) === 10, 'ten mutator chips');
   await page.locator('#mutChips button').nth(2).click();
   await page.locator('#mutChips button').nth(3).click();
   ok((await page.textContent('#mutBonus')).includes('110'), 'bonus shown');

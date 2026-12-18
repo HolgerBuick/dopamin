@@ -14,6 +14,12 @@ export function botStep(run) {
   const p = run.player, ram = run.od > 0;
   let fx = 0, fy = 0, danger = null, dangerT = 9;
   for (const h of run.hazards) {
+    if (h.kind === 'body' && h.bounty) {
+      // a bounty does no harm: chase it
+      const d = Math.hypot(h.x - p.x, h.y - p.y) || 1;
+      if (h.stay > 0) { fx += ((h.x - p.x) / d) * 2.5; fy += ((h.y - p.y) / d) * 2.5; }
+      continue;
+    }
     if (h.kind === 'body') {
       if (h.arm > 0) { if (Math.abs(p.x - h.x) < 70) fx += Math.sign(p.x - h.x || 1) * 3; continue; }
       // where it will be in a moment

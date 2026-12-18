@@ -45,7 +45,7 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
   const run = {
     W, H, demo, meta, rng: makeRng(seed), t: 0,
     score: 0, combo: 0, comboT: 0, maxCombo: 0, lastMs: 0, near: 0, smashed: 0, sparksGot: 0,
-    goldGot: 0, odCount: 0, dashNear: 0, bossKills: 0, bossN: 0, boss: null, bossT: TUNE.bossFirst,
+    goldGot: 0, bounties: 0, odCount: 0, dashNear: 0, bossKills: 0, bossN: 0, boss: null, bossT: TUNE.bossFirst,
     missions: missions.map((m) => ({ ...m, done: false })), mutators: mutators.filter((id) => MUTATOR_BY_ID[id]), legendTaken: 0,
     pace: [0], paceT: TUNE.paceStep, track: [], trackT: 0,
     zone: 0, zoneT: TUNE.zoneEvery, zoneStart: -10, pickups: [], powT: TUNE.powerFirst, buffs: {}, powerGot: 0,
@@ -71,6 +71,7 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
     run.only = stage.only || null;
     run.bossT = stage.bossAt ?? Infinity;
     if (stage.events === false) run.evT = Infinity;
+    if (stage.bountyEvery) run.bountyT = 2.5; // the first bounty comes quickly
     for (const id of stage.perks || []) run.perks[id] = (run.perks[id] || 0) + 1; // powers the stage gives
     if (stage.perks) recompute(run);
   }
@@ -148,6 +149,8 @@ export function step(run, dt) {
     if (run.zoneT <= 0 && !run.boss) nextZone(run); // a boss fight is finished first
     run.powT -= wdt;
     if (run.powT <= 0) { run.powT = (TUNE.powerEvery * rng.range(0.75, 1.25)) / m.powerRate; spawnPickup(run); }
+    // journey stages with bounties: one every few seconds
+    if (run.bountyT != null && (run.bountyT -= wdt) <= 0) { run.bountyT = run.stage.bountyEvery; startEvent(run, 'bounty'); }
     for (const q of run.pickups) updatePickup(run, q, dt, wdt);
     run.pickups = run.pickups.filter((q) => !q.dead);
   }
@@ -166,7 +169,11 @@ export function step(run, dt) {
   for (const s of run.sparks) updateSpark(run, s, dt, wdt);
   run.sparks = run.sparks.filter((s) => !s.dead);
   checkMissions(run);
-  if (run.stage && !run.over) checkStage(run);
+  if (run.stage && !run.over) {
+    checkStage(run);
+    // a stage with a time limit ends when the time is up; the stars reached so far count
+    if (!run.over && run.stage.limit && run.t - run.t0 >= run.stage.limit) timeUp(run);
+  }
 }
 
 // journey: a star for each target reached; the third one wins the stage
@@ -226,7 +233,7 @@ function movePlayer(run, dt) {
     if (p.trail.length > 28) p.trail.splice(0, 2);
     return;
   }
-  if (k.x || k.y) { p.tx += k.x * 520 * dt; p.ty += k.y * 520 * dt; }
+  if (k.x || k.y) { p.tx += k.x * (run.mods.mirror ? -1 : 1) * 520 * dt; p.ty += k.y * 520 * dt; }
   p.tx = clamp(p.tx, 12, run.W - 12);
   p.ty = clamp(p.ty, 12, run.H - 12);
   const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), max = run.mods.speed * dt;
@@ -392,6 +399,7 @@ function updateHazard(run, h, dt) {
       inside = h.x > -h.r && h.x < run.W + h.r && h.y > -h.r && h.y < run.H + h.r;
       if (inside) h.entered = true;
     } else {
+      if (h.bounty) flee(run, h, dt);
       h.x += h.vx * dt; h.y += h.vy * dt;
       // bouncer: turns back at the screen edges while it has bounces left
       if (h.bounces > 0 && h.entered) {
@@ -486,6 +494,7 @@ function checkOverdrive(run) {
 
 function contact(run, h) {
   const p = run.player, fx = run.fx;
+  if (h.bounty) { catchBounty(run, h); return; }
   if (p.dashGrace > 0 && run.od <= 0) { h.close = true; h.dashed = true; return; }
   h.hit = true; h.close = false;
   if (run.od > 0) { if (h.kind === 'body') smash(run, h); return; }
@@ -521,6 +530,7 @@ function hurtPlayer(run) {
 }
 
 function smash(run, h) {
+  if (h.bounty) { catchBounty(run, h); return; }
   h.dead = true;
   run.smashed++;
   bumpCombo(run, 1);
@@ -534,6 +544,43 @@ function smash(run, h) {
   emit(run, 'smash');
   if (run.mods.goldenTouch) addSpark(run, h.x, h.y, true);
   else if (run.rng() < 0.5) addSpark(run, h.x, h.y, run.rng() < 0.15);
+}
+
+// The bounty runs from the player and stays on the screen while `stay` lasts; then it gives up and leaves.
+function flee(run, h, dt) {
+  const p = run.player;
+  if (h.stay > 0) {
+    h.stay -= dt;
+    if (h.stay <= 0) { emit(run, 'bountyGone'); return; }
+    const dx = h.x - p.x, dy = h.y - p.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 230) { const k = (1 - d / 230) * 1400 * dt; h.vx += (dx / d) * k; h.vy += (dy / d) * k; }
+    h.vx += run.rng.range(-1, 1) * 400 * dt; h.vy += run.rng.range(-1, 1) * 400 * dt; // a little jinking
+    const sp = Math.hypot(h.vx, h.vy) || 1, want = clamp(sp, 200, 330);
+    h.vx *= want / sp; h.vy *= want / sp;
+    if (h.entered) {
+      const m = h.r + 6;
+      if ((h.x < m && h.vx < 0) || (h.x > run.W - m && h.vx > 0)) h.vx = -h.vx;
+      if ((h.y < 130 && h.vy < 0) || (h.y > run.H - m && h.vy > 0)) h.vy = -h.vy;
+    }
+  }
+}
+
+// Caught: points, a combo boost and a shower of golden sparks.
+function catchBounty(run, h) {
+  const fx = run.fx;
+  h.dead = true; h.hit = true;
+  run.bounties++;
+  bumpCombo(run, 5);
+  const pts = Math.round(250 * run.mods.value * multiplier(run));
+  run.score += pts;
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; addSpark(run, h.x + Math.cos(a) * 50, h.y + Math.sin(a) * 50, true); }
+  burst(fx, h.x, h.y, '255,210,63', 50, 420, 4);
+  fxRing(fx, h.x, h.y, '255,210,63', 140, 0.5, 8);
+  flash(fx, '255,210,63', 0.35);
+  text(fx, h.x, h.y - 20, '+' + pts, '#ffd23f', 30);
+  fx.shake = Math.max(fx.shake, 10);
+  run.hitstop = Math.max(run.hitstop, 0.06);
+  emit(run, 'bountyCaught', { pts });
 }
 
 // Blast everything near the player away (epic perk).
@@ -571,7 +618,7 @@ function makeResult(run) {
     sparks: run.sparksGot, gold: run.goldGot, dashNear: run.dashNear, od: run.odCount, legend: run.legendTaken,
     mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), crystals: crystalsFor(run), mode: run.mode, revived: run.revived,
     pace: [...run.pace, Math.round(run.score)], track: run.track, zone: run.zone + 1, powerups: run.powerGot,
-    stars: run.stars || 0, won: !!run.won,
+    stars: run.stars || 0, won: !!run.won, bounties: run.bounties, timeUp: !!run.timeUp,
   };
 }
 
@@ -589,6 +636,17 @@ function win(run) {
   flash(run.fx, '255,210,63', 0.7);
   run.fx.shake = 16;
   emit(run, 'win');
+}
+
+// a journey stage's time limit is reached: the run ends calmly, the stars so far are kept
+function timeUp(run) {
+  run.over = true; run.timeUp = true;
+  checkMissions(run);
+  run.result = makeResult(run);
+  for (const h of run.hazards) { if (h.kind === 'body') burst(run.fx, h.x, h.y, '255,255,255', 5, 180, 3); h.dead = true; }
+  run.hazards = [];
+  fxRing(run.fx, run.player.x, run.player.y, '125,249,255', 300, 0.8, 10);
+  emit(run, 'timeUp');
 }
 
 function die(run) {
@@ -695,7 +753,7 @@ export function addSpark(run, x, y, gold) {
   const rng = run.rng;
   run.sparks.push({
     x: clamp(x, 16, run.W - 16), y: clamp(y, 16, run.H - 16), vx: rng.range(-20, 20), vy: rng.range(-20, 20),
-    gold: gold ?? rng() < run.mods.gold, life: TUNE.sparkLife, rot: rng() * 6, born: 0,
+    gold: gold ?? rng() < run.mods.gold, life: TUNE.sparkLife * run.mods.sparkLife, rot: rng() * 6, born: 0,
   });
 }
 

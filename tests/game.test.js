@@ -914,7 +914,7 @@ test('new upgrades: a free start power, the phoenix rises once, dash training; t
 
 test('journey: stages are open in order, stars by goals, the third star wins, rewards once', async () => {
   const J = await import('../src/content/journey.js');
-  assert.equal(J.STAGES.length, 50); assert.equal(J.MAX_STARS, 150);
+  assert.equal(J.STAGES.length, 60); assert.equal(J.MAX_STARS, 180);
   // a stage can hand out powers from the start and count power-ups
   const gift = J.STAGE_BY_ID['4-3'], gr = createRun({ seed: 1, mode: 'journey', stage: gift });
   assert.equal(gr.perks.orbit, 1); assert.ok(gr.mods.orbits > 0);
@@ -963,4 +963,55 @@ test('journey: stages are open in order, stars by goals, the third star wins, re
   const mem = { data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } };
   mem.setItem('dopamin.v2', JSON.stringify({ v: 2, runs: 3 }));
   assert.deepEqual(loadSave(mem).journey, { stars: {}, chapters: [] });
+});
+
+test('bounty: it runs away, stays on the screen, does no harm and pays when caught; else it leaves', async () => {
+  const { startEvent } = await import('../src/game.js');
+  const run = createRun({ seed: 5 });
+  run.hzT = run.evT = run.bossT = run.zoneT = run.powT = Infinity;
+  startEvent(run, 'bounty');
+  const b = run.hazards.find((h) => h.bounty);
+  assert.ok(b && b.type === 'bounty');
+  for (let i = 0; i < 60 * 4; i++) { run.player.tx = run.player.x; run.player.ty = run.player.y; step(run, 1 / 60); }
+  assert.ok(!b.dead && b.x > 0 && b.x < run.W && b.y > 0 && b.y < run.H, 'stays on the screen');
+  // touching it catches it: no damage, points and golden sparks
+  const lives = run.player.lives, score = run.score, gold = run.sparks.filter((s) => s.gold).length;
+  run.player.x = run.player.tx = b.x; run.player.y = run.player.ty = b.y;
+  step(run, 1 / 60);
+  assert.ok(b.dead); assert.equal(run.bounties, 1); assert.equal(run.player.lives, lives);
+  assert.ok(run.score > score + 200); assert.ok(run.sparks.filter((s) => s.gold).length >= gold + 6);
+  assert.ok(run.out.some((e) => e.type === 'bountyCaught'));
+  // one that is not caught gives up after a while and leaves
+  startEvent(run, 'bounty');
+  const c = run.hazards.find((h) => h.bounty && !h.dead);
+  run.player.x = run.player.tx = 10; run.player.y = run.player.ty = 10;
+  for (let i = 0; i < 60 * 20 && !c.dead; i++) { run.player.tx = 10; run.player.ty = 10; step(run, 1 / 60); }
+  assert.ok(c.dead); assert.equal(run.bounties, 1);
+  assert.ok(run.out.some((e) => e.type === 'bountyGone'));
+});
+
+test('journey: a time limit ends the stage and keeps the stars; bounties come on their own', async () => {
+  const J = await import('../src/content/journey.js');
+  const sg = J.STAGE_BY_ID['6-2'];
+  assert.ok(sg.limit && sg.bountyEvery);
+  const run = createRun({ seed: 3, mode: 'journey', stage: sg });
+  run.hzT = Infinity;
+  run.player.inv = 1e9; // nothing may end the run early
+  let n = 0;
+  for (let i = 0; i < 60 * (sg.limit + 30) && !run.over; i++) { run.pendingLevels = 0; step(run, 1 / 60); n += run.out.filter((e) => e.type === 'event' && e.id === 'bounty').length; run.out.length = 0; }
+  assert.ok(run.over && run.timeUp && !run.won);
+  assert.ok(Math.abs(run.result.time - sg.limit) < 0.2);
+  assert.ok(n >= Math.floor(sg.limit / sg.bountyEvery));
+  assert.equal(run.result.timeUp, true);
+});
+
+test('mutators mirror and fleeting', () => {
+  const run = createRun({ seed: 1, mutators: ['mirror', 'fleeting'] });
+  assert.equal(run.mods.mirror, 1);
+  assert.ok(run.sparks.every((s) => s.life < 4));
+  run.hzT = run.evT = Infinity;
+  const x = run.player.x;
+  run.keys = { x: 1, y: 0 };
+  for (let i = 0; i < 10; i++) step(run, 1 / 60);
+  assert.ok(run.player.x < x, 'right goes left');
 });

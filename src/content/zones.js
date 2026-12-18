@@ -8,5 +8,6 @@ export const ZONES = [
   { id: 'abyss', bg: '3,10,28', grid: '40,170,255', weights: { laser: 1.8, ring: 1.6, drifter: 0.7, mine: 1.8 } },
   { id: 'toxic', bg: '5,20,10', grid: '110,255,90', weights: { orbiter: 2.2, chaser: 1.4, snake: 2 } },
   { id: 'void', bg: '18,4,22', grid: '255,60,200', weights: { giant: 2, bouncer: 2, orbiter: 1.5 } },
+  { id: 'storm', bg: '6,12,26', grid: '190,215,255', weights: { laser: 1.6, bouncer: 1.8, chaser: 1.5, ring: 1.3 } },
 ];
 export const zoneOf = (i) => ZONES[i % ZONES.length];

@@ -92,6 +92,8 @@ button.install { background: linear-gradient(135deg, #1fa37a, #50ffc8); color: #
   text-shadow: 0 0 12px #000; pointer-events: none; animation: hint 6s ease-in forwards; }
 @keyframes hint { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 .tabs { display: flex; gap: 8px; }
+#jTabs { gap: 6px; flex-wrap: nowrap; }
+#jTabs button { padding: 8px 12px; min-width: 40px; white-space: nowrap; }
 .tabs button.on { background: var(--pink); border-color: transparent; }
 
 .gift { display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 8px 14px; width: min(340px, 100%); border-radius: 16px; font-weight: 800;

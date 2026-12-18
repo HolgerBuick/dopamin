@@ -10,6 +10,8 @@ export const MUTATORS = [
   { id: 'giants', icon: '🐘', bonus: 0.4, mod: (m) => { m.hazardSize = 1.35; } },
   { id: 'nomagnet', icon: '🧲', bonus: 0.4, mod: (m) => { m.magnet = 0; } },
   { id: 'bossy', icon: '👹', bonus: 0.5, mod: (m) => { m.bossRate = 2; } },
+  { id: 'mirror', icon: '🪞', bonus: 0.5, mod: (m) => { m.mirror = 1; } },
+  { id: 'fleeting', icon: '🍂', bonus: 0.3, mod: (m) => { m.sparkLife *= 0.4; } },
 ];
 export const MUTATOR_BY_ID = Object.fromEntries(MUTATORS.map((x) => [x.id, x]));
 export const UNLOCK_RUNS = 3;

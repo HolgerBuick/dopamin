@@ -129,7 +129,8 @@ after the daily reward and buying a skin). "Calm effects" (`save.calm`) tones do
 - **a game mode:** `createRun({ mode })` in game.js decides the rules (see `'rush'`: `bossT`, `nextBossIn`,
   `bossPerks`); main.js gives it a button, its record in `save.best` and a letter in challenge links (share.js).
 - **a journey stage:** a row in a chapter's `stages` in journey.js (`S(metric, [3 targets], options)`; options: `only`,
-  `mutators`, `perks` given at the start, `t0`, `bossAt`/`bossEvery`, `events: false`); check the targets with
+  `mutators`, `perks` given at the start, `t0`, `bossAt`/`bossEvery`, `events: false`,
+  `limit` seconds, `bountyEvery`); check the targets with
   `node tools/bot.js` – a person needs more slack than the bot. A new metric needs a function in `METRICS`, an icon and `goals.<metric>` texts.
 - **a rank:** a row in `RANKS` (+ `ranks.<id>`).
 - **a sound:** a function in `fx` in `audio.js`, called from `handleEvents` in `main.js`.

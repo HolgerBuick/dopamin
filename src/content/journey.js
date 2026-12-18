@@ -5,14 +5,15 @@ import { CHEST_GOAL } from './chest.js';
 // (`goals`): reaching each one is a star, reaching the third ends the stage at once. A stage always has the same
 // world (seed), may allow only some hazards (`only`), start later in the pace (`t0`, seconds: more and faster
 // hazards), bring bosses (`bossAt`, `bossEvery`), mutators, powers taken from the start (`perks`) and no events
-// (`events: false`). The targets were checked with tools/bot.js (a test makes sure the bot gets a star).
+// (`events: false`), a time limit in seconds (`limit`: the run ends then, the stars so far count) and bounties
+// every few seconds (`bountyEvery`). The targets were checked with tools/bot.js (a test makes sure the bot gets a star).
 // A chapter opens with enough stars (`need`). Text: journey.chapters.<id>, journey.goal.<metric> with {n}.
 export const METRICS = {
   time: (r) => r.t - (r.t0 || 0), score: (r) => r.score, sparks: (r) => r.sparksGot, gold: (r) => r.goldGot,
   near: (r) => r.near, combo: (r) => r.maxCombo, smash: (r) => r.smashed, dash: (r) => r.dashNear, od: (r) => r.odCount,
-  boss: (r) => r.bossKills, power: (r) => r.powerGot,
+  boss: (r) => r.bossKills, power: (r) => r.powerGot, bounty: (r) => r.bounties,
 };
-export const METRIC_ICON = { time: '⏱️', score: '🎯', sparks: '✨', gold: '🌟', near: '😬', combo: '⛓️', smash: '💥', dash: '💨', od: '⚡', boss: '👾', power: '🔋' };
+export const METRIC_ICON = { time: '⏱️', score: '🎯', sparks: '✨', gold: '🌟', near: '😬', combo: '⛓️', smash: '💥', dash: '💨', od: '⚡', boss: '👾', power: '🔋', bounty: '💰' };
 
 const S = (metric, goals, extra = {}) => ({ metric, goals, ...extra });
 export const CHAPTERS = [
@@ -36,7 +37,7 @@ export const CHAPTERS = [
     S('smash', [8, 16, 28]),
     S('time', [20, 35, 50], { mutators: ['dark'] }),
     S('combo', [30, 60, 100]),
-    S('dash', [3, 6, 10], { only: ['bouncer', 'drifter'] }),
+    S('dash', [2, 5, 8], { only: ['bouncer', 'drifter'] }),
     S('od', [1, 2, 4]),
     S('boss', [1, 2, 3], { bossAt: 6, bossEvery: 8, t0: 60, events: false }),
   ] },
@@ -75,6 +76,18 @@ export const CHAPTERS = [
     S('combo', [40, 90, 160], { mutators: ['glass'] }),
     S('time', [35, 60, 95], { mutators: ['turbo', 'horde', 'dark'] }),
     S('boss', [2, 3, 5], { bossAt: 4, bossEvery: 5, t0: 180, events: false }),
+  ] },
+  { id: 'storm', need: 140, zone: 5, t0: 110, stages: [
+    S('score', [15000, 35000, 60000], { limit: 60 }),
+    S('bounty', [3, 6, 8], { bountyEvery: 9, limit: 90 }),
+    S('boss', [1, 2, 3], { bossAt: 1, bossEvery: 4, events: false }),
+    S('gold', [6, 10, 15], { limit: 60, mutators: ['fleeting'] }),
+    S('near', [20, 40, 70], { mutators: ['mirror'] }),
+    S('smash', [30, 55, 85], { limit: 75, perks: ['orbit'] }),
+    S('bounty', [4, 8, 12], { bountyEvery: 7, mutators: ['turbo'] }),
+    S('time', [15, 30, 50], { only: ['laser', 'bouncer', 'chaser'], mutators: ['glass'] }),
+    S('combo', [80, 160, 260], { limit: 90, mutators: ['dark', 'fleeting'] }),
+    S('boss', [2, 3, 5], { bossAt: 1, bossEvery: 3, t0: 200, events: false, mutators: ['giants'] }),
   ] },
 ];
 export const STAGE_STAR_REWARD = 15; // crystals per new star, times the chapter's number

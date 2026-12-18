@@ -20,9 +20,10 @@ wiggle across the screen, and **meteor showers** mark where they will hit; new p
 slows hazards near you and luckier power-ups – each with a legendary upgrade. Every run earns XP for your **player level**: each level pays crystals, every
 fifth a chest, and levels 5, 10, 20 and 30 give looks you cannot buy; ranks go from Rookie to Legend. The **power
 codex** on the trophy screen shows every power you have discovered – new ones are marked on the level-up cards.
-The **journey** has 50 stages in five chapters (Neon, Inferno, Abyss, Toxic, Void): each stage has one goal –
-survive, score, collect gold, close calls, combos, smash, dash, overdrive, power-ups, bosses – with three targets;
-some stages hand you powers from the start. Every target is a
+The **journey** has 60 stages in six chapters (Neon, Inferno, Abyss, Toxic, Void, Storm): each stage has one goal –
+survive, score, collect gold, close calls, combos, smash, dash, overdrive, power-ups, bounties, bosses – with three
+targets; some stages hand you powers from the start, some have a time limit or start with a boss.
+A **bounty** sometimes shows up: a golden target that runs away from you – catch it for a shower of gold. Every target is a
 star, the third wins the stage; stars pay crystals, open the next chapters and a finished chapter fills the chest.
 From player level 3 the **boss rush** opens: one boss after another, up to the Prism with its sweeping
 beams and the Queen with her mines and snakes, a free power after each win – and an escaped boss costs a life. Eight **mutators** (giants, no magnet,

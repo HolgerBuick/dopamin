@@ -17,7 +17,8 @@ export const BASE = {
   scoreMult: 1,     // factor on all points
   worldSpeed: 1,    // factor on world time (mutator 'turbo')
   hazardRate: 1,    // factor on how often hazards come (mutator 'horde')
-  dark: 0, noDash: 0,                    // mutator switches
+  dark: 0, noDash: 0, mirror: 0,         // mutator switches ('mirror': left and right are swapped)
+  sparkLife: 1,     // factor on how long sparks stay (mutator 'fleeting')
   hazardSize: 1,    // factor on the size of hazards (mutator 'giants')
   bossRate: 1,      // factor on how often bosses come (mutator 'bossy')
   superNova: 0, goldenTouch: 0, phantom: 0, comboKeep: 0, powerTime: 1, powerRate: 1,  // legendary perk switches

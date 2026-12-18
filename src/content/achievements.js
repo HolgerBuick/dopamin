@@ -41,6 +41,7 @@ export const ACHIEVEMENTS = [
   { id: 'weekly1', icon: '🗓️', stat: (s) => s.stats.weeklies, goal: 1, reward: 80 },
   { id: 'weekly4', icon: '📆', stat: (s) => s.stats.weeklies, goal: 4, reward: 250 },
   { id: 'revive', icon: '🔥', stat: (s) => s.stats.revives, goal: 1, reward: 60 },
+  { id: 'bounty10', icon: '💰', stat: (s) => s.stats.bounties, goal: 10, reward: 100 },
   { id: 'stars30', icon: '⭐', stat: totalStars, goal: 30, reward: 120 },
   { id: 'starsAll', icon: '🌠', stat: totalStars, goal: MAX_STARS, reward: 600 },
   { id: 'codex', icon: '📖', stat: (s) => NORMAL_PERKS.filter((id) => s.seen.includes(id)).length, goal: NORMAL_PERKS.length, reward: 150 },

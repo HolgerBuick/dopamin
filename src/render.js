@@ -54,7 +54,7 @@ export function createRenderer(canvas, tr, probe) {
   }
   const blink = (s) => s.life < 1.5 && Math.floor(s.life * 10) % 2 === 0;
   const flicker = (p, time) => p.inv > 0 && Math.floor(time * 18) % 2 === 0;
-  const bodyColor = (h, od) => (od ? COL.fragile : COL[h.type] || COL.drifter);
+  const bodyColor = (h, od) => (h.bounty ? COL.gold : od ? COL.fragile : COL[h.type] || COL.drifter);
 
   // run.skin (from content/skins.js) decides how the player looks. calm: less shaking and flashing.
   function draw(run, { time = 0, pulse = 0, hud = false, calm = false } = {}) {
@@ -143,7 +143,15 @@ export function createRenderer(canvas, tr, probe) {
   function hazardShape(h, od, time) {
     if (h.kind === 'body') {
       ctx.fillStyle = `rgb(${bodyColor(h, od)})`;
-      if (h.type === 'chaser') {
+      if (h.bounty) {
+        // the bounty: a golden coin with a star; the ring around it shows how long it stays
+        const k = Math.max(0, h.stay / 8), pulse = 1 + 0.08 * Math.sin(time * 12);
+        circle(h.x, h.y, h.r + 9, 'rgba(255,210,63,0.25)', 3);
+        if (k > 0) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 9, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke(); }
+        ctx.beginPath(); ctx.arc(h.x, h.y, h.r * pulse, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#7a4a00'; ctx.font = `900 ${Math.round(h.r * 1.3)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('★', h.x, h.y + 1); ctx.textBaseline = 'alphabetic';
+      } else if (h.type === 'chaser') {
         ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(Math.atan2(h.vy, h.vx));
         ctx.beginPath(); ctx.moveTo(h.r * 1.6, 0); ctx.lineTo(-h.r, h.r); ctx.lineTo(-h.r * 0.4, 0); ctx.lineTo(-h.r, -h.r); ctx.closePath(); ctx.fill();
         ctx.restore();
@@ -411,11 +419,17 @@ export function createRenderer(canvas, tr, probe) {
       ctx.fillText('★'.repeat(run.stars) + '☆'.repeat(3 - run.stars), W - 14, by + 50);
       ctx.fillStyle = 'rgba(255,255,255,0.08)'; roundRect(W - 114, by + 56, 100, 4, 2); ctx.fill();
       ctx.fillStyle = '#ffd23f'; roundRect(W - 114, by + 56, 100 * Math.min(1, v / goal), 4, 2); ctx.fill();
+      if (sg.limit) {
+        // the time left on a stage with a time limit (red in the last ten seconds)
+        const left = Math.max(0, sg.limit - (run.t - run.t0)), s = Math.ceil(left);
+        ctx.font = `900 14px ${font}`; ctx.fillStyle = left < 10 && Math.sin(time * 14) > -0.3 ? '#ff4d6d' : '#7df9ff';
+        ctx.fillText(`⏳ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, W - 14, by + 78);
+      }
     }
     ctx.textAlign = 'center';
     const b = run.boss;
     if (b && b.phase !== 'leave') {
-      const yy = Math.max(by + (run.stage ? 68 : 22), py), k = Math.max(0, b.hp / b.maxHp);
+      const yy = Math.max(by + (run.stage ? (run.stage.limit ? 88 : 68) : 22), py), k = Math.max(0, b.hp / b.maxHp);
       ctx.fillStyle = 'rgba(255,255,255,0.08)'; roundRect(bx, yy, bw, 10, 5); ctx.fill();
       ctx.fillStyle = b.hurt > 0 ? '#ffffff' : `rgb(${b.def.color})`; roundRect(bx, yy, Math.max(10, bw * k), 10, 5); ctx.fill();
       ctx.font = `900 11px ${font}`; ctx.fillStyle = '#fff';
