@@ -215,18 +215,23 @@ try {
 
   // the chest
   await page.click('#menuBtn');
-  await page.evaluate(() => { window.__dopamin.save.chest = 130; });
+  await page.evaluate(() => { window.__dopamin.save.chest = 610; }); // two full chests
   await page.click('#calmBtn'); await page.click('#calmBtn'); // refreshes the title
-  ok(await visible('tChestBtn'), 'full chest offered on the title screen');
+  ok(await visible('tChestBtn') && (await page.textContent('#tChestBtn')).includes('2'), 'two full chests offered on the title screen');
   await page.locator('#tChestBtn').click({ force: true }); // it throbs, so it never stands still
   ok(await visible('chest'), 'chest screen');
   const pre = await page.evaluate(() => ({ c: window.__dopamin.save.crystals, s: window.__dopamin.save.skins.length + window.__dopamin.save.trails.length }));
   for (let i = 0; i < 3; i++) { await page.locator('#chestBox').click({ force: true }); await page.waitForTimeout(250); }
   await page.waitForTimeout(700);
   const after = await page.evaluate(() => ({ c: window.__dopamin.save.crystals, s: window.__dopamin.save.skins.length + window.__dopamin.save.trails.length, n: window.__dopamin.save.stats.chests, left: window.__dopamin.save.chest }));
-  ok(after.n === 1 && after.left === 10 && (after.c > pre.c || after.s > pre.s), 'chest opened and paid');
+  ok(after.n === 1 && after.left === 310 && (after.c > pre.c || after.s > pre.s), 'chest opened and paid');
   ok((await page.textContent('#chestText')).length > 2 && (await visible('chestBack')), 'reward shown');
+  ok(await visible('chestNext') && (await page.textContent('#chestNext')).includes('1'), 'the next chest is offered right away');
   await shot('12-chest');
+  await page.locator('#chestNext').click({ force: true }); // it throbs
+  for (let i = 0; i < 3; i++) { await page.locator('#chestBox').click({ force: true }); await page.waitForTimeout(250); }
+  await page.waitForTimeout(700);
+  ok((await page.evaluate(() => window.__dopamin.save.chest)) === 10 && !(await visible('chestNext')), 'second chest opened, no more waiting');
   await page.click('#chestBack');
   ok((await screen()) === 'title' && !(await visible('tChestBtn')), 'back, chest gone');
 
@@ -339,7 +344,7 @@ try {
   await shot('22-death-confetti');
   await page.waitForTimeout(3400);
   ok((await page.textContent('#oChal')).includes('Wochen-Challenge geschafft'), 'weekly done on the over screen');
-  ok(await page.evaluate((p) => { const s = window.__dopamin.save; return s.weekly.done && s.stats.weeklies === 1 && s.chest >= p.chest + 120 && s.ach.includes('weekly1'); }, pre2), 'weekly reward and trophy');
+  ok(await page.evaluate((p) => { const s = window.__dopamin.save; return s.weekly.done && s.stats.weeklies === 1 && s.chest >= p.chest + 300 && s.ach.includes('weekly1'); }, pre2), 'weekly reward and trophy');
   ok(await visible('oCurveBox'), 'score curve after the run');
   await page.waitForTimeout(1200);
   await shot('23-weekly-over');

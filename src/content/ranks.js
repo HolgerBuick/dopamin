@@ -17,7 +17,8 @@ export const RUSH_LEVEL = 3;
 export const levelXp = (level) => Math.round(220 + 110 * (level - 1) + 6 * (level - 1) ** 2);
 
 // what a finished run is worth (r = run.result)
-export const runXp = (r) => Math.round(r.score / 25 + r.time + r.near * 2 + r.bossKills * 60 + Math.max(0, (r.zone || 1) - 1) * 40);
+// (points count by their logarithm like the crystals: about 150 XP for a minute, 600 for a strong four minutes)
+export const runXp = (r) => Math.round(20 * Math.log2(1 + Math.max(0, r.score) / 2000) + r.time + r.near + r.bossKills * 40 + Math.max(0, (r.zone || 1) - 1) * 25);
 
 // Looks you get at certain levels (they are also in SKINS / TRAILS with `level` and no price).
 export const LEVEL_ITEMS = { 5: { type: 'trail', id: 'flame' }, 10: { type: 'skin', id: 'nova' }, 15: { type: 'death', id: 'supernova' }, 20: { type: 'skin', id: 'plasma' }, 30: { type: 'skin', id: 'legend' } };

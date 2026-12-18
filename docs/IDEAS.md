@@ -11,7 +11,8 @@ and bosses at the start, walls, the seventh boss (Tempest, ramming), ghost and g
 the pause screen with this run's powers, a touch control setting, the 60-second blitz mode, a bot that finds the gap in walls,
 slipstream / meltdown legendaries, sounds for bounties, the Tempest's charge and the countdown, a daily mission swap
 and bounty / blitz / star missions, the splitting bounty, three more skins (ice, sunset, void) and two trails
-(ribbon, bubbles), a live style preview in the shop.
+(ribbon, bubbles), a live style preview in the shop, economy 2 (crystals and XP by the logarithm of the score, overtime, capped
+adrenaline, one chest per run, opening several chests in a row).
 
 - **More bounty kinds:** one that hides behind hazards.
 

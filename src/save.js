@@ -15,6 +15,7 @@ export const newSave = () => ({
   death: 'classic', deaths: ['classic'],       // how the core bursts at the end (content/deaths.js)
   weekly: { week: '', best: 0, done: false },  // this week's challenge (content/weekly.js)
   chest: 0,                               // crystals towards the next chest (content/chest.js)
+  eco: 2,                                 // the economy this save is on (see loadSave)
   plevel: 1, pxp: 0,                      // player level and XP towards the next (content/ranks.js)
   seen: [],                               // perks ever taken (the codex)
   met: [],                                // hazards, bosses and power-ups met (content/lexicon.js)
@@ -39,6 +40,9 @@ export function loadSave(store = globalThis.localStorage) {
     try { const old = JSON.parse(store?.getItem('dopamin.save') || 'null'); if (old?.total) s.crystals = Math.min(300, Math.floor(old.total / 100)); } catch {}
   }
   const base = newSave();
+  // Economy 2 (December 2026): before it a long run paid thousands of crystals and dozens of chests. Saves from
+  // then keep everything they bought; the crystals left are cut to 2000 and the chests waiting to two.
+  if (s.eco !== 2) { s.crystals = Math.min(s.crystals || 0, 2000); s.chest = Math.min(s.chest || 0, 600); }
   // fields of the removed online version (name, playerId, duels) are dropped
   const { name, playerId, duels, ...rest } = s;
   return {

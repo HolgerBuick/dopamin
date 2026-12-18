@@ -33,9 +33,14 @@ export function ghostAt(track, t, W, H) {
 }
 
 export const multiplier = (run) => (1 + Math.min(run.combo, 180) * 0.05) * (run.od > 0 ? 2 : 1) * run.mods.scoreMult * (run.buffs?.double > 0 ? 2 : 1);
-export const crystalsFor = (run) => Math.round((Math.floor(run.score / 150) + run.level * 2 + Math.floor(run.near / 2) + run.bossKills * 15) * (1 + mutatorBonus(run.mutators)));
+// Crystals for a run. Points grow very fast (combo, overdrive and value multiply), so they only count by their
+// logarithm: a run of a minute brings about 30, a strong run of four minutes about 100, ten minutes about 250.
+// Mutators add their bonus on top.
+export const scoreLog = (score) => Math.log2(1 + Math.max(0, score) / 2000);
+export const crystalsFor = (run) => Math.round((6 * scoreLog(run.score) + (run.t - (run.t0 || 0)) / 6 + run.level + run.bossKills * 12) * (1 + mutatorBonus(run.mutators)));
 
 const emit = (run, type, data = {}) => run.out.push({ type, ...data });
+const OVERTIME_MODES = ['normal', 'daily', 'weekly', 'rush'];
 
 // missions: today's missions not yet done ({ id, target, ... }); they are checked during the run.
 // mutators: ids from content/mutators.js chosen for this run.
@@ -54,7 +59,7 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
     xp: 0, level: 1, xpNext: xpFor(1), pendingLevels: 0, rerolls: meta.reroll || 0,
     // meta 'starter': a free power right at the start; meta 'phoenix': one revival
     startPicks: demo ? 0 : meta.starter || 0, revives: demo ? 0 : meta.phoenix || 0, revived: 0,
-    adren: 0, od: 0, slow: 0, hitstop: 0, intensity: 1, speedF: 1,
+    adren: 0, od: 0, odRest: 0, overtime: 0, slow: 0, hitstop: 0, intensity: 1, speedF: 1,
     perks: {}, mods: null, keys: { x: 0, y: 0 },
     hazards: [], sparks: [], queue: [], out: [], fx: newFx(),
     hzT: demo ? 0.4 : 2.2, spT: 0.2, evT: TUNE.firstEvent, shieldT: 0, dashCd: 0, mode, bossPerks: 0,
@@ -112,6 +117,12 @@ export function step(run, dt) {
   run.t += wdt;
   run.intensity = 1 + run.t * TUNE.intensityPerSec;
   run.speedF = Math.min(2.3, 0.85 + run.t / 80);
+  // overtime: 0 until TUNE.overtimeAt, then +1 per minute (see config.js)
+  if (OVERTIME_MODES.includes(run.mode) && !run.demo && run.t >= TUNE.overtimeAt) {
+    if (!run.overtime) emit(run, 'overtime');
+    run.overtime = Math.max(0.001, (run.t - TUNE.overtimeAt) / 60);
+    run.speedF = Math.min(2.7, run.speedF + 0.1 * run.overtime);
+  }
 
   movePlayer(run, dt);
   record(run);
@@ -119,7 +130,8 @@ export function step(run, dt) {
   if (p.inv > 0) p.inv -= dt;
   if (run.dashCd > 0) run.dashCd -= dt;
   if (p.dashGrace > 0) p.dashGrace -= dt;
-  if (run.od > 0) { run.od -= dt; if (run.od <= 0) { run.od = 0; emit(run, 'odEnd'); } }
+  if (run.od > 0) { run.od -= dt; if (run.od <= 0) { run.od = 0; run.odRest = TUNE.odRest; emit(run, 'odEnd'); } }
+  if (run.odRest > 0) run.odRest -= dt;
   if (run.combo > 0) {
     run.comboT -= wdt;
     if (run.comboT <= 0) {
@@ -131,14 +143,14 @@ export function step(run, dt) {
   }
   if (p.shield < m.shieldMax) {
     run.shieldT += dt;
-    if (run.shieldT >= m.shieldRegen) { run.shieldT = 0; p.shield++; emit(run, 'shieldUp'); fxRing(run.fx, p.x, p.y, '125,249,255', 40, 0.4, 3); }
+    if (run.shieldT >= m.shieldRegen * (1 + 0.5 * run.overtime)) { run.shieldT = 0; p.shield++; emit(run, 'shieldUp'); fxRing(run.fx, p.x, p.y, '125,249,255', 40, 0.4, 3); }
   } else run.shieldT = 0;
 
   // spawning
   run.hzT -= wdt;
   if (run.hzT <= 0) {
-    run.hzT = (Math.max(TUNE.minHazardEvery, TUNE.hazardEvery / Math.pow(run.intensity, 0.9)) * rng.range(0.7, 1.3)) / m.hazardRate;
-    if (run.hazards.length < 60 && (!run.boss || rng() < 0.3)) spawnHazard(run); // calmer during a boss
+    run.hzT = (Math.max(TUNE.minHazardEvery, TUNE.hazardEvery / Math.pow(run.intensity, 0.9)) * rng.range(0.7, 1.3)) / m.hazardRate / (1 + 0.2 * run.overtime);
+    if (run.hazards.length < 60 + Math.min(60, 15 * run.overtime) && (!run.boss || rng() < 0.3)) spawnHazard(run); // calmer during a boss
   }
   run.spT -= wdt;
   if (run.spT <= 0) {
@@ -482,7 +494,7 @@ function nearMiss(run, h) {
   bumpCombo(run, m.chain ? 3 : 1);
   const pts = Math.round(10 * m.value * multiplier(run));
   run.score += pts;
-  if (run.od <= 0) run.adren = Math.min(1, run.adren + 0.13 * m.adren * (m.chain ? 2 : 1) * (m.phantom && h?.dashed ? 2 : 1));
+  gainAdren(run, 0.13 * m.adren * (m.chain ? 2 : 1) * (m.phantom && h?.dashed ? 2 : 1));
   run.slow = TUNE.nearSlowmo * (m.warp ? 2.2 : 1);
   text(run.fx, p.x, p.y - 30, { key: 'near' }, '#7df9ff', 22);
   text(run.fx, p.x, p.y - 8, '+' + pts, '#ffffff', 15);
@@ -493,11 +505,17 @@ function nearMiss(run, h) {
   checkOverdrive(run);
 }
 
+// Adrenaline from a close call or a spark: capped per gain, resting after an overdrive, slower in overtime.
+function gainAdren(run, n) {
+  if (run.od > 0 || run.odRest > 0) return;
+  run.adren = Math.min(1, run.adren + Math.min(TUNE.adrenMaxGain, n) / (1 + 0.5 * run.overtime));
+}
+
 function checkOverdrive(run) {
   if (run.adren < 1 || run.od > 0) return;
   const p = run.player;
   run.adren = 0;
-  run.od = run.mods.odTime;
+  run.od = run.odLen = run.mods.odTime / (1 + 0.25 * run.overtime); // shorter in overtime
   run.odCount++;
   if (run.mods.superNova) nova(run);
   emit(run, 'od');
@@ -823,7 +841,7 @@ function collect(run, s) {
   const pts = Math.round((s.gold ? m.goldMult : 1) * 5 * m.value * multiplier(run));
   run.score += pts;
   run.xp += (s.gold ? 5 : 1) * m.xp;
-  if (run.od <= 0) run.adren = Math.min(1, run.adren + 0.012 * m.adren * (s.gold ? 4 : 1));
+  gainAdren(run, 0.012 * m.adren * (s.gold ? 4 : 1));
   text(fx, s.x, s.y - 10, '+' + pts, s.gold ? '#ffd23f' : '#ffffff', s.gold ? 26 : 15 + Math.min(run.combo / 5, 10));
   burst(fx, s.x, s.y, s.gold ? '255,210,63' : '80,255,200', s.gold ? 24 : 8, s.gold ? 320 : 160, 3);
   if (s.gold) { fxRing(fx, s.x, s.y, '255,210,63', 70, 0.4, 5); flash(fx, '255,210,63', 0.2); fx.shake = Math.max(fx.shake, 5); }

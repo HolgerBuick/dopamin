@@ -412,7 +412,7 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
     ctx.font = `800 14px ${font}`; ctx.fillStyle = '#cfc4f2'; ctx.fillText(`${tr('lv')} ${run.level}`, rx, y + 69);
 
     // adrenaline bar, or the remaining overdrive
-    const bx = 14, by = y + 80, bw = W - 28, bh = 13, od = run.od > 0, k = od ? run.od / m.odTime : run.adren;
+    const bx = 14, by = y + 80, bw = W - 28, bh = 13, od = run.od > 0, k = od ? run.od / (run.odLen || m.odTime) : run.adren;
     ctx.fillStyle = 'rgba(255,255,255,0.08)'; roundRect(bx, by, bw, bh, 7); ctx.fill();
     if (k > 0) {
       const gr = ctx.createLinearGradient(bx, 0, bx + bw, 0);
@@ -423,7 +423,7 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
       ctx.shadowBlur = 0;
     }
     ctx.font = `800 9px ${font}`; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    ctx.fillText(tr(od ? 'overdriveBar' : 'adrenaline'), W / 2, by + 10);
+    ctx.fillText(tr(od ? 'overdriveBar' : 'adrenaline') + (run.overtime ? ` · ⏱ ${tr('overtimeHud')} +${Math.ceil(run.overtime)}` : ''), W / 2, by + 10);
 
     // active power-ups: icon and the time left
     let py = by + 20;

@@ -14,11 +14,11 @@ export const MISSIONS = [
   { id: 'od', stat: (r) => r.odCount, tiers: [2, 3, 5] },
   { id: 'dash', stat: (r) => r.dashNear, tiers: [3, 6, 10] },
   { id: 'boss', stat: (r) => r.bossKills, tiers: [null, 1, 2] },
-  { id: 'score', stat: (r) => r.score, tiers: [2000, 6000, 15000] },
+  { id: 'score', stat: (r) => r.score, tiers: [8000, 25000, 60000] },
   { id: 'power', stat: (r) => r.powerGot, tiers: [2, 4, 7] },
   { id: 'zone', stat: (r) => r.zone + 1, tiers: [null, 2, 3] },
   { id: 'bounty', stat: (r) => r.bounties, tiers: [1, 2, 4] },
-  { id: 'blitz', stat: (r) => (r.mode === 'blitz' ? r.score : 0), tiers: [3000, 8000, 20000] },
+  { id: 'blitz', stat: (r) => (r.mode === 'blitz' ? r.score : 0), tiers: [15000, 40000, 90000] },
   { id: 'stars', stat: (r) => r.stars || 0, tiers: [1, 2, 3] },
 ];
 export const MISSION_BY_ID = Object.fromEntries(MISSIONS.map((m) => [m.id, m]));

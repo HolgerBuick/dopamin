@@ -14,7 +14,7 @@ import { ACHIEVEMENTS, unlockAchievements } from './content/achievements.js';
 import { TRAILS } from './content/trails.js';
 import { DEATHS, DEATH_BY_ID } from './content/deaths.js';
 import { weekKey, weeklyChallenge, WEEK, WEEKLY_REWARD } from './content/weekly.js';
-import { CHEST_GOAL, openChest } from './content/chest.js';
+import { CHEST_GOAL, RUN_CHEST_MAX, chestsReady, openChest } from './content/chest.js';
 import { zoneOf } from './content/zones.js';
 import { rankOf, levelXp, runXp, addXp, RUSH_LEVEL } from './content/ranks.js';
 import { PERKS } from './content/perks.js';
@@ -140,6 +140,7 @@ function refreshTitle() {
   $('langBtn').textContent = lang === 'de' ? '🌐 English' : '🌐 Deutsch';
   $('tutBtn').textContent = `🎓 ${tr('training')}`;
   show('tChestBtn', save.chest >= CHEST_GOAL);
+  $('tChestBtn').textContent = chestLabel();
   // a challenge from a friend's link
   show('challenge', !!challenge && !challenge.beaten);
   if (challenge) $('chalText').textContent = tr(chalDaily() ? 'chalTextDaily' : chalWeekly() ? 'chalTextWeekly' : challenge.mode === 'rush' ? 'chalTextRush' : challenge.mode === 'blitz' ? 'chalTextBlitz' : 'chalText', { n: fmt(challenge.score) });
@@ -357,7 +358,7 @@ function startDying() {
   }
   save.history = [...save.history, { s: Math.round(r.score), m: run.mode, t: Math.round(r.time), d: run.day }].slice(-HISTORY);
   r.chestFrom = save.chest;
-  save.chest += r.crystals;
+  save.chest += Math.min(r.crystals, RUN_CHEST_MAX);
   save.runs++;
   save.crystals += r.crystals;
   if (!rush && !blitz && !journey) save.best.score = Math.max(prev, r.score);
@@ -603,11 +604,13 @@ function checkLiveRecord() {
 }
 
 // ---------- the chest ----------
+const chestLabel = () => (chestsReady(save) > 1 ? tr('chestOpenN', { n: chestsReady(save) }) : tr('chestOpen'));
 function chestRow(value, fill) {
   const k = Math.min(1, value / CHEST_GOAL);
   $('oChestBar').style.width = `${k * 100}%`;
   $('oChestTxt').textContent = `🎁 ${tr(k >= 1 ? 'chest' : 'chestMore')} · ${Math.min(value, CHEST_GOAL)}/${CHEST_GOAL} 💎`;
   show('oChestBtn', fill && save.chest >= CHEST_GOAL);
+  $('oChestBtn').textContent = chestLabel();
   if (fill && save.chest >= CHEST_GOAL) setTimeout(() => audio.sfx.levelUp(), 500);
 }
 let chestTaps = 0, chestFrom = 'title';
@@ -618,7 +621,7 @@ function startChest(from) {
   const box = $('chestBox');
   box.className = 'chestbox'; box.textContent = '🎁'; box.disabled = false;
   $('chestText').textContent = tr('chestTap');
-  show('chestBack', false);
+  show('chestBack', false); show('chestNext', false);
 }
 $('chestBox').onclick = () => {
   const box = $('chestBox'), rc = box.getBoundingClientRect(), cx = rc.x + rc.width / 2, cy = rc.y + rc.height / 2;
@@ -650,8 +653,15 @@ $('chestBox').onclick = () => {
     audio.sfx.pick('legendary');
   }
   checkAchievements();
-  setTimeout(() => show('chestBack', true), 600);
+  setTimeout(() => {
+    show('chestBack', true);
+    // more full chests waiting: open the next one right here
+    const left = chestsReady(save);
+    show('chestNext', left > 0);
+    if (left > 0) $('chestNext').textContent = tr('chestNext', { n: left });
+  }, 600);
 };
+$('chestNext').onclick = () => startChest(chestFrom);
 $('chestBack').onclick = () => {
   audio.sfx.ui();
   if (chestFrom === 'over' && run?.result) { setScreen('over'); chestRow(save.chest, true); $('oCrystals').textContent = `💎 ${fmt(save.crystals)}`; }
@@ -1033,6 +1043,7 @@ function handleEvents(r) {
       case 'win': audio.sfx.record(); vib([40, 40, 40, 40, 160]); setTimeout(() => banner(tr('stageWon'), 'gold'), 500); break;
       case 'revive': audio.sfx.bossDown(); vib([60, 40, 60, 40, 200]); banner(tr('revive'), 'gold'); break;
       case 'mission': missionDone(e.mission); break;
+      case 'overtime': audio.sfx.timeUp(); vib([80, 60, 80, 60, 200]); banner(tr('overtime'), 'red'); break;
       case 'zone': audio.sfx.zone(); vib([50, 40, 50, 40, 150]); banner(tr('zoneIn', { n: e.zone + 1, name: tr('zones.' + e.id) }), 'cyan'); break;
       case 'power': audio.sfx.power(); vib([20, 30, 40]); banner(tr('powerups.' + e.id), 'gold'); break;
       case 'powerEnd': audio.sfx.odEnd(); break;

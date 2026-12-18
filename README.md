@@ -5,7 +5,7 @@ playable offline. Singleplayer.
 
 Drag anywhere to move your glowing core. Grab the sparks, dodge everything red, double-tap to dash straight
 through danger. Close calls slow time and fill your adrenaline; when it is full you go **OVERDRIVE**: double points,
-and you smash whatever you touch. Every few minutes a **boss** arrives – dash or overdrive into it before it
+and you smash whatever you touch (after it the bar rests for a moment). Every few minutes a **boss** arrives – dash or overdrive into it before it
 escapes. Level up during the run and pick one of three powers.
 
 Between runs: crystals buy permanent upgrades and skins; three **daily missions** (one can be swapped each day) and a **daily reward** calendar
@@ -14,7 +14,8 @@ and a **legendary** one appears. After a few runs, **mutators** make runs harder
 **trophies** with a statistics screen track everything you have done. During a run you see whether you are ahead
 of your record (▲/▼); in the daily run your best try of the day races along as a ghost. Earned crystals fill a
 **chest** with crystals, skins or trails inside. Every 45 seconds the run enters a new **zone** (new colours, a new
-mix of hazards, the screen swept into points), and **power-ups** (mega magnet, slow motion, double points, extra
+mix of hazards, the screen swept into points); after four minutes **overtime** makes every minute harder, so
+every run ends some time. **Power-ups** (mega magnet, slow motion, double points, extra
 shield, bomb, ghost, golden rain) appear on the field. Later in a run **mines** blink and burst into shock waves and **snakes**
 wiggle across the screen, **meteor showers** mark where they will hit and **walls** slide in with one gap to slip through; new powers bring a **satellite** that smashes what it touches, a **time field** that
 slows hazards near you and luckier power-ups – each with a legendary upgrade. Every run earns XP for your **player level**: each level pays crystals, every

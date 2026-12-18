@@ -18,12 +18,13 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 | `src/content/zones.js` | Zones of a run: colours and hazard weights, every `TUNE.zoneEvery` seconds |
 | `src/content/powerups.js` | Power-ups on the field (timed ones live in `run.buffs`) |
 | `src/content/trails.js` | Trails behind the player (drawn by `style` in render.js `playerGlow`) |
-| `src/content/chest.js` | The chest: filled by earned crystals, `openChest(save)` picks the reward |
+| `src/content/chest.js` | The chest: filled by earned crystals (at most one chest per run), `openChest(save)` picks the reward |
 | `src/content/mutators.js` | Optional challenges before a run: `mod` + crystal `bonus` |
 | `src/content/ranks.js` | Player level: `levelXp`, `runXp(result)`, ranks, `LEVEL_ITEMS`, `addXp(save, xp)` pays rewards |
 | `src/content/deaths.js` | Final bursts (death effects): `play(fx, x, y, color)` per look |
 | `src/content/weekly.js` | The weekly challenge: `weekKey()` (ISO week), `weeklyChallenge(week)` → mutators, seed, target |
 | `src/content/tutorial.js` | The training: steps with `start`/`tick`/`progress`/`goal`, driven by `tutorialStep` (run mode `'tutorial'`) |
+| `docs/ECONOMY.md` | What things cost, what a run pays, how fast levels come – the numbers behind the balance |
 | `src/content/streak.js` | The daily reward calendar (7 days, day 7 fills the chest) |
 | `src/content/lexicon.js` | Everything met in runs (hazards, bosses, power-ups) with icon and tip: the first-meeting card, the encounters list on the trophy screen and "what got you" after a run |
 | `src/content/journey.js` | The journey: chapters and stages (`metric`, three `goals`, `only`, `t0`, bosses, mutators), stars and rewards |

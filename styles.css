@@ -150,7 +150,7 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 .cbar { position: relative; width: 100%; height: 18px; border-radius: 9px; background: rgba(255,255,255,0.08); overflow: hidden; }
 .cbar i { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #ff9d00, #ffd23f); transition: width 0.8s ease-out; }
 .cbar span { position: relative; display: block; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }
-.chestbtn { background: linear-gradient(135deg, #ffd23f, #ff9d00); color: #2a1300; border: none; font-weight: 900; animation: throb 0.9s ease-in-out infinite; }
+.chestbtn, #chestNext { background: linear-gradient(135deg, #ffd23f, #ff9d00); color: #2a1300; border: none; font-weight: 900; animation: throb 0.9s ease-in-out infinite; }
 @keyframes throb { 50% { transform: scale(1.07); box-shadow: 0 0 24px #ffd23f99; } }
 .chestbox { font-size: 120px; background: none; border: none; box-shadow: none; padding: 10px; filter: drop-shadow(0 0 24px #ffd23f88); }
 .chestbox.shake { animation: cshake 0.35s; }

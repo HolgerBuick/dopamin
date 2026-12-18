@@ -17,6 +17,8 @@ function quietRun(opts = {}) {
   run.hzT = run.spT = run.evT = 1e9;
   return run;
 }
+import { TUNE } from '../src/config.js';
+const TUNE_OVERTIME = TUNE.overtimeAt;
 const tick = (run, seconds) => { for (let i = 0; i < seconds * 60; i++) step(run, 1 / 60); };
 
 test('a long run with a moving bot stays sane and reaches every hazard type', () => {
@@ -330,7 +332,7 @@ test('mutators make the run harder and pay more crystals; unknown ids are ignore
   assert.equal(multiplier(glass), multiplier(quietRun()) * 1.5);
   const plain = quietRun(), all = quietRun({ mutators: MUTATORS.map((x) => x.id) });
   plain.score = all.score = 3000;
-  assert.equal(crystalsFor(all), Math.round(crystalsFor(plain) * (1 + mutatorBonus(all.mutators))));
+  assert.ok(Math.abs(crystalsFor(all) - crystalsFor(plain) * (1 + mutatorBonus(all.mutators))) <= 1);
   assert.ok(all.mods.worldSpeed > 1 && all.mods.hazardRate > 1 && all.mods.dark);
   assert.equal(dash(all), false, 'no dash');
   assert.ok(dash(plain));
@@ -914,6 +916,7 @@ test('new upgrades: a free start power, the phoenix rises once, dash training; t
 
 test('journey: stages are open in order, stars by goals, the third star wins, rewards once', async () => {
   const J = await import('../src/content/journey.js');
+  const { CHEST_GOAL } = await import('../src/content/chest.js');
   assert.equal(J.STAGES.length, 60); assert.equal(J.MAX_STARS, 180);
   // a stage can hand out powers from the start and count power-ups
   const gift = J.STAGE_BY_ID['4-3'], gr = createRun({ seed: 1, mode: 'journey', stage: gift });
@@ -950,9 +953,9 @@ test('journey: stages are open in order, stars by goals, the third star wins, re
   // the chapter: every stage with a star gives a chest, once
   const chest = save.chest;
   for (const s of J.STAGES.slice(1, 10)) J.recordStage(save, s, 2);
-  assert.equal(save.chest, chest + 120); assert.deepEqual(save.journey.chapters, [0]);
+  assert.equal(save.chest, chest + CHEST_GOAL); assert.deepEqual(save.journey.chapters, [0]);
   J.recordStage(save, J.STAGES[1], 3);
-  assert.equal(save.chest, chest + 120);
+  assert.equal(save.chest, chest + CHEST_GOAL);
   assert.ok(J.chapterOpen(save, 1), '21 stars open chapter 2');
   // a stage later in the pace, with a boss and in its zone
   const b = J.STAGE_BY_ID['2-10'];
@@ -1160,4 +1163,65 @@ test('a big bounty bursts into three small ones that can be caught too', async (
   for (let i = 0; i < 10; i++) step(run, 1 / 60);
   for (const h of small) { run.player.x = run.player.tx = h.x; run.player.y = run.player.ty = h.y; for (let i = 0; i < 30 && !h.dead; i++) { step(run, 1 / 60); run.player.x = run.player.tx = h.x; run.player.y = run.player.ty = h.y; } }
   assert.equal(run.bounties, 4);
+});
+
+test('economy: crystals and XP grow slowly with huge scores, a run fills at most one chest', async () => {
+  const { crystalsFor } = await import('../src/game.js');
+  const { runXp } = await import('../src/content/ranks.js');
+  const run = quietRun();
+  run.t = 60; run.level = 6; run.score = 10000;
+  const minute = crystalsFor(run);
+  assert.ok(minute >= 20 && minute <= 45, `a minute pays ${minute}`);
+  run.t = 600; run.level = 30; run.bossKills = 6; run.score = 3e7;
+  const long = crystalsFor(run);
+  assert.ok(long > minute * 4 && long < 400, `ten strong minutes pay ${long}`);
+  assert.ok(runXp({ score: 3e7, time: 600, near: 400, bossKills: 6, zone: 12 }) < 2500);
+  const { RUN_CHEST_MAX, CHEST_GOAL, chestsReady } = await import('../src/content/chest.js');
+  assert.equal(RUN_CHEST_MAX, CHEST_GOAL);
+  assert.equal(chestsReady({ chest: CHEST_GOAL * 2 + 1 }), 2);
+});
+
+test('economy: saves from before economy 2 keep their things, crystals and chests are cut', () => {
+  const old = { ...newSave(), crystals: 250000, chest: 90000, skins: ['classic', 'ember'] };
+  delete old.eco;
+  const s = loadSave({ getItem: () => JSON.stringify(old) });
+  assert.equal(s.crystals, 2000); assert.equal(s.chest, 600); assert.deepEqual(s.skins, ['classic', 'ember']); assert.equal(s.eco, 2);
+  const now = loadSave({ getItem: () => JSON.stringify({ ...newSave(), crystals: 5000 }) });
+  assert.equal(now.crystals, 5000, 'a save on the new economy is left alone');
+});
+
+test('overdrive is a reward, not a state: capped adrenaline per gain, a rest afterwards', async () => {
+  const { addSpark } = await import('../src/game.js');
+  const run = quietRun();
+  run.mods.adren = 100;
+  const p = run.player;
+  addSpark(run, p.x, p.y, true);
+  step(run, 1 / 60);
+  assert.ok(run.adren > 0.29 && run.adren <= 0.3, `one gold spark gives ${run.adren}`);
+  run.adren = 1; addSpark(run, p.x, p.y, false); step(run, 1 / 60);
+  assert.ok(run.od > 0, 'overdrive');
+  run.od = 0.001; step(run, 1 / 60);
+  assert.equal(run.od, 0); assert.ok(run.odRest > 3.9);
+  addSpark(run, p.x, p.y, true); step(run, 1 / 60);
+  assert.equal(run.adren, 0, 'the bar rests after an overdrive');
+});
+
+test('overtime: from four minutes on every minute is harder; not in journey stages', async () => {
+  const run = quietRun();
+  run.bossT = 1e9;
+  run.t = TUNE_OVERTIME - 0.01;
+  tick(run, 0.5);
+  assert.ok(run.out.some((e) => e.type === 'overtime'), 'announced');
+  run.t = TUNE_OVERTIME + 120; step(run, 1 / 60);
+  assert.ok(Math.abs(run.overtime - 2) < 0.01);
+  run.adren = 0; run.mods.adren = 1;
+  const { addSpark } = await import('../src/game.js');
+  addSpark(run, run.player.x, run.player.y, false); step(run, 1 / 60);
+  assert.ok(Math.abs(run.adren - 0.006) < 0.001, 'adrenaline fills at half speed after two minutes of overtime');
+  run.adren = 1; addSpark(run, run.player.x, run.player.y, false); step(run, 1 / 60);
+  assert.ok(run.od < run.mods.odTime * 0.67 + 0.01, 'and overdrive is shorter');
+  const { STAGES } = await import('../src/content/journey.js');
+  const st = quietRun({ mode: 'journey', stage: STAGES[0] });
+  st.t = 400; step(st, 1 / 60);
+  assert.equal(st.overtime, 0);
 });

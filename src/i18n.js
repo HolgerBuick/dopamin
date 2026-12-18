@@ -11,6 +11,7 @@ export const en = {
   milestones: { 10: 'Nice!', 25: 'On fire!', 50: 'Unstoppable!', 100: 'GODLIKE!', 200: 'DOPAMINE OVERLOAD!' },
   zones: { neon: 'Neon', inferno: 'Inferno', abyss: 'Abyss', toxic: 'Toxic', void: 'Void', storm: 'Storm' },
   zoneIn: 'ZONE {n} · {name}', zone: 'Zone',
+  overtime: 'OVERTIME!', overtimeHud: 'overtime',
   shareBtn: '📤 Share the game', shareRes: '📤 Share', shareTitle: 'Share', shareNative: '📤 Share…',
   shareSubGame: 'Let a friend scan the code – or send the link.', shareSubRun: 'Challenge your friends: can they beat {n} points?',
   copy: '📋 Copy link', copied: '✅ Link copied!', saveImg: '🖼️ Picture', whatsapp: '💬 WhatsApp', telegram: '✈️ Telegram',
@@ -105,7 +106,7 @@ export const en = {
   modeIcons: { normal: '▶️', daily: '📅', rush: '⚔️', weekly: '🗓️', journey: '🗺️' },
   curveYou: 'this run', curveRecord: 'record', curveDaily: 'today’s best',
   chest: 'Chest', chestOpen: '🎁 Open the chest!', chestTap: 'Tap to open!', chestGot: 'You get', chestJackpot: 'JACKPOT!',
-  chestNew: 'New: {name}', chestMore: 'Next chest', recordLive: '🏆 NEW RECORD!', ghostBeaten: '👻 GHOST BEATEN!', ghostHint: '👻 Beat your ghost from earlier today!',
+  chestNew: 'New: {name}', chestMore: 'Next chest', chestOpenN: '🎁 Open {n} chests!', chestNext: '🎁 Next chest ({n} left)', recordLive: '🏆 NEW RECORD!', ghostBeaten: '👻 GHOST BEATEN!', ghostHint: '👻 Beat your ghost from earlier today!',
   missions: {
     near: '{n} close calls in one run', combo: 'Reach a {n} combo', level: 'Reach level {n}', time: 'Survive {n} seconds',
     smash: 'Smash {n} hazards in one run', gold: 'Collect {n} golden sparks in one run', od: 'Go overdrive {n}× in one run',
@@ -207,6 +208,7 @@ export const de = {
   milestones: { 10: 'Nett!', 25: 'Heiß!', 50: 'Unaufhaltsam!', 100: 'GÖTTLICH!', 200: 'DOPAMIN-ÜBERDOSIS!' },
   zones: { neon: 'Neon', inferno: 'Inferno', abyss: 'Abgrund', toxic: 'Giftig', void: 'Leere', storm: 'Sturm' },
   zoneIn: 'ZONE {n} · {name}', zone: 'Zone',
+  overtime: 'ÜBERZEIT!', overtimeHud: 'Überzeit',
   shareBtn: '📤 Spiel teilen', shareRes: '📤 Teilen', shareTitle: 'Teilen', shareNative: '📤 Teilen …',
   shareSubGame: 'Lass einen Freund den Code scannen – oder schick den Link.', shareSubRun: 'Fordere deine Freunde heraus: Schaffen sie mehr als {n} Punkte?',
   copy: '📋 Link kopieren', copied: '✅ Link kopiert!', saveImg: '🖼️ Bild', whatsapp: '💬 WhatsApp', telegram: '✈️ Telegram',
@@ -301,7 +303,7 @@ export const de = {
   modeIcons: { normal: '▶️', daily: '📅', rush: '⚔️', weekly: '🗓️', journey: '🗺️' },
   curveYou: 'diese Runde', curveRecord: 'Rekord', curveDaily: 'Bestes heute',
   chest: 'Truhe', chestOpen: '🎁 Truhe öffnen!', chestTap: 'Tippe, um sie zu öffnen!', chestGot: 'Du bekommst', chestJackpot: 'JACKPOT!',
-  chestNew: 'Neu: {name}', chestMore: 'Nächste Truhe', recordLive: '🏆 NEUER REKORD!', ghostBeaten: '👻 GEIST GESCHLAGEN!', ghostHint: '👻 Schlag deinen Geist von vorhin!',
+  chestNew: 'Neu: {name}', chestMore: 'Nächste Truhe', chestOpenN: '🎁 {n} Truhen öffnen!', chestNext: '🎁 Nächste Truhe (noch {n})', recordLive: '🏆 NEUER REKORD!', ghostBeaten: '👻 GEIST GESCHLAGEN!', ghostHint: '👻 Schlag deinen Geist von vorhin!',
   missions: {
     near: '{n} knappe Ausweicher in einer Runde', combo: 'Erreiche eine {n}er-Combo', level: 'Erreiche Level {n}', time: 'Überlebe {n} Sekunden',
     smash: 'Zerschmettere {n} Gefahren in einer Runde', gold: 'Sammle {n} goldene Funken in einer Runde', od: 'Löse {n}× Overdrive in einer Runde aus',

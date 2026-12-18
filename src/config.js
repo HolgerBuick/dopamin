@@ -36,6 +36,12 @@ export const TUNE = {
   huntEvery: 22,
   blitzTime: 60, blitzT0: 20, blitzZone: 20, blitzBounty: 15, // blitz: length, starting heat, seconds per zone and per bounty             // seconds between bounties with the perk 'hunter'
   playerR: 10,
+  // Overdrive must stay a reward, not a state: one close call or spark fills at most this much adrenaline, and after
+  // an overdrive the bar rests this long before it fills again.
+  adrenMaxGain: 0.3, odRest: 4,
+  // Overtime: from this run time on (normal, daily, weekly, boss rush) every minute makes the run harder – hazards
+  // come more often, shields recharge and adrenaline fills more slowly – so even the strongest build ends some time.
+  overtimeAt: 240,
   paceStep: 2,               // the score is noted every 2 s of run time (compared with the record run)
   trackStep: 0.2,            // the player's path is noted every 0.2 s (the ghost in the daily run)
   trackMax: 600,             // seconds of path kept at most
