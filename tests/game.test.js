@@ -1105,3 +1105,42 @@ test('blitz: starts hot, lots of sparks and power-ups, zones every 20 s, bountie
   assert.ok(seen.bounty >= 3);
   assert.ok(!run.boss && !run.bossKills);
 });
+
+test('legendaries slipstream and meltdown', async () => {
+  const { dash } = await import('../src/game.js');
+  // slipstream: a dash through a hazard makes the dash ready again
+  const a = createRun({ seed: 3 });
+  a.hzT = a.evT = a.bossT = a.zoneT = a.powT = Infinity;
+  a.perks.dash = 1; a.perks.near = 1; a.perks.slipstream = 1; recompute(a);
+  const p = a.player;
+  p.dir = { x: 0, y: -1 };
+  a.hazards.push({ kind: 'body', type: 'drifter', x: p.x, y: p.y - 60, vx: 0, vy: 0, r: 12, ttl: 9, entered: true });
+  dash(a);
+  assert.ok(a.dashCd > 0);
+  for (let i = 0; i < 60 && a.dashCd > 0; i++) step(a, 1 / 60);
+  assert.equal(a.dashNear, 1); assert.ok(a.dashCd <= 0, 'dash ready again');
+  // meltdown: in overdrive the neighbours of a smashed hazard go too
+  const b = createRun({ seed: 3 });
+  b.hzT = b.evT = b.bossT = b.zoneT = b.powT = Infinity;
+  b.perks.meltdown = 1; recompute(b);
+  b.od = 3;
+  const q = b.player;
+  for (const dx of [0, 50, -50]) b.hazards.push({ kind: 'body', type: 'drifter', x: q.x + dx, y: q.y - 12, vx: 0, vy: 0, r: 10, ttl: 9, entered: true });
+  b.hazards.push({ kind: 'body', type: 'drifter', x: q.x, y: q.y - 300, vx: 0, vy: 0, r: 10, ttl: 9, entered: true });
+  for (let i = 0; i < 5; i++) step(b, 1 / 60);
+  assert.equal(b.smashed, 3, 'the three close together, not the far one');
+});
+
+test('a mission can be swapped for another of the same tier', async () => {
+  const { dailyMissions, swapMission, MISSION_BY_ID } = await import('../src/content/missions.js');
+  for (let d = 1; d <= 20; d++) {
+    const list = dailyMissions(`2026-12-${String(d).padStart(2, '0')}`);
+    for (let i = 0; i < 3; i++) {
+      const next = swapMission(list, i, () => 0.5);
+      assert.notEqual(next[i].id, list[i].id);
+      assert.equal(next[i].tier, list[i].tier); assert.equal(next[i].reward, list[i].reward);
+      assert.equal(next[i].target, MISSION_BY_ID[next[i].id].tiers[list[i].tier]);
+      assert.equal(new Set(next.map((m) => m.id)).size, 3);
+    }
+  }
+});

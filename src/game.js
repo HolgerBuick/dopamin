@@ -451,7 +451,14 @@ function updateHazard(run, h, dt) {
 
 // A close call counts when a hazard was near and is gone again without touching.
 function finishClose(run, h) {
-  if (h.close && !h.hit && !h.nearDone && !run.over && !run.demo) { h.nearDone = true; if (h.dashed) run.dashNear++; nearMiss(run, h); }
+  if (h.close && !h.hit && !h.nearDone && !run.over && !run.demo) {
+    h.nearDone = true;
+    if (h.dashed) {
+      run.dashNear++;
+      if (run.mods.dashRefund && run.dashCd > 0) { run.dashCd = 0; emit(run, 'dashRefund'); fxRing(run.fx, run.player.x, run.player.y, '125,249,255', 50, 0.3, 4); }
+    }
+    nearMiss(run, h);
+  }
   h.close = false;
 }
 
@@ -554,6 +561,11 @@ function smash(run, h) {
   emit(run, 'smash');
   if (run.mods.goldenTouch) addSpark(run, h.x, h.y, true);
   else if (run.rng() < 0.5) addSpark(run, h.x, h.y, run.rng() < 0.15);
+  // legendary 'meltdown': in overdrive a smashed hazard blows up its neighbours (one step, no endless chain)
+  if (run.mods.odBlast && run.od > 0 && !h.blasted) {
+    fxRing(run.fx, h.x, h.y, '255,120,40', 90, 0.35, 6);
+    for (const o of run.hazards) if (!o.dead && o.kind === 'body' && !o.bounty && Math.hypot(o.x - h.x, o.y - h.y) < 90) { o.blasted = true; smash(run, o); }
+  }
 }
 
 // The bounty runs from the player and stays on the screen while `stay` lasts; then it gives up and leaves.

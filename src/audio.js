@@ -152,6 +152,19 @@ export function createAudio() {
       [0, 4, 7, 11, 14].forEach((k) => tone(midi(72 + k), t + 0.5, 0.9, { type: 'square', vol: 0.03, filter: 4000 }));
     },
     ui(t) { tone(750, t, 0.06, { type: 'triangle', vol: 0.07 }); },
+    // a bounty caught: a quick cascade of coins and a shimmer
+    bounty(t) {
+      [0, 4, 7, 12, 16, 19].forEach((k, j) => tone(midi(84 + k), t + j * 0.045, 0.18, { type: 'triangle', vol: 0.08 }));
+      noise(t + 0.05, 0.4, { type: 'highpass', freq: 6000, vol: 0.08 });
+    },
+    // the Tempest rams: a low rising rumble
+    charge(t) { tone(55, t, 0.45, { type: 'sawtooth', to: 140, vol: 0.18, filter: 700 }); noise(t, 0.4, { type: 'lowpass', freq: 400, to: 1500, vol: 0.25 }); },
+    // the last seconds of a run with a time limit; the final one higher
+    countdown(t, last) { tone(last ? 1320 : 880, t, last ? 0.25 : 0.09, { type: 'square', vol: 0.05, filter: 5000 }); },
+    // time up: a soft gong
+    timeUp(t) { [110, 165, 220, 330].forEach((f, j) => tone(f, t, 1.4 - j * 0.2, { type: j ? 'sine' : 'triangle', vol: 0.12 / (j + 1) })); },
+    // a legendary chain: dash ready again
+    refund(t) { tone(1200, t, 0.08, { type: 'triangle', to: 2400, vol: 0.06 }); },
   };
   const sfx = {};
   for (const [k, f] of Object.entries(fx)) sfx[k] = (...a) => { if (ac && on.sound) f(ac.currentTime, ...a); };

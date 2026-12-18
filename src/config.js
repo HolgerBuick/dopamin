@@ -26,6 +26,8 @@ export const BASE = {
   orbits: 0, orbitCd: 2.5,  // satellites circling the player that smash what they touch, and their recharge (s)
   fieldSlow: 0, fieldR: 0,  // hazards within fieldR of the player move this much slower
   jackpot: 0,               // every power-up also drops golden sparks
+  dashRefund: 0,            // legendary 'slipstream': dashing through a hazard makes the dash ready again
+  odBlast: 0,               // legendary 'meltdown': what you smash in overdrive blows up what is near it
   hunter: 0, heist: 0,      // a bounty every HUNT_EVERY seconds (and it stays longer); bounties pay three times as much
 };
 

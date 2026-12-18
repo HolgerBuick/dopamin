@@ -154,6 +154,11 @@ try {
   await page.click('#pauseBtn');
   await page.click('#quitBtn');
   ok((await screen()) === 'title', 'back to the menu');
+  const mBefore = await page.evaluate(() => window.__dopamin.save.missions.list.map((m) => m.id).join());
+  const swaps = await page.locator('#missionList .swap').count();
+  ok(swaps >= 1, 'missions can be swapped');
+  await page.locator('#missionList .swap').first().click();
+  ok((await page.evaluate(() => window.__dopamin.save.missions.list.map((m) => m.id).join())) !== mBefore && (await page.locator('#missionList .swap').count()) === 0, 'one swap a day');
   ok(!(await visible('mutChips')) || (await page.locator('#mutChips button').count()) === 0, 'mutators locked at first');
   await page.click('#achBtn');
   ok(await visible('ach'), 'trophy screen');

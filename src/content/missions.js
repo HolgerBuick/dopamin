@@ -17,9 +17,20 @@ export const MISSIONS = [
   { id: 'score', stat: (r) => r.score, tiers: [2000, 6000, 15000] },
   { id: 'power', stat: (r) => r.powerGot, tiers: [2, 4, 7] },
   { id: 'zone', stat: (r) => r.zone + 1, tiers: [null, 2, 3] },
+  { id: 'bounty', stat: (r) => r.bounties, tiers: [1, 2, 4] },
+  { id: 'blitz', stat: (r) => (r.mode === 'blitz' ? r.score : 0), tiers: [3000, 8000, 20000] },
+  { id: 'stars', stat: (r) => r.stars || 0, tiers: [1, 2, 3] },
 ];
 export const MISSION_BY_ID = Object.fromEntries(MISSIONS.map((m) => [m.id, m]));
 export const REWARDS = [20, 40, 80];
+
+// Once a day a mission that is not done yet can be swapped for another one of the same tier.
+export function swapMission(list, i, rnd = Math.random) {
+  const old = list[i];
+  const pool = MISSIONS.filter((m) => m.tiers[old.tier] != null && !list.some((o) => o.id === m.id));
+  const m = pool[Math.floor(rnd() * pool.length)];
+  return list.map((o, k) => (k === i ? { id: m.id, tier: old.tier, target: m.tiers[old.tier], reward: old.reward, done: false } : o));
+}
 
 export function dailyMissions(day) {
   const rng = makeRng(daySeed('missions|' + day)), out = [];

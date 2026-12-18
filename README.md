@@ -8,7 +8,7 @@ through danger. Close calls slow time and fill your adrenaline; when it is full 
 and you smash whatever you touch. Every few minutes a **boss** arrives – dash or overdrive into it before it
 escapes. Level up during the run and pick one of three powers.
 
-Between runs: crystals buy permanent upgrades and skins; three **daily missions** and a **daily reward** calendar
+Between runs: crystals buy permanent upgrades and skins; three **daily missions** (one can be swapped each day) and a **daily reward** calendar
 (day 7: a chest) bring you back; late upgrades give a free **start power** or a **phoenix** revival; the **daily run** is the same world for everybody each day. Take two matching powers
 and a **legendary** one appears. After a few runs, **mutators** make runs harder for more crystals, and 38
 **trophies** with a statistics screen track everything you have done. During a run you see whether you are ahead

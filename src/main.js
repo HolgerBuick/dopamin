@@ -7,7 +7,7 @@ import { loadSave, writeSave, HISTORY } from './save.js';
 import { META, metaCost, canBuyMeta, buyMeta } from './content/meta.js';
 import { PERK_BY_ID } from './content/perks.js';
 import { LEXICON, LEX_BY_ID, lexOf, NO_HINT } from './content/lexicon.js';
-import { dailyMissions } from './content/missions.js';
+import { dailyMissions, swapMission } from './content/missions.js';
 import { SKINS, SKIN_BY_ID } from './content/skins.js';
 import { MUTATORS, UNLOCK_RUNS, mutatorBonus } from './content/mutators.js';
 import { ACHIEVEMENTS, unlockAchievements } from './content/achievements.js';
@@ -172,6 +172,18 @@ function refreshTitle() {
   for (const m of todaysMissions()) {
     const li = el('li', m.done ? 'done' : null);
     li.append(el('span', null, m.done ? '✅' : ['🟢', '🟡', '🔴'][m.tier]), el('span', 'tx', tr('missions.' + m.id, { n: fmt(m.target) })), el('span', 'rw', `+${m.reward} 💎`));
+    // one swap a day for a mission that is not done
+    if (!m.done && !save.missions.swapped) {
+      const b = el('button', 'swap', '🔄');
+      b.title = b.ariaLabel = tr('missionSwap');
+      b.onclick = () => {
+        audio.init(); audio.sfx.ui(); vib(10);
+        save.missions.list = swapMission(save.missions.list, save.missions.list.indexOf(m));
+        save.missions.swapped = true;
+        writeSave(save); refreshTitle();
+      };
+      li.append(b);
+    } else li.append(el('span'));
     list.append(li);
   }
 }
@@ -937,6 +949,13 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { held.delete(e.key.toLowerCase()); updKeys(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') setScreen('pause'); });
 
+// The last five seconds of a run with a time limit tick (and buzz a little).
+function countdown() {
+  if (!run.limit || run.over) return;
+  const left = Math.ceil(run.limit - (run.t - run.t0));
+  if (left <= 5 && left >= 1 && left !== run.lastCount) { run.lastCount = left; audio.sfx.countdown(left === 1); vib(left === 1 ? 30 : 12); }
+}
+
 // ---------- first meetings ----------
 // The first time a hazard, boss or power-up shows up, a small card says what it is (one card at a time).
 const met = new Set(save.met), meetQueue = [];
@@ -994,9 +1013,9 @@ function handleEvents(r) {
       case 'levelup': audio.sfx.levelUp(); vib(40); break;
       case 'milestone': audio.sfx.milestone(); vib(30); banner(tr('milestones.' + e.n), 'gold'); break;
       case 'event': audio.sfx.alarm(); banner(tr('events.' + e.id), e.id === 'goldrush' || e.id === 'bounty' ? 'gold' : 'red'); break;
-      case 'bountyCaught': audio.sfx.power(); vib([20, 30, 20, 30, 80]); banner(tr('bountyCaught', { n: fmt(e.pts) }), 'gold'); break;
+      case 'bountyCaught': audio.sfx.bounty(); vib([20, 30, 20, 30, 80]); banner(tr('bountyCaught', { n: fmt(e.pts) }), 'gold'); break;
       case 'bountyGone': audio.sfx.comboLost(); banner(tr('bountyGone')); break;
-      case 'timeUp': audio.sfx.milestone(); vib([60, 40, 120]); banner(tr('timeUp'), 'cyan'); break;
+      case 'timeUp': audio.sfx.timeUp(); vib([60, 40, 120]); banner(tr('timeUp'), 'cyan'); break;
       case 'boss':
         audio.sfx.bossIn(); vib([80, 60, 80, 60, 200]); meet(e.id);
         banner(tr('bossIn', { name: tr('bosses.' + e.id) }), 'red');
@@ -1004,7 +1023,8 @@ function handleEvents(r) {
         break;
       case 'bossHit': audio.sfx.bossHit(); vib(40); break;
       case 'powerSpawn': audio.sfx.powerSpawn(); meet(e.id); break;
-      case 'bossCharge': audio.sfx.dash(); vib(60); break;
+      case 'bossCharge': audio.sfx.charge(); vib(60); break;
+      case 'dashRefund': audio.sfx.refund(); break;
       case 'bossDown': audio.sfx.bossDown(); vib([60, 40, 60, 40, 60, 40, 250]); banner(tr('bossDown'), 'gold'); break;
       case 'bossGone': audio.sfx.comboLost(); banner(tr(run.mode === 'rush' ? 'bossGoneRush' : 'bossGone'), run.mode === 'rush' ? 'red' : ''); break;
       case 'bossPerk': audio.sfx.levelUp(); break;
@@ -1098,6 +1118,7 @@ function frame(now) {
     for (let i = 0; i < n; i++) step(run, dt / n);
     if (tut) tutorialFrame(dt);
     else meetHazards(dt);
+    countdown();
     handleEvents(run);
     if (run.over) startDying();
     else { checkLiveRecord(); if (run.pendingLevels > 0) openLevelUp(); }
