@@ -50,6 +50,7 @@ const sz = () => renderer.size();
 let screen = 'title', run = null, demo = createRun({ ...sz(), demo: true });
 let dying = 0, choices = [], warnAt = 0, time = 0, mode = 'normal', shopTab = 'up';
 const keys = { x: 0, y: 0 };
+let slowIn = 0; // seconds of the soft start after a pause (resume)
 let pickTxt = ''; // the ⚡ button's text as shown (pickTime)
 let bannerT, backArmed = false, tryOn = { skin: null, trail: null }; // tryOn: looks tried in the shop preview; // the banner's timer; our own history entry for the back button (armBack)
 
@@ -306,8 +307,12 @@ function startRun(m = 'normal', { challenge: ch = null, stage: st = null } = {})
 
 function togglePause() {
   if (screen === 'play') { setScreen('pause'); audio.sfx.ui(); }
-  else if (screen === 'pause') { setScreen('play'); audio.sfx.ui(); }
+  else if (screen === 'pause') { resume(); audio.sfx.ui(); }
 }
+// Back into the run after a pause or the power cards: the world starts slow and speeds up within a moment, so the
+// finger can find its place again before anything is close.
+const SLOW_IN = 0.8;
+function resume() { setScreen('play'); slowIn = SLOW_IN; }
 
 // ---------- level-up ----------
 function openLevelUp() {
@@ -319,8 +324,20 @@ function openLevelUp() {
   // the free start power first, then a boss rush reward, then the level-ups
   $('luTitle').textContent = (run.startPicks > 0 ? tr('startPerk') : run.bossPerks > 0 ? tr('bossPerk') : tr('levelUp', { n: run.level - run.pendingLevels + 1 })) + of;
   renderCards();
+  // a level-up that may wait can be put off again (a tap on ⚡ in the wrong moment); the start power and boss rewards cannot
+  show('laterBtn', canLater());
   setScreen('levelup');
 }
+const canLater = () => run.deferPicks && !run.startPicks && !run.bossPerks;
+// back to the run without a choice: the ⚡ button keeps waiting
+function later() {
+  if (screen !== 'levelup' || !canLater()) return false;
+  audio.sfx.ui();
+  run.choosing = false;
+  resume();
+  return true;
+}
+$('laterBtn').onclick = later;
 
 function renderCards() {
   const box = $('cards');
@@ -349,7 +366,7 @@ function renderCards() {
 function choose(id) {
   if (!takePower(id)) return;
   if (run.pendingLevels > 0) openLevelUp();
-  else { run.choosing = false; setScreen('play'); }
+  else { run.choosing = false; resume(); }
 }
 // a power taken: noted for the codex, with sound and vibration by its rarity
 function takePower(id) {
@@ -1038,6 +1055,7 @@ addEventListener('keydown', (e) => {
   else if (k === ' ' || k === 'shift') { e.preventDefault(); tryDash(); }
   else if (k === 'enter' && (screen === 'title' || screen === 'over')) startRun(mode);
   else if ((k === 'enter' || k === 'e') && screen === 'play') $('pickBtn').click(); // a waiting power
+  else if (screen === 'levelup' && ['1', '2', '3'].includes(k)) $('cards').children[+k - 1]?.click(); // cards by number
   held.add(k); updKeys();
 });
 addEventListener('keyup', (e) => { held.delete(e.key.toLowerCase()); updKeys(); });
@@ -1050,6 +1068,7 @@ document.addEventListener('visibilitychange', () => {
 // Returns false on the title screen (there the back button may close the app).
 function goBack() {
   if (screen === 'play') { togglePause(); return true; }
+  if (screen === 'levelup') { later(); return true; } // a power that may wait: back to the run; else the cards stay
   const btn = { shop: 'shopBack', ach: 'achBack', journey: 'jBack', share: 'shareBack', chest: 'chestBack', over: 'menuBtn' }[screen]; // paused stays paused
   if (btn && !$(btn).classList.contains('hidden')) $(btn).click();
   return screen !== 'title' || btn != null;
@@ -1241,7 +1260,9 @@ function frame(now) {
   let shown = demo;
   if (screen === 'play') {
     const n = dt > 0.02 ? 2 : 1; // two smaller steps on slow frames, so fast things don't skip through the player
-    for (let i = 0; i < n; i++) step(run, dt / n);
+    const k = slowIn > 0 ? 0.25 + 0.75 * (1 - slowIn / SLOW_IN) ** 2 : 1; // the soft start after a pause
+    slowIn = Math.max(0, slowIn - dt);
+    for (let i = 0; i < n; i++) step(run, (dt * k) / n);
     if (tut) tutorialFrame(dt);
     else { meetHazards(dt); meetFade(); }
     countdown();

@@ -705,6 +705,14 @@ test('new mutators: giants are bigger, no magnet pulls nothing, boss hunt halves
   assert.equal(m.sparksGot, 0, 'a spark close by stays');
   assert.equal(quietRun({ mutators: ['bossy'] }).bossT, TUNE.bossFirst / 2);
   for (const id of ['giants', 'nomagnet', 'bossy']) { assert.ok(en.mutators[id] && de.mutators[id]); }
+  // gold rush: many golden sparks, more hazards
+  const gr = quietRun({ mutators: ['goldrush'] });
+  assert.ok(gr.mods.gold > n.mods.gold + 0.15 && gr.mods.hazardRate > n.mods.hazardRate);
+  const { addSpark } = await import('../src/game.js');
+  gr.sparks = [];
+  for (let i = 0; i < 400; i++) addSpark(gr, 100, 100);
+  const golden = gr.sparks.filter((s) => s.gold).length / gr.sparks.length;
+  assert.ok(golden > 0.15 && golden < 0.4, `golden share ${golden}`);
   const { challengeLink, parseChallenge } = await import('../src/share.js');
   assert.equal(parseChallenge(new URL(challengeLink('https://x.org/', { score: 500, mode: 'rush' })).search).mode, 'rush');
 });

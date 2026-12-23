@@ -12,6 +12,8 @@ export const MUTATORS = [
   { id: 'bossy', icon: '👹', bonus: 0.5, mod: (m) => { m.bossRate = 2; } },
   { id: 'mirror', icon: '🪞', bonus: 0.5, mod: (m) => { m.mirror = 1; } },
   { id: 'fleeting', icon: '🍂', bonus: 0.3, mod: (m) => { m.sparkLife *= 0.4; } },
+  // a gamble: a quarter of the sparks are golden (points, XP, powers), but the gold draws a crowd
+  { id: 'goldrush', icon: '💰', bonus: 0.2, mod: (m) => { m.gold += 0.2; m.hazardRate *= 1.3; } },
 ];
 export const MUTATOR_BY_ID = Object.fromEntries(MUTATORS.map((x) => [x.id, x]));
 export const UNLOCK_RUNS = 3;

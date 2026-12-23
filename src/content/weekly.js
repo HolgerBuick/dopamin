@@ -13,12 +13,13 @@ export function weekKey(date = new Date()) {
   const y = d.getUTCFullYear(), w = Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7);
   return `${y}-W${String(w).padStart(2, '0')}`;
 }
-const NOT_WEEKLY = ['mirror'];
+const NOT_WEEKLY = ['mirror', 'goldrush'];
 export const WEEK = /^\d{4}-W\d{2}$/;
 
 export function weeklyChallenge(week) {
   const seed = daySeed('week|' + week), rng = makeRng(seed);
-  // mirror stays out: swapped controls are too mean for a challenge everybody plays
+  // mirror stays out: swapped controls are too mean for a challenge everybody plays; gold rush pays points so
+  // freely that a target in points would be unfair next to the other mutators
   const pool = MUTATORS.filter((m) => !NOT_WEEKLY.includes(m.id)), mutators = [];
   for (let i = 0; i < 2; i++) mutators.push(pool.splice(Math.floor(rng() * pool.length), 1)[0].id);
   // harder mutators, lower target

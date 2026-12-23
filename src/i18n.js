@@ -11,7 +11,7 @@ export const en = {
   milestones: { 10: 'Nice!', 25: 'On fire!', 50: 'Unstoppable!', 100: 'GODLIKE!', 200: 'DOPAMINE OVERLOAD!' },
   zones: { neon: 'Neon', inferno: 'Inferno', abyss: 'Abyss', toxic: 'Toxic', void: 'Void', storm: 'Storm' },
   zoneIn: 'ZONE {n} · {name}', zone: 'Zone',
-  pickNow: 'Power', picks: 'Powers', picksLv: { calm: 'when I tap ⚡', now: 'at once', auto: 'automatic' },
+  pickNow: 'Power', later: 'Later – play on', picks: 'Powers', picksLv: { calm: 'when I tap ⚡', now: 'at once', auto: 'automatic' },
   tryOn: '👀 Trying on: {name}', tryHint: 'Tap a look to try it on',
   goalBuy: '✨ {name} – ready to buy!', goalSave: '🎯 {n} 💎 more for {name}',
   overtime: 'OVERTIME!', overtimeHud: 'overtime', overtimeRow: 'Overtime',
@@ -133,6 +133,7 @@ export const en = {
     nodash: ['No dash', 'Dashing is switched off'], giants: ['Giants', 'Hazards are a third bigger'],
     nomagnet: ['No magnet', 'Sparks only count when you touch them'], bossy: ['Boss hunt', 'Bosses come twice as often'],
     mirror: ['Mirror', 'Left and right are swapped'], fleeting: ['Fleeting', 'Sparks fade much sooner'],
+    goldrush: ['Gold rush', 'A quarter of the sparks are golden – but 30% more hazards'],
   },
   ach: {
     first: ['First steps', 'Play your first run'], runs25: ['Regular', 'Play {n} runs'], runs100: ['Addicted', 'Play {n} runs'],
@@ -215,7 +216,7 @@ export const de = {
   milestones: { 10: 'Nett!', 25: 'Heiß!', 50: 'Unaufhaltsam!', 100: 'GÖTTLICH!', 200: 'DOPAMIN-ÜBERDOSIS!' },
   zones: { neon: 'Neon', inferno: 'Inferno', abyss: 'Abgrund', toxic: 'Giftig', void: 'Leere', storm: 'Sturm' },
   zoneIn: 'ZONE {n} · {name}', zone: 'Zone',
-  pickNow: 'Kraft', picks: 'Kräfte', picksLv: { calm: 'per ⚡-Knopf', now: 'sofort', auto: 'automatisch' },
+  pickNow: 'Kraft', later: 'Später – weiterspielen', picks: 'Kräfte', picksLv: { calm: 'per ⚡-Knopf', now: 'sofort', auto: 'automatisch' },
   tryOn: '👀 Anprobe: {name}', tryHint: 'Tipp auf einen Look, um ihn anzuprobieren',
   goalBuy: '✨ {name} – jetzt kaufbar!', goalSave: '🎯 Noch {n} 💎 bis {name}',
   overtime: 'ÜBERZEIT!', overtimeHud: 'Überzeit', overtimeRow: 'Überzeit',
@@ -337,6 +338,7 @@ export const de = {
     nodash: ['Ohne Dash', 'Dashen ist ausgeschaltet'], giants: ['Riesen', 'Gefahren sind ein Drittel größer'],
     nomagnet: ['Ohne Magnet', 'Funken zählen nur, wenn du sie berührst'], bossy: ['Bosshetze', 'Bosse kommen doppelt so oft'],
     mirror: ['Spiegel', 'Links und rechts sind vertauscht'], fleeting: ['Flüchtig', 'Funken verblassen viel schneller'],
+    goldrush: ['Goldrausch', 'Ein Viertel der Funken ist golden – aber 30 % mehr Gefahren'],
   },
   ach: {
     first: ['Erste Schritte', 'Spiele deine erste Runde'], runs25: ['Stammgast', 'Spiele {n} Runden'], runs100: ['Süchtig', 'Spiele {n} Runden'],

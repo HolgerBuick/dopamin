@@ -198,7 +198,7 @@ try {
   await page.evaluate(() => { window.__dopamin.save.runs = 5; });
   await page.click('#calmBtn');
   ok(!(await visible('howto')), 'how-to hidden after a few runs');
-  ok((await page.locator('#mutChips button').count()) === 10, 'ten mutator chips');
+  ok((await page.locator('#mutChips button').count()) === 11, 'eleven mutator chips');
   await page.locator('#mutChips button').nth(2).click();
   await page.locator('#mutChips button').nth(3).click();
   ok((await page.textContent('#mutBonus')).includes('110'), 'bonus shown');
@@ -489,6 +489,7 @@ try {
   ok((await page.textContent('#picksBtn')).includes('Knopf'), 'powers: per button by default');
   await page.click('#playBtn');
   await page.waitForTimeout(300);
+  if ((await screen()) === 'levelup') ok(!(await visible('laterBtn')), 'the start power cannot wait');
   await pickCards();
   const give = () => page.evaluate(() => { const r = window.__dopamin.run, p = r.player; p.lives = 99; r.xp = r.xpNext - 0.5; r.sparks.push({ x: p.x, y: p.y, vx: 0, vy: 0, gold: true, life: 5, rot: 0, born: 1 }); });
   await give();
@@ -500,6 +501,19 @@ try {
   const tB = await page.evaluate(() => window.__dopamin.run.t);
   await page.waitForTimeout(500);
   ok((await page.evaluate(() => window.__dopamin.run.t)) === tB, 'and the run stands still');
+  // "later": back to the run without a choice, the ⚡ button keeps waiting; the world starts slowly
+  ok(await visible('laterBtn'), 'a waiting power can be put off');
+  await page.click('#laterBtn');
+  await page.waitForTimeout(150);
+  const dSlow = (await page.evaluate(() => window.__dopamin.run.t)) - tB;
+  await page.waitForTimeout(900);
+  const tC = await page.evaluate(() => window.__dopamin.run.t);
+  await page.waitForTimeout(150);
+  const dFull = (await page.evaluate(() => window.__dopamin.run.t)) - tC;
+  ok((await screen()) === 'play' && await visible('pickBtn'), 'later: the run goes on, ⚡ still waits');
+  ok(dSlow < dFull * 0.7, `the run starts again softly (${dSlow.toFixed(3)} < ${dFull.toFixed(3)})`);
+  await page.locator('#pickBtn').click({ force: true });
+  ok((await screen()) === 'levelup', 'and ⚡ opens the cards again');
   await pickCards();
   await page.click('#pauseBtn'); await page.click('#quitBtn');
   await page.click('#picksBtn'); await page.click('#picksBtn');

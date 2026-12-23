@@ -289,3 +289,5 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 /* after a long result the main button stays in reach at the bottom (the next stage instead, when there is one) */
 #over #againBtn, #over #nextBtn { position: sticky; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 2; box-shadow: 0 8px 28px #000a; }
 #over:has(#nextBtn:not(.hidden)) #againBtn { position: static; box-shadow: none; }
+/* "later" on the power cards: quieter than the cards themselves */
+#laterBtn { background: transparent; border-color: #ffffff33; font-size: 15px; color: #ffffffcc; }
