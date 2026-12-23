@@ -42,7 +42,7 @@ button.big { font-size: 24px; padding: 18px 48px; min-width: 230px; background: 
   border-radius: 12px; background: rgba(255, 255, 255, 0.08); font-size: 14px; z-index: 2; }
 
 #banner { position: fixed; left: 0; right: 0; top: 36%; padding: 0 10px; text-align: center; font-size: clamp(34px, 10vw, 64px); font-weight: 900;
-  pointer-events: none; opacity: 0; color: #fff; letter-spacing: -1px; text-shadow: 0 0 20px var(--pink), 0 0 40px var(--pink); z-index: 3; }
+  pointer-events: none; opacity: 0; color: #fff; letter-spacing: -1px; text-shadow: 0 0 20px var(--pink), 0 0 40px var(--pink); z-index: 7; }
 #banner.show { animation: ban 1.15s ease-out forwards; }
 #banner.gold { color: var(--gold); text-shadow: 0 0 24px #ff9d00, 0 0 48px #ff9d00; }
 #banner.cyan { color: var(--cyan); text-shadow: 0 0 24px #00c8ff; }
