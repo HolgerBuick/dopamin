@@ -1,10 +1,12 @@
 // Progress between runs, kept in the browser (localStorage). Add new fields to newSave(); loadSave()
 // fills them in for old saves, so old progress keeps working.
+import { META, metaCost } from './content/meta.js';
+
 const KEY = 'dopamin.v2';
 
 export const HISTORY = 30; // runs kept in save.history
 export const newSave = () => ({
-  v: 2, crystals: 0, meta: {}, runs: 0,
+  v: 2, crystals: 0, meta: {}, runs: 0, unlockSeen: 0, // unlockSeen: the highest step of the mode unlocks announced (main.js UNLOCKS)
   best: { score: 0, combo: 0, time: 0, level: 0, bosses: 0, pace: [], zone: 0, rush: 0, rushBosses: 0, blitz: 0, overtime: 0 }, // pace: score every 2 s of the record run; rush: boss rush record
   sound: true, music: true, vibrate: true,
   daily: { day: '', best: 0, ghost: null },   // ghost: { track, pace } of today's best daily run
@@ -44,11 +46,15 @@ export function loadSave(store = globalThis.localStorage) {
   // Economy 2 (December 2026): before it a long run paid thousands of crystals and dozens of chests. Saves from
   // then keep everything they bought; the crystals left are cut to 2000 and the chests waiting to two.
   if (s.eco !== 2) { s.crystals = Math.min(s.crystals || 0, 2000); s.chest = Math.min(s.chest || 0, 600); }
+  // an upgrade with fewer levels than before (the shield, when every run got one shield of its own): the levels
+  // over the new maximum are paid back
+  const meta = { ...s.meta };
+  for (const u of META) for (; (meta[u.id] || 0) > u.max; meta[u.id]--) s.crystals = (s.crystals || 0) + metaCost(u.id, meta[u.id] - 1);
   // fields of the removed online version (name, playerId, duels) are dropped
   const { name, playerId, duels, ...rest } = s;
   return {
     ...base, ...rest,
-    best: { ...base.best, ...s.best }, meta: { ...s.meta }, daily: { ...base.daily, ...s.daily },
+    best: { ...base.best, ...s.best }, meta, daily: { ...base.daily, ...s.daily },
     missions: { ...base.missions, ...s.missions }, streak: { ...base.streak, ...s.streak },
     skins: Array.isArray(s.skins) && s.skins.length ? s.skins : base.skins,
     trails: Array.isArray(s.trails) && s.trails.length ? s.trails : base.trails,
@@ -60,6 +66,7 @@ export function loadSave(store = globalThis.localStorage) {
     xpBacklog: s.plevel == null ? Math.round((s.runs || 0) * 90 + (s.stats?.bosses || 0) * 60) : s.xpBacklog || 0,
     journey: { stars: { ...s.journey?.stars }, chapters: Array.isArray(s.journey?.chapters) ? s.journey.chapters : [] },
     history: Array.isArray(s.history) ? s.history.slice(-HISTORY) : [],
+    unlockSeen: s.unlockSeen ?? Math.min(s.runs || 0, 3), // players from before the step-by-step unlocks saw them all
     tutorial: s.tutorial ?? (s.runs || 0) > 0, // players from before the training don't need it
     stats: { ...base.stats, ...s.stats }, ach: Array.isArray(s.ach) ? s.ach : [], mutators: Array.isArray(s.mutators) ? s.mutators : [],
   };

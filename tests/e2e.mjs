@@ -154,6 +154,12 @@ try {
   ok((await page.locator('#metaList .mrow').count()) >= 7, 'upgrades tab');
   await page.click('#shopBack');
 
+  // the daily run and the blitz open after two runs, with an announcement
+  ok(!(await visible('dailyBtn')) && !(await visible('blitzBtn')), 'daily run and blitz wait for the second run');
+  await page.evaluate(() => { window.__dopamin.save.runs = 2; });
+  await page.click('#shopBtn'); await page.click('#shopBack');
+  await page.waitForTimeout(600);
+  ok(await visible('dailyBtn') && (await page.textContent('#banner')).includes('Tagesrunde'), 'daily run and blitz open, announced');
   await page.click('#dailyBtn');
   ok((await page.evaluate(() => window.__dopamin.run.mode)) === 'daily', 'daily run');
   ok((await page.evaluate(() => window.__dopamin.run.skin.id)) === 'rainbow', 'run uses the skin');
@@ -172,7 +178,7 @@ try {
   ok((await page.evaluate(() => window.__dopamin.save.missions.list.map((m) => m.id).join())) !== mBefore && (await page.locator('#missionList .swap').count()) === 0, 'one swap a day');
   // back to today's missions: a random new one could be done at once later and its banner would hide others
   await page.evaluate((l) => { window.__dopamin.save.missions.list = JSON.parse(l); }, mList);
-  ok(!(await visible('mutChips')) || (await page.locator('#mutChips button').count()) === 0, 'mutators locked at first');
+  ok(!(await visible('muts')), 'mutators locked at first');
   await page.click('#achBtn');
   ok(await visible('ach'), 'trophy screen');
   ok((await page.locator('#achList .arow.done').count()) >= 2, 'first run and a skin unlocked');
@@ -198,10 +204,12 @@ try {
   await page.evaluate(() => { window.__dopamin.save.runs = 5; });
   await page.click('#calmBtn');
   ok(!(await visible('howto')), 'how-to hidden after a few runs');
+  ok(await visible('muts') && !(await visible('mutBox')), 'mutators unlocked, folded away');
+  await page.click('#mutToggle');
   ok((await page.locator('#mutChips button').count()) === 11, 'eleven mutator chips');
   await page.locator('#mutChips button').nth(2).click();
   await page.locator('#mutChips button').nth(3).click();
-  ok((await page.textContent('#mutBonus')).includes('110'), 'bonus shown');
+  ok((await page.textContent('#mutToggle')).includes('110'), 'bonus shown');
   await shot('10-mutators');
   await page.click('#playBtn');
   const r = await page.evaluate(() => ({ m: window.__dopamin.run.mutators, l: window.__dopamin.run.player.lives }));
@@ -230,11 +238,11 @@ try {
   ok(await visible('tChestBtn') && (await page.textContent('#tChestBtn')).includes('2'), 'two full chests offered on the title screen');
   await page.locator('#tChestBtn').click({ force: true }); // it throbs, so it never stands still
   ok(await visible('chest'), 'chest screen');
-  const pre = await page.evaluate(() => ({ c: window.__dopamin.save.crystals, s: window.__dopamin.save.skins.length + window.__dopamin.save.trails.length }));
+  const pre = await page.evaluate(() => ({ c: window.__dopamin.save.crystals, s: window.__dopamin.save.skins.length + window.__dopamin.save.trails.length + window.__dopamin.save.deaths.length }));
   for (let i = 0; i < 3; i++) { await page.locator('#chestBox').click({ force: true }); await page.waitForTimeout(250); }
   await page.waitForTimeout(700);
-  const after = await page.evaluate(() => ({ c: window.__dopamin.save.crystals, s: window.__dopamin.save.skins.length + window.__dopamin.save.trails.length, n: window.__dopamin.save.stats.chests, left: window.__dopamin.save.chest }));
-  ok(after.n === 1 && after.left === 310 && (after.c > pre.c || after.s > pre.s), 'chest opened and paid');
+  const after = await page.evaluate(() => ({ c: window.__dopamin.save.crystals, s: window.__dopamin.save.skins.length + window.__dopamin.save.trails.length + window.__dopamin.save.deaths.length, n: window.__dopamin.save.stats.chests, left: window.__dopamin.save.chest }));
+  ok(after.n === 1 && after.left === 310 && (after.c > pre.c || after.s > pre.s), 'chest opened and paid ' + JSON.stringify({ pre, after }));
   ok((await page.textContent('#chestText')).length > 2 && (await visible('chestBack')), 'reward shown');
   ok(await visible('chestNext') && (await page.textContent('#chestNext')).includes('1'), 'the next chest is offered right away');
   await shot('12-chest');
@@ -277,7 +285,7 @@ try {
   await page.click('#menuBtn');
   await page.click('#playBtn');
   await page.evaluate(() => { const r = window.__dopamin.run; r.player.lives = 99; r.zoneT = 0.05; window.__sfx = []; });
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(1100); // the zone banner waits until the start banner has been read
   ok(await page.evaluate(() => window.__dopamin.run.zone === 1), 'zone 2 reached');
   ok((await page.textContent('#banner')).includes('ZONE 2'), 'zone banner');
   await page.evaluate(() => {
@@ -420,7 +428,7 @@ try {
   await page.locator('#jGrid .jtile').first().click();
   ok(await page.evaluate(() => window.__dopamin.run.mode === 'journey' && window.__dopamin.run.stage.id === '1-1'), 'stage 1-1 started');
   await page.evaluate(() => { const r = window.__dopamin.run; r.player.lives = 99; r.t = 16; });
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(1100);
   ok(await page.evaluate(() => window.__dopamin.run.stars === 1) && (await page.textContent('#banner')).includes('★'), 'first star live');
   await shot('26-stage');
   await page.evaluate(() => { window.__dopamin.run.t = 41; });

@@ -7,7 +7,7 @@ The numbers behind the balance, so that prices, rewards and levels stay plausibl
 
 | What | Total |
 |---|---|
-| Upgrades (11 kinds, all levels) | 11 862 |
+| Upgrades (11 kinds, all levels) | 11 778 |
 | Skins (with a price) | 7 100 |
 | Trails | 4 750 |
 | Final bursts | 2 350 |

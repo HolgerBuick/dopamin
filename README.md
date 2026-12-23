@@ -4,7 +4,8 @@
 playable offline. Singleplayer.
 
 Drag anywhere to move your glowing core. Grab the sparks, dodge everything red, double-tap to dash straight
-through danger. Close calls slow time and fill your adrenaline; when it is full you go **OVERDRIVE**: double points,
+through danger. Every run starts with a shield that recharges, and the first half minute is calmer, so a
+new player has time to learn. Close calls slow time and fill your adrenaline; when it is full you go **OVERDRIVE**: double points,
 and you smash whatever you touch (after it the bar rests for a moment). Every few minutes a **boss** arrives – dash or overdrive into it before it
 escapes. Level up during the run and pick one of three powers – the run does not stop for it: a ⚡ button waits until
 you tap it, and the choice opens by itself at a natural break (a new zone, a boss beaten). In the settings the
@@ -12,7 +13,8 @@ choice can also come at once or be made automatically.
 
 Between runs: crystals buy permanent upgrades and skins; three **daily missions** (one can be swapped each day) and a **daily reward** calendar
 (day 7: a chest) bring you back; late upgrades give a free **start power** or a **phoenix** revival; the **daily run** is the same world for everybody each day. Take two matching powers
-and a **legendary** one appears. After a few runs, **mutators** make runs harder for more crystals, and 38
+and a **legendary** one appears. The daily run and the blitz open after two runs; after three, **mutators** (folded away on the title
+screen) make runs harder for more crystals, and 38
 **trophies** with a statistics screen track everything you have done. During a run you see whether you are ahead
 of your record (▲/▼); in the daily run your best try of the day races along as a ghost. Earned crystals fill a
 **chest** with crystals, skins or trails inside. Every 45 seconds the run enters a new **zone** (new colours, a new

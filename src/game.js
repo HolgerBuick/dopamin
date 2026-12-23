@@ -2,7 +2,7 @@
 // (events for sound, banners and vibration); render.js draws the run.
 import { BASE, TUNE } from './config.js';
 import { PERKS, PERK_BY_ID, RARITY_WEIGHT } from './content/perks.js';
-import { HAZARDS, HAZARD_BY_ID, body } from './content/hazards.js';
+import { HAZARDS, HAZARD_BY_ID, body, openRamp } from './content/hazards.js';
 import { EVENTS } from './content/events.js';
 import { BOSSES, PATTERNS } from './content/bosses.js';
 import { MISSION_BY_ID } from './content/missions.js';
@@ -108,7 +108,7 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
 // run.mods = BASE changed by meta upgrades, then by the perks taken this run.
 export function recompute(run) {
   const m = { ...BASE };
-  for (const u of META) { const l = run.meta[u.id] || 0; if (l > 0) u.mod(m, l); }
+  for (const u of META) { const l = Math.min(run.meta[u.id] || 0, u.max); if (l > 0) u.mod(m, l); }
   for (const id of run.mutators) MUTATOR_BY_ID[id].mod(m);
   for (const [id, n] of Object.entries(run.perks)) for (let i = 0; i < n; i++) PERK_BY_ID[id].mod(m);
   run.mods = m;
@@ -159,7 +159,7 @@ export function step(run, dt) {
   // spawning
   run.hzT -= wdt;
   if (run.hzT <= 0) {
-    run.hzT = (Math.max(TUNE.minHazardEvery, TUNE.hazardEvery / Math.pow(run.intensity, 0.9)) * rng.range(0.7, 1.3)) / m.hazardRate / (1 + 0.2 * run.overtime);
+    run.hzT = (Math.max(TUNE.minHazardEvery, TUNE.hazardEvery / Math.pow(run.intensity, 0.9)) * rng.range(0.7, 1.3)) / m.hazardRate / (1 + 0.2 * run.overtime) * (2 - openRamp(run)); // the calm start: half as often
     if (run.hazards.length < 60 + Math.min(60, 15 * run.overtime) && (!run.boss || rng() < 0.3)) spawnHazard(run); // calmer during a boss
   }
   run.spT -= wdt;
@@ -510,9 +510,12 @@ function bumpCombo(run, n) {
   for (const ms of MILESTONES) {
     if (run.lastMs < ms && run.combo >= ms) {
       run.lastMs = ms;
-      emit(run, 'milestone', { n: ms });
-      flash(run.fx, '255,210,63', 0.35);
-      run.fx.shake = Math.max(run.fx.shake, 10);
+      // the first time in a run a combo reaches this mark is a big moment; the same mark again is a small one
+      const first = ms > (run.msTop || 0);
+      if (first) run.msTop = ms;
+      emit(run, 'milestone', { n: ms, first });
+      flash(run.fx, '255,210,63', first ? 0.35 : 0.1);
+      run.fx.shake = Math.max(run.fx.shake, first ? 10 : 3);
     }
   }
 }

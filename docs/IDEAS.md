@@ -19,7 +19,8 @@ for on the title, trying looks on in the shop, a weekly target that fits today's
 encounter cards that keep out of the player's way,
 level-ups that do not stop the run (⚡ button, natural breaks, or automatic), "later" on the power cards, a soft
 start after every pause, cards by number keys, the gold rush mutator, slow motion for big moments, "so close"
-to the record on the over screen, the menus as modules in src/ui/.
+to the record on the over screen, the menus as modules in src/ui/, a shield and a calm start in every run, banners
+that do not cut each other off, modes that open step by step, the play test (docs/PLAYTEST.md).
 
 - **More bounty kinds:** one that hides behind hazards.
 

@@ -4,6 +4,13 @@
 //   ring  – a shockwave that warns, then grows from (x, y) up to maxR
 // `from` is the run time (seconds) from which a hazard appears, `weight` how often.
 
+import { TUNE } from '../config.js';
+
+// The calm start: 0 at the start of a run, 1 after TUNE.openTime seconds (normal, daily and weekly runs; the
+// blitz, the boss rush and the journey set their own pace). Hazards come less often and aim at the player less.
+const OPEN_MODES = ['normal', 'daily', 'weekly'];
+export const openRamp = (run) => (OPEN_MODES.includes(run.mode) && !run.demo && run.t < TUNE.openTime ? Math.max(0, run.t) / TUNE.openTime : 1);
+
 export function body(x, y, vx, vy, r, extra = {}) {
   return { kind: 'body', x, y, vx, vy, r, ttl: 20, ...extra };
 }
@@ -26,7 +33,7 @@ export function fromEdge(run, rng, { r, speed, aim = 0.5, edge }) {
   else if (e === 1) { x = W + r + 10; y = rng.range(0, H); }
   else if (e === 2) { x = rng.range(0, W); y = H + r + 10; }
   else { x = -r - 10; y = rng.range(0, H); }
-  const aimed = !run.demo && rng() < aim;
+  const aimed = !run.demo && rng() < aim * (0.4 + 0.6 * openRamp(run));
   const tx = aimed ? p.x + rng.range(-40, 40) : rng.range(W * 0.2, W * 0.8);
   const ty = aimed ? p.y + rng.range(-40, 40) : rng.range(H * 0.2, H * 0.8);
   const d = Math.hypot(tx - x, ty - y) || 1;

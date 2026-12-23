@@ -9,7 +9,7 @@ export const BASE = {
   comboWin: 2.2,    // seconds until the combo breaks
   gold: 0.05,       // chance of a golden spark
   goldMult: 10,     // golden spark value factor
-  shieldMax: 0,     // shield charges that recharge over time
+  shieldMax: 1,     // shield charges that recharge over time
   shieldRegen: 18,  // seconds per recharged shield
   xp: 1,
   lives: 1,
@@ -46,6 +46,7 @@ export const TUNE = {
   trackStep: 0.2,            // the player's path is noted every 0.2 s (the ghost in the daily run)
   trackMax: 600,             // seconds of path kept at most
   intensityPerSec: 1 / 40,   // intensity = 1 + t/40: more and faster hazards over time
+  openTime: 30,              // the calm start: hazards come half as often at first, normal after this many seconds
   hazardEvery: 1.3,          // seconds between hazards at intensity 1
   minHazardEvery: 0.26,
   sparkEvery: 0.5,

@@ -15,6 +15,8 @@ function quietRun(opts = {}) {
   const run = createRun({ seed: 7, ...opts });
   run.sparks = [];
   run.hzT = run.spT = run.evT = 1e9;
+  // most tests want a hit to count at once: no shield (every run has one of its own) unless the test keeps it
+  if (!opts.keepShield) { run.player.shield = 0; run.mods.shieldMax = 0; }
   return run;
 }
 import { TUNE } from '../src/config.js';
@@ -63,7 +65,10 @@ test('a hazard passing close is a close call: combo, adrenaline, slow motion', (
 });
 
 test('a hit takes the shield first, then the life', () => {
-  const run = quietRun({ meta: { shield: 1 } });
+  assert.equal(createRun({ seed: 1 }).player.shield, 1, 'every run starts with one shield');
+  assert.equal(createRun({ seed: 1, meta: { shield: 1 } }).player.shield, 2, 'the upgrade adds a second');
+  assert.equal(createRun({ seed: 1, meta: { shield: 5 } }).player.shield, 2, 'levels over the maximum do not count');
+  const run = quietRun({ keepShield: true });
   const p = run.player;
   assert.equal(p.shield, 1);
   run.hazards.push({ kind: 'body', type: 'drifter', x: p.x, y: p.y, vx: 0, vy: 0, r: 12, ttl: 5 });
@@ -1312,4 +1317,26 @@ test('the update check knows every file of the game', async () => {
   const all = readdirSync(new URL('../src/', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => 'src/' + f.replaceAll('\\', '/'));
   for (const f of all) assert.ok(APP_FILES.includes(f), f + ' is missing in src/files.js');
   for (const f of APP_FILES) assert.ok(f.startsWith('src/') ? all.includes(f) : true, f + ' does not exist');
+});
+
+test('the calm start: fewer hazards and fewer aimed ones in the first seconds of a normal run', async () => {
+  const { openRamp } = await import('../src/content/hazards.js');
+  const r = createRun({ seed: 3 });
+  assert.equal(openRamp(r), 0);
+  r.t = TUNE.openTime / 2; assert.equal(openRamp(r), 0.5);
+  r.t = TUNE.openTime + 1; assert.equal(openRamp(r), 1);
+  assert.equal(openRamp(createRun({ seed: 3, mode: 'blitz' })), 1, 'the blitz starts hot');
+  // hazards in the first 20 s: about half of what comes 20 s later
+  const count = (t0) => { const run = createRun({ seed: 11 }); run.t = t0; run.player.lives = 99; run.player.inv = 1e9; run.evT = run.bossT = run.zoneT = run.powT = 1e9; let n = 0; const seen = new Set();
+    for (let i = 0; i < 20 * 60; i++) { step(run, 1 / 60); for (const h of run.hazards) if (!seen.has(h)) { seen.add(h); n++; } } return n; };
+  const early = count(0), later = count(TUNE.openTime);
+  assert.ok(early < later * 0.8, `${early} early vs ${later} later`);
+});
+
+test('an old save with more upgrade levels than now allowed gets them paid back', () => {
+  const mem = new Map([['dopamin.v2', JSON.stringify({ ...newSave(), eco: 2, crystals: 10, meta: { shield: 2, magnet: 1 } })]]);
+  const s = loadSave({ getItem: (k) => mem.get(k) ?? null });
+  assert.equal(s.meta.shield, 1);
+  assert.equal(s.meta.magnet, 1);
+  assert.equal(s.crystals, 10 + metaCost('shield', 1));
 });

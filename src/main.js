@@ -57,6 +57,7 @@ const keys = { x: 0, y: 0 };
 let slow = { t: 0, dur: 1, k: 1 }; // a moment of slow motion (slowMo): seconds left, its length, the speed at its start
 let pickTxt = ''; // the ⚡ button's text as shown (pickTime)
 let bannerT, backArmed = false; // the banner's timer; our own history entry for the back button (armBack)
+let bannerUntil = 0, bannerWait; // until when a banner is being read; an important one waiting for its turn (banner)
 
 // What the screens in src/ui/ need from here.
 const ui = { save, tr, lang, audio, vib, sz, setScreen, banner, checkAchievements, get run() { return run; }, get demo() { return demo; }, get met() { return met; }, get screen() { return screen; }, startRun };
@@ -122,7 +123,7 @@ function setScreen(name) {
   if (name === 'ach') records.render();
   if (name === 'journey') journey.render();
   // a banner of the run ("Mission done!", "Nice!") must not stay over a card or menu
-  if (name !== 'play') { clearTimeout(bannerT); $('banner').className = ''; }
+  if (name !== 'play') { clearTimeout(bannerT); clearTimeout(bannerWait); bannerUntil = 0; $('banner').className = ''; }
   armBack();
 }
 
@@ -187,6 +188,7 @@ function refreshTitle() {
   $('tRankTxt').textContent = `${rk.icon} ${tr('ranks.' + rk.id)} · ${tr('plevel', { n: save.plevel })}`;
   $('tRankBar').style.width = `${(save.pxp / levelXp(save.plevel)) * 100}%`;
   renderMutators();
+  announceUnlocks();
   show('installBtn', !standalone() && (installEvent || isIOS));
   // daily reward
   show('gift', giftReady());
@@ -226,13 +228,19 @@ function refreshTitle() {
   }
 }
 
-// Mutator chips on the title screen: tap to switch on/off; the description of the last tapped one is shown.
+// Mutators on the title screen, folded behind one line (with the icons and bonus of those switched on) so the
+// play button stays the one big thing; open, they are chips to tap on/off with the last tapped one described.
+let mutOpen = false;
 function renderMutators(descId) {
   const box = $('mutChips');
   box.textContent = '';
-  const unlocked = save.runs >= UNLOCK_RUNS;
-  $('mutBonus').textContent = unlocked && save.mutators.length ? tr('mutBonus', { n: Math.round(mutatorBonus(save.mutators) * 100) }) : '';
-  if (!unlocked) { $('mutDesc').textContent = tr('mutLocked', { n: UNLOCK_RUNS }); return; }
+  const unlocked = save.runs >= UNLOCK_RUNS, on = save.mutators;
+  show('muts', unlocked);
+  if (!unlocked) return;
+  const tg = $('mutToggle');
+  tg.textContent = `🧪 ${tr('mutTitle')} ${mutOpen ? '▾' : '▸'} `;
+  tg.append(on.length ? el('b', null, `${on.map((id) => MUTATORS.find((x) => x.id === id)?.icon).join('')} ${tr('mutBonus', { n: Math.round(mutatorBonus(on) * 100) })}`) : tr('mutHint'));
+  show('mutBox', mutOpen);
   for (const mu of MUTATORS) {
     const on = save.mutators.includes(mu.id);
     const b = el('button', on ? 'on' : null, `${mu.icon} ${tr(`mutators.${mu.id}.0`)}`);
@@ -246,12 +254,31 @@ function renderMutators(descId) {
   }
   $('mutDesc').textContent = descId ? `${tr(`mutators.${descId}.1`)} · +${Math.round(MUTATORS.find((x) => x.id === descId).bonus * 100)} %` : '';
 }
+$('mutToggle').onclick = () => { audio.init(); audio.sfx.ui(); mutOpen = !mutOpen; renderMutators(); };
+
+// Modes open one after another, so the first runs are only about playing: the daily run and the blitz after
+// UNLOCK_MODES runs, mutators and the weekly challenge after UNLOCK_RUNS. Each opening is announced once.
+const UNLOCK_MODES = 2;
+const UNLOCKS = [{ runs: UNLOCK_MODES, key: 'unlockModes', ids: ['dailyBtn', 'blitzBtn'] }, { runs: UNLOCK_RUNS, key: 'unlockMuts', ids: ['mutToggle', 'weekly'] }];
+function announceUnlocks() {
+  for (const u of UNLOCKS) {
+    if (save.runs < u.runs || save.unlockSeen >= u.runs) continue;
+    save.unlockSeen = u.runs;
+    writeSave(save);
+    setTimeout(() => {
+      if (screen !== 'title') return;
+      banner(tr(u.key), 'gold'); audio.sfx.levelUp(); vib([30, 40, 30, 40, 80]);
+      for (const id of u.ids) { $(id).classList.remove('fresh'); void $(id).offsetWidth; $(id).classList.add('fresh'); }
+    }, 400);
+  }
+}
 
 // The weekly challenge card on the title screen (after the first few runs, like the mutators).
 function renderWeekly() {
   const wk = weeklyChallenge(weekKey());
   if (save.weekly.week !== wk.week) { save.weekly = { week: wk.week, best: 0, done: false }; writeSave(save); }
   show('weekly', save.runs >= UNLOCK_RUNS);
+  show('dailyBtn', save.runs >= UNLOCK_MODES); show('blitzBtn', save.runs >= UNLOCK_MODES);
   const now = new Date(), days = 7 - ((now.getUTCDay() + 6) % 7); // days left until Monday (UTC)
   $('wLeft').textContent = tr(days === 1 ? 'weeklyLast' : 'weeklyLeft', { n: days });
   const box = $('wMuts');
@@ -262,7 +289,17 @@ function renderWeekly() {
   $('weekly').classList.toggle('done', save.weekly.done);
 }
 
-function banner(txt, tone = '') {
+// A big line of text over the field. One that is still being read is never cut off: a minor line (a repeated
+// combo mark, a power-up's name) is then left out, an important one waits for its turn (only the newest waits).
+function banner(txt, tone = '', minor = false) {
+  const now = performance.now(), sc = screen;
+  if (now < bannerUntil) {
+    if (minor) return;
+    clearTimeout(bannerWait);
+    bannerWait = setTimeout(() => { if (screen === sc) banner(txt, tone); }, bannerUntil - now);
+    return;
+  }
+  if (!minor) bannerUntil = now + 900;
   const b = $('banner');
   b.textContent = txt;
   b.className = '';
@@ -845,10 +882,14 @@ function handleEvents(r) {
       case 'od': audio.sfx.od(); vib([40, 30, 40, 30, 120]); banner(tr('overdrive'), 'gold'); break;
       case 'odEnd': audio.sfx.odEnd(); break;
       case 'levelup': audio.sfx.levelUp(); vib(40); break;
-      case 'milestone': audio.sfx.milestone(); vib(30); banner(tr('milestones.' + e.n), 'gold'); break;
+      case 'milestone':
+        audio.sfx.milestone(); vib(e.first ? 30 : 12);
+        if (e.first) banner(tr('milestones.' + e.n), 'gold');
+        else fxText(run.fx, run.player.x, run.player.y - 40, tr('milestones.' + e.n), '#ffd23f', 18); // seen before in this run: small, at the figure
+        break;
       case 'event': audio.sfx.alarm(); banner(tr('events.' + e.id), e.id === 'goldrush' || e.id === 'bounty' ? 'gold' : 'red'); break;
       case 'bountyCaught': audio.sfx.bounty(); vib([20, 30, 20, 30, 80]); banner(tr('bountyCaught', { n: fmt(e.pts) }), 'gold'); break;
-      case 'bountyGone': audio.sfx.comboLost(); banner(tr('bountyGone')); break;
+      case 'bountyGone': audio.sfx.comboLost(); banner(tr('bountyGone'), '', true); break;
       case 'timeUp': audio.sfx.timeUp(); vib([60, 40, 120]); banner(tr('timeUp'), 'cyan'); break;
       case 'boss':
         audio.sfx.bossIn(); vib([80, 60, 80, 60, 200]); meet(e.id);
@@ -870,7 +911,7 @@ function handleEvents(r) {
       case 'mission': missionDone(e.mission); break;
       case 'overtime': audio.sfx.timeUp(); vib([80, 60, 80, 60, 200]); banner(tr('overtime'), 'red'); break;
       case 'zone': run.breakNow = save.picks === 'calm'; audio.sfx.zone(); vib([50, 40, 50, 40, 150]); banner(tr('zoneIn', { n: e.zone + 1, name: tr('zones.' + e.id) }), 'cyan'); break;
-      case 'power': audio.sfx.power(); vib([20, 30, 40]); banner(tr('powerups.' + e.id), 'gold'); break;
+      case 'power': audio.sfx.power(); vib([20, 30, 40]); banner(tr('powerups.' + e.id), 'gold', true); break;
       case 'powerEnd': audio.sfx.odEnd(); break;
       case 'warn': if (time - warnAt > 0.15) { warnAt = time; audio.sfx.warn(); } break;
       case 'laser': audio.sfx.laser(); break;

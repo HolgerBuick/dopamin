@@ -293,3 +293,10 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 #laterBtn { background: transparent; border-color: #ffffff33; font-size: 15px; color: #ffffffcc; }
 /* "so close": a run that came near the record */
 .nearrec { color: var(--gold); font-weight: 800; font-size: 16px; margin-top: -2px; animation: pop 0.4s; }
+/* the mutators fold away behind one line on the title screen */
+.mtoggle { display: block; margin: 0 auto; font-size: 13px; padding: 8px 14px; border-radius: 999px; background: #1d1238; color: var(--dim); }
+.mtoggle b { color: var(--mint); }
+#mutBox { margin-top: 8px; }
+/* something just unlocked on the title screen */
+.fresh { animation: fresh 0.9s ease-in-out 4; }
+@keyframes fresh { 50% { box-shadow: 0 0 0 3px var(--gold), 0 0 26px var(--gold); } }

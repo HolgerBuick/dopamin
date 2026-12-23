@@ -1,0 +1,43 @@
+# Play test: what makes a run feel good
+
+`node tools/playtest.js [runs] [novice|normal|good]` plays runs with a human-like player: the bot from
+`tools/bot.js`, but it decides only every 0.1–0.22 s, sees a hazard only 0.16–0.3 s after it came on the screen
+and finds the dash in time only 30–80 % of the time. It has no upgrades (a new player). It prints how long runs
+last, what hits the player and how much warning there was, how often banners and level-ups come, and how long the
+player waits for a reward.
+
+## The yardsticks
+
+What players of short action games generally like, and how Dopamin is checked against it:
+
+| Principle | Measured by | Target |
+|---|---|---|
+| The first runs teach before they punish | run length of a new player | 30–60 s, not 10–20 |
+| A death is your own fault | warning before a hit (time since the hazard came on the screen) | median ≥ 1 s, few under 0.5 s |
+| Something good happens all the time | longest wait for a reward moment (level-up, overdrive, power-up, combo mark, golden spark, boss, bounty) | under 15 s |
+| The screen stays readable | big banners per minute, banners cut off by the next | few; none cut off |
+| One obvious thing to do | what the title screen shows a new player | play, the journey, the shop, missions |
+| Quick to try again | taps and seconds from death to the next run | one tap, about 2 s |
+
+## December 2026
+
+Before: a new player had one life and no shield, and hazards came at full rate from the first second, half of them
+aimed at the player. Human-like players died after **15–20 s** (median), at their first hit (the perfect bot:
+about 2 minutes). Combo marks ("Nice!", "On fire!") showed as big banners every time a combo reached them again, about
+6 a minute; one banner in four was cut off by the next.
+
+Changes:
+
+- **Every run starts with one shield** (`BASE.shieldMax = 1`); the shield upgrade adds a second one (it had two
+  levels; old saves get the second level paid back).
+- **The calm start** (`TUNE.openTime`, `openRamp` in hazards.js): in normal, daily and weekly runs hazards come
+  half as often at first and aim at the player less, rising to normal over 30 s.
+- **Banners**: a combo mark is a big banner only the first time in a run, afterwards a small text at the figure.
+  A banner that is still being read is never cut off: an important one waits for its turn, a minor one is left out.
+- **Step by step**: the daily run and the blitz open after two runs, mutators and the weekly challenge after
+  three, each announced once; the mutators fold away behind one line on the title screen.
+
+After: human-like players last **about 40 s** (novice 39, normal 41, good 36 median), the first hit comes after
+about 20 s; warnings before a hit stay at about 1 s (median). Journey stars of the perfect bot (three seeds, no
+upgrades) went from 201 to 322 of 450 – chapter 1 is now nearly always cleared, chapters 3–5 stay hard (about 40 of
+90 each). With all upgrades the perfect bot lasts 5–16 minutes; overtime still ends every run.

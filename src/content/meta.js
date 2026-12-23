@@ -1,7 +1,8 @@
 // Permanent upgrades bought with crystals between runs. `mod(m, level)` changes the run's starting numbers.
 // Texts: meta.<id> in i18n.js. 'luck' and 'reroll' are read directly by game.js.
 export const META = [
-  { id: 'shield', icon: '🛡️', base: 60, growth: 2.4, max: 2, mod: (m, l) => { m.shieldMax += l; } },
+  // every run starts with one shield (config.js BASE); the upgrade adds a second one
+  { id: 'shield', icon: '🛡️', base: 120, growth: 2.4, max: 1, mod: (m, l) => { m.shieldMax += l; } },
   { id: 'magnet', icon: '🧲', base: 25, growth: 1.6, max: 5, mod: (m, l) => { m.magnet *= 1 + 0.15 * l; } },
   { id: 'value', icon: '💎', base: 30, growth: 1.5, max: 10, mod: (m, l) => { m.value *= 1 + 0.12 * l; } },
   { id: 'adren', icon: '💉', base: 40, growth: 1.7, max: 5, mod: (m, l) => { m.adren *= 1 + 0.1 * l; } },

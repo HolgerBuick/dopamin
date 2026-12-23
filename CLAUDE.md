@@ -14,6 +14,7 @@ Start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (code map + "how to add 
 ```bash
 npm test            # rules, content, texts, saves, syntax — run before every commit
 npm run test:e2e    # real browser at 390×800 (needs Playwright); SHOTS=dir saves screenshots
+node tools/playtest.js 30 normal   # how runs feel for a new player (docs/PLAYTEST.md) — after balance changes
 npm start           # local play: http://localhost:3000
 node tools/make-icons.mjs   # redraw the app icons (PNG) after changing their design
 ```

@@ -8,6 +8,7 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 | `src/main.js` | Glue: screens, input (relative drag, double-tap/second finger = dash, mouse, keys), frame loop, game events → sound/vibration/banners, saving, the title screen (daily missions and reward, mutator chips, weekly card), runs, level-ups, the over screen, the training, install button |
 | `src/ui/*.js` | Menus with their own state, each made by `createX(ui)` with what it needs from main.js (`ui`: save, tr, audio, vib, setScreen, banner, getters for run/demo/screen …): `shop.js` (upgrades, looks, try-on preview), `records.js` (trophies, codex, encounters, last runs, statistics), `journey.js` (chapters, stages, stars on the over screen), `chest.js`, `sharing.js` (share screen); `dom.js` has `$`, `el`, `show` |
 | `src/files.js` | `APP_FILES`: every file of the game, for the update check |
+| `tools/playtest.js` | Play test with a human-like bot (reaction time, misses): run length, hits and their warning, banners, rewards – see docs/PLAYTEST.md |
 | `src/game.js` | **The rules.** `createRun`, `step(run, dt)`, close calls, hits, overdrive, sparks, XP, level-up choices. Pure – no DOM |
 | `src/config.js` | `BASE` numbers of a run (changed by perks/upgrades into `run.mods`) and `TUNE` (pace) |
 | `src/content/perks.js` | Powers offered on level-up (rarity, max level, `mod`, `gain`; legendary ones have `needs`) |
