@@ -6,6 +6,7 @@
 import { createRun, step } from '../src/game.js';
 import { lexOf } from '../src/content/lexicon.js';
 import { botStep } from './bot.js';
+import { TUNE } from '../src/config.js';
 
 const SKILL = {
   novice: { decide: 0.22, react: 0.3, dash: 0.3 },
@@ -24,7 +25,7 @@ export function playtest({ seed = 1, skill = 'normal', meta = {}, mode = 'normal
   let rnd = seed * 9301 + 49297;
   const rand = () => ((rnd = (rnd * 9301 + 49297) % 233280) / 233280);
   const seen = new Map(); // hazard → run time it came on the screen
-  const out = { hits: [], banners: [], rewards: [], levelups: 0, time: 0, firstHit: null };
+  const out = { hits: [], banners: [], rewards: [], levelups: 0, levelTimes: [], quiet: [], time: 0, firstHit: null };
   let decideT = 0, wall = 0;
   while (!run.over && wall < maxTime) {
     for (const h of run.hazards) {
@@ -48,9 +49,10 @@ export function playtest({ seed = 1, skill = 'normal', meta = {}, mode = 'normal
     for (const e of run.out) {
       if (BANNER.includes(e.type) && !(e.type === 'milestone' && !e.first)) out.banners.push({ t: wall, type: e.type });
       if (REWARD.includes(e.type) || (e.type === 'spark' && e.gold)) out.rewards.push({ t: wall, type: e.type });
-      if (e.type === 'levelup') out.levelups++;
+      if (e.type === 'levelup') { out.levelups++; out.levelTimes.push(wall); }
     }
     run.out.length = 0;
+    if (run.quiet >= TUNE.quietPick && (!out.quiet.length || wall - out.quiet[out.quiet.length - 1] > 1)) out.quiet.push(wall); // quiet moments (power cards may open)
     if (p.shield + p.lives < before || run.over) {
       const h = run.hazards.find((x) => x.hit && !hitBefore.has(x)) || null;
       const warn = h && seen.has(h) ? wall - seen.get(h) : null;

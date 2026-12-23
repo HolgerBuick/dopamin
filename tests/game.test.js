@@ -1357,3 +1357,20 @@ test('the ascent: only with every upgrade at the top; upgrades start again, runs
   a.score = b.score = 50000; a.t = b.t = 120;
   assert.equal(crystalsFor(b), Math.round(crystalsFor(a) * (1 + 2 * ASCENT_BONUS)));
 });
+
+test('a quiet moment: nothing dangerous near the player (the power cards may open then)', () => {
+  const run = quietRun();
+  tick(run, 1);
+  assert.ok(run.quiet > 0.9, 'an empty field is quiet');
+  const p = run.player;
+  run.hazards.push({ kind: 'body', type: 'drifter', x: p.x + 80, y: p.y, vx: 0, vy: 0, r: 12, ttl: 5 });
+  tick(run, 0.1);
+  assert.equal(run.quiet, 0, 'a hazard close by is not');
+  run.hazards = [{ kind: 'laser', type: 'laser', t: 0, warn: 5, on: 0.3, w: 16, x1: 0, y1: p.y + 40, x2: run.W, y2: p.y + 40 }];
+  tick(run, 0.2);
+  assert.equal(run.quiet, 0, 'nor a laser warning next to the player');
+  run.hazards = [];
+  run.od = 2;
+  tick(run, 0.2);
+  assert.equal(run.quiet, 0, 'nor an overdrive');
+});

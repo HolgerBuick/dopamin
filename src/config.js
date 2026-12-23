@@ -46,6 +46,7 @@ export const TUNE = {
   trackStep: 0.2,            // the player's path is noted every 0.2 s (the ghost in the daily run)
   trackMax: 600,             // seconds of path kept at most
   intensityPerSec: 1 / 40,   // intensity = 1 + t/40: more and faster hazards over time
+  quietPick: 0.6, quietEvery: 8, // waiting power cards open after this long without danger near (and at most this often)
   openTime: 30,              // the calm start: hazards come half as often at first, normal after this many seconds
   hazardEvery: 1.3,          // seconds between hazards at intensity 1
   minHazardEvery: 0.26,

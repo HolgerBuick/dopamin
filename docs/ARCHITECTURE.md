@@ -52,7 +52,8 @@ happens is pushed to `run.out` (`spark`, `near`, `od`, `levelup`, `death` …) f
 
 A level-up adds to `run.pendingLevels`. The run stands still for the choice only when `waitsForPick(run)`: with
 `run.deferPicks` (set from the setting `save.picks`) it goes on, and `pickTime()` in main.js shows the ⚡ button,
-opens the cards at a natural break, or picks by itself. The start power and boss rush rewards always stop the run.
+opens the cards at a natural break, or picks by itself. game.js keeps `run.quiet` (seconds with nothing dangerous
+near the player); in a quiet moment the ⚡ button lights up, and in a player's first runs the cards open there. The start power and boss rush rewards always stop the run.
 Cards that may wait have a "later" button (and the back button) that returns to the run. `slowMo(dur, k)` in
 main.js runs the world at speed k for a moment and eases back to normal (frame loop): after every return to the
 run (`resume()`), and for big moments (boss beaten, a hit, a second life). game.js knows nothing of it.

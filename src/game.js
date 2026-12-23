@@ -198,12 +198,29 @@ export function step(run, dt) {
   if (m.orbits) updateOrbs(run, dt);
   run.hazards = run.hazards.filter((h) => !h.dead);
   if (run.boss) updateBoss(run, run.boss, wdt);
+  run.quiet = isQuiet(run) ? (run.quiet || 0) + dt : 0;
   for (const s of run.sparks) updateSpark(run, s, dt, wdt);
   run.sparks = run.sparks.filter((s) => !s.dead);
   checkMissions(run);
   if (run.stage && !run.over) checkStage(run);
   // a run with a time limit (blitz, some journey stages) ends when the time is up; stars reached so far count
   if (run.limit && !run.over && run.t - run.t0 >= run.limit) timeUp(run);
+}
+
+// A quiet moment: nothing dangerous near the player, no laser or shock wave on the field, no boss, no overdrive.
+// main.js opens waiting power cards in one (run.quiet: seconds it has lasted), so a choice never comes in a rush.
+const QUIET_R = 120;
+function isQuiet(run) {
+  if (run.boss || run.od > 0) return false;
+  const p = run.player;
+  for (const h of run.hazards) {
+    if (h.dead || h.bounty) continue;
+    const gap = h.kind === 'laser' ? segDist(p.x, p.y, h.x1, h.y1, h.x2, h.y2) - h.w
+      : h.kind === 'ring' ? Math.hypot(h.x - p.x, h.y - p.y) - h.maxR
+      : Math.hypot(h.x - p.x, h.y - p.y) - (h.r || 0);
+    if (gap < QUIET_R) return false;
+  }
+  return true;
 }
 
 // journey: a star for each target reached; the third one wins the stage

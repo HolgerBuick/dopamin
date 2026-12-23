@@ -8,7 +8,8 @@ through danger. Every run starts with a shield that recharges, and the first hal
 new player has time to learn. Close calls slow time and fill your adrenaline; when it is full you go **OVERDRIVE**: double points,
 and you smash whatever you touch (after it the bar rests for a moment). Every few minutes a **boss** arrives – dash or overdrive into it before it
 escapes. Level up during the run and pick one of three powers – the run does not stop for it: a ⚡ button waits until
-you tap it, and the choice opens by itself at a natural break (a new zone, a boss beaten). In the settings the
+you tap it, and the choice opens by itself at a natural break (a new zone, a boss beaten); the button lights up when nothing
+dangerous is near, and in the first few runs the choice opens there by itself. In the settings the
 choice can also come at once or be made automatically.
 
 Between runs: crystals buy permanent upgrades and skins (with every upgrade at the top, the **ascent** starts

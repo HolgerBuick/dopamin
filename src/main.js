@@ -27,6 +27,7 @@ import { zoneOf } from './content/zones.js';
 import { rankOf, levelXp, runXp, addXp, RUSH_LEVEL } from './content/ranks.js';
 import { parseChallenge } from './share.js';
 import { APP_FILES } from './files.js';
+import { TUNE } from './config.js';
 import { makeTr } from './i18n.js';
 import { fmt, fmtTime, dayKey, daySeed, prevDay } from './util.js';
 import { burst, text as fxText } from './fx.js';
@@ -389,6 +390,7 @@ function later() {
   if (screen !== 'levelup' || !canLater()) return false;
   audio.sfx.ui();
   run.choosing = false;
+  run.pickAt = run.t; // the next quiet moment that opens the cards is a while away
   resume();
   return true;
 }
@@ -421,7 +423,7 @@ function renderCards() {
 function choose(id) {
   if (!takePower(id)) return;
   if (run.pendingLevels > 0) openLevelUp();
-  else { run.choosing = false; resume(); }
+  else { run.choosing = false; run.pickAt = run.t; resume(); }
 }
 // a power taken: noted for the codex, with sound and vibration by its rarity
 function takePower(id) {
@@ -435,12 +437,19 @@ function takePower(id) {
 }
 
 // When the choice of powers shows (setting save.picks): 'now' – at once, the run stops; 'calm' – the run goes on and
-// the ⚡ button waits until the player taps it or a natural break comes (a new zone, a boss beaten); 'auto' – a power
-// is taken by itself and named on the field. The start power and boss rush rewards always open at once.
+// the ⚡ button waits until the player taps it or a natural break comes (a new zone, a boss beaten); in a quiet
+// moment (game.js run.quiet: nothing dangerous near for TUNE.quietPick s) the button lights up – and in the first
+// NEW_PICK_RUNS runs the cards open there by themselves (at most every TUNE.quietEvery s), as new players do not
+// know the button yet and would end most runs before the first zone with every power unused. 'auto' – a power is
+// taken by itself and named on the field. The start power and boss rush rewards always open at once.
+const NEW_PICK_RUNS = 5;
 function pickTime() {
   const waiting = run.pendingLevels > 0 && !run.over;
   if (!waiting) run.breakNow = false; // a break with nothing to choose does not count for later
-  if (waiting && (!run.deferPicks || run.startPicks > 0 || run.bossPerks > 0 || run.breakNow)) { run.breakNow = false; show('pickBtn', false); openLevelUp(); return; }
+  const calm = save.picks === 'calm' && run.quiet >= TUNE.quietPick;
+  const quiet = calm && save.runs < NEW_PICK_RUNS && run.t - (run.pickAt ?? -1e9) >= TUNE.quietEvery;
+  $('pickBtn').classList.toggle('now', waiting && calm);
+  if (waiting && (!run.deferPicks || run.startPicks > 0 || run.bossPerks > 0 || run.breakNow || quiet)) { run.breakNow = false; show('pickBtn', false); openLevelUp(); return; }
   if (waiting && save.picks === 'auto') { autoPick(); return; }
   const txt = waiting ? `⚡ ${tr('pickNow')}${run.pendingLevels > 1 ? ' ×' + run.pendingLevels : ''}` : '';
   if (txt !== pickTxt) { pickTxt = txt; show('pickBtn', waiting); $('pickBtn').textContent = txt; }

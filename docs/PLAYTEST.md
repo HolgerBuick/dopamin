@@ -41,3 +41,12 @@ After: human-like players last **about 40 s** (novice 39, normal 41, good 36 med
 about 20 s; warnings before a hit stay at about 1 s (median). Journey stars of the perfect bot (three seeds, no
 upgrades) went from 201 to 322 of 450 – chapter 1 is now nearly always cleared, chapters 3–5 stay hard (about 40 of
 90 each). With all upgrades the perfect bot lasts 5–16 minutes; overtime still ends every run.
+
+### Powers that were never chosen
+
+With level-ups waiting on the ⚡ button, the cards opened by themselves only at a new zone (45 s) or a beaten boss.
+A new player's runs end at about 40 s: in 23 of 30 play-test runs no natural break came, and two thirds of all
+level-ups would have stayed unused unless the player found the button. Now game.js keeps `run.quiet` (seconds with
+nothing dangerous within 120 px, no boss, no overdrive). A quiet moment of 0.6 s comes a median 1.9 s after a
+level-up (90 %: 12 s). In the first five runs the cards open there by themselves (at most every 8 s); after that the
+⚡ button only lights up and throbs then – it stays calm otherwise – so the run is never interrupted unasked.

@@ -81,7 +81,8 @@ try {
   ok((await crystals()) > before, 'mission reward paid');
   ok(await page.evaluate(() => window.__dopamin.save.missions.list.some((m) => m.done)), 'mission marked done');
 
-  await page.evaluate(() => { const r = window.__dopamin.run, p = r.player; r.mods.xp = 1; r.xp = r.xpNext - 0.5; r.sparks.push({ x: p.x, y: p.y, vx: 0, vy: 0, gold: true, life: 5, rot: 0, born: 1 }); });
+  // (a quiet moment would open the cards for a new player: not yet – r.pickAt puts that off for a few seconds)
+  await page.evaluate(() => { const r = window.__dopamin.run, p = r.player; r.pickAt = r.t; r.mods.xp = 1; r.xp = r.xpNext - 0.5; r.sparks.push({ x: p.x, y: p.y, vx: 0, vy: 0, gold: true, life: 5, rot: 0, born: 1 }); });
   await page.waitForTimeout(300);
   // the run goes on: the ⚡ button waits until the player wants to choose
   ok((await screen()) === 'play' && await visible('pickBtn'), 'level-up waits on the ⚡ button, the run goes on');
@@ -95,6 +96,12 @@ try {
   await shot('3-levelup');
   await pickCards();
   ok((await screen()) === 'play', 'back in the run');
+  // a new player: a waiting power opens by itself in a quiet moment (nothing dangerous near)
+  await page.evaluate(() => { const r = window.__dopamin.run, p = r.player; r.hzT = r.evT = 1e9; r.od = 0; r.hazards = []; r.pickAt = -1e9; r.xp = r.xpNext - 0.5; r.sparks.push({ x: p.x, y: p.y, vx: 0, vy: 0, gold: true, life: 5, rot: 0, born: 1 }); });
+  await page.waitForTimeout(1500);
+  ok((await screen()) === 'levelup', 'a quiet moment opens the cards for a new player');
+  await pickCards();
+  await page.evaluate(() => { window.__dopamin.run.hzT = 1; window.__dopamin.run.evT = 10; });
   ok((await page.evaluate(() => window.__dopamin.save.seen.length)) >= 1, 'taken power is in the codex');
   await page.evaluate(() => { window.__dopamin.run.mods.xp = 0; });
 
