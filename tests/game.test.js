@@ -391,14 +391,6 @@ test('achievements unlock once, pay crystals and all have texts', async () => {
   }
 });
 
-test('the auto-update check lists every game file', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs');
-  const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  for (const d of ['src', 'src/content']) for (const f of readdirSync(new URL(`../${d}/`, import.meta.url)).filter((x) => x.endsWith('.js'))) {
-    assert.ok(src.includes(`'${f.replace('.js', '')}'`), `${d}/${f} is checked for updates`);
-  }
-});
-
 test('a run notes its score every 2 s and its path; paceAt and ghostAt read them back', async () => {
   const { paceAt, ghostAt } = await import('../src/game.js');
   const run = quietRun();
@@ -1312,4 +1304,12 @@ test('deferred picks: level-ups wait without stopping the run; the start power s
   assert.equal(waitsForPick(run), true, 'the start power stops the run');
   const plain = quietRun(); plain.pendingLevels = 1;
   assert.equal(waitsForPick(plain), true, 'without deferPicks a level-up stops the run as before');
+});
+
+test('the update check knows every file of the game', async () => {
+  const { APP_FILES } = await import('../src/files.js');
+  const { readdirSync } = await import('node:fs');
+  const all = readdirSync(new URL('../src/', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => 'src/' + f.replaceAll('\\', '/'));
+  for (const f of all) assert.ok(APP_FILES.includes(f), f + ' is missing in src/files.js');
+  for (const f of APP_FILES) assert.ok(f.startsWith('src/') ? all.includes(f) : true, f + ' does not exist');
 });

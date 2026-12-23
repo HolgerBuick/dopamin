@@ -2,7 +2,6 @@
 // coming, collects sparks, dashes through things that are about to hit it, rams in overdrive and fights bosses.
 // `playStage(stage)` plays one journey stage and returns its result; `node tools/bot.js` prints a table.
 import { createRun, step, rollChoices, pickPerk, dash } from '../src/game.js';
-import { TUNE } from '../src/config.js';
 
 const segDist = (px, py, x1, y1, x2, y2) => {
   const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy || 1;

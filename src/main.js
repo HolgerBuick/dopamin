@@ -1,30 +1,37 @@
-// Wires everything together: screens, input, the frame loop, game events → sound/vibration/banners,
-// saving, daily missions, the daily reward, the shop (upgrades + skins) and installing as an app.
+// Wires everything together: screens, input, the frame loop, game events → sound/vibration/banners, saving,
+// the title screen (daily missions and reward, mutators, weekly challenge), runs, level-ups, the over screen,
+// the training and installing as an app. The menus with their own state live in src/ui/ (shop, trophies,
+// journey, chest, share screen) and get what they need from here through the `ui` object.
 import { createRun, step, rollChoices, pickPerk, reroll, dash, addSpark } from './game.js';
 import { createRenderer } from './render.js';
+import { $, el, show } from './ui/dom.js';
+import { createShop } from './ui/shop.js';
+import { createRecords } from './ui/records.js';
+import { createJourney } from './ui/journey.js';
+import { createChest } from './ui/chest.js';
+import { createSharing } from './ui/sharing.js';
 import { createAudio } from './audio.js';
 import { loadSave, writeSave, HISTORY } from './save.js';
-import { META, metaCost, canBuyMeta, buyMeta } from './content/meta.js';
+import { META, metaCost } from './content/meta.js';
 import { PERK_BY_ID } from './content/perks.js';
-import { LEXICON, LEX_BY_ID, lexOf, NO_HINT } from './content/lexicon.js';
+import { LEX_BY_ID, lexOf, NO_HINT } from './content/lexicon.js';
 import { dailyMissions, swapMission } from './content/missions.js';
 import { SKINS, SKIN_BY_ID } from './content/skins.js';
 import { MUTATORS, UNLOCK_RUNS, mutatorBonus } from './content/mutators.js';
 import { ACHIEVEMENTS, unlockAchievements } from './content/achievements.js';
 import { TRAILS } from './content/trails.js';
-import { DEATHS, DEATH_BY_ID } from './content/deaths.js';
-import { weekKey, weeklyChallenge, WEEK, WEEKLY_REWARD } from './content/weekly.js';
-import { CHEST_GOAL, RUN_CHEST_MAX, chestsReady, openChest } from './content/chest.js';
+import { DEATHS } from './content/deaths.js';
+import { weekKey, weeklyChallenge, WEEKLY_REWARD } from './content/weekly.js';
+import { CHEST_GOAL, RUN_CHEST_MAX } from './content/chest.js';
 import { zoneOf } from './content/zones.js';
 import { rankOf, levelXp, runXp, addXp, RUSH_LEVEL } from './content/ranks.js';
-import { PERKS } from './content/perks.js';
-import { challengeLink, parseChallenge, drawCard } from './share.js';
-import { qrMatrix, drawQR } from './qr.js';
+import { parseChallenge } from './share.js';
+import { APP_FILES } from './files.js';
 import { makeTr } from './i18n.js';
 import { fmt, fmtTime, dayKey, daySeed, prevDay } from './util.js';
 import { burst, text as fxText } from './fx.js';
 import { STREAK, streakDay, giftFor } from './content/streak.js';
-import { CHAPTERS, STAGES, STAGE_BY_ID, METRIC_ICON, MAX_STARS, totalStars, chapterOpen, stageOpen, nextStage, recordStage, metricOf } from './content/journey.js';
+import { MAX_STARS, totalStars, nextStage, recordStage } from './content/journey.js';
 import { TUTORIAL, createTutorial, tutorialStep, tutorialProgress } from './content/tutorial.js';
 
 // the language: chosen in the game (save.lang) or the phone's
@@ -32,11 +39,8 @@ const save = loadSave();
 const lang = save.lang || ((navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en');
 const tr = makeTr(lang);
 document.documentElement.lang = lang;
-const $ = (id) => document.getElementById(id);
 // touch control: how far the figure moves for a finger movement (a choice on the title screen)
 const SENS_LEVELS = [{ id: 'slow', v: 1 }, { id: 'normal', v: 1.35 }, { id: 'fast', v: 1.8 }];
-const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-const show = (id, on) => $(id).classList.toggle('hidden', !on);
 document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = tr(e.dataset.t); });
 
 const audio = createAudio();
@@ -48,11 +52,17 @@ renderer.resize();
 const sz = () => renderer.size();
 
 let screen = 'title', run = null, demo = createRun({ ...sz(), demo: true });
-let dying = 0, choices = [], warnAt = 0, time = 0, mode = 'normal', shopTab = 'up';
+let dying = 0, choices = [], warnAt = 0, time = 0, mode = 'normal';
 const keys = { x: 0, y: 0 };
 let slowIn = 0; // seconds of the soft start after a pause (resume)
 let pickTxt = ''; // the ⚡ button's text as shown (pickTime)
-let bannerT, backArmed = false, tryOn = { skin: null, trail: null }; // tryOn: looks tried in the shop preview; // the banner's timer; our own history entry for the back button (armBack)
+let bannerT, backArmed = false; // the banner's timer; our own history entry for the back button (armBack)
+
+// What the screens in src/ui/ need from here.
+const ui = { save, tr, lang, audio, vib, sz, setScreen, banner, checkAchievements, get run() { return run; }, get demo() { return demo; }, get met() { return met; }, get screen() { return screen; }, startRun };
+const shop = createShop(ui), records = createRecords(ui), journey = createJourney(ui), chest = createChest(ui);
+createSharing(ui); // the share screen wires its own buttons
+const { goalText, starStr } = journey;
 
 addEventListener('resize', () => {
   renderer.resize();
@@ -107,10 +117,10 @@ function setScreen(name) {
   if (name !== 'play') { show('hint', false); show('meet', false); show('pickBtn', false); pickTxt = ''; }
   if (name === 'pause') renderPause();
   if (name === 'title') refreshTitle();
-  if (name !== 'shop') tryOn = { skin: null, trail: null }; // trying on ends with the shop
-  if (name === 'shop') renderShop();
-  if (name === 'ach') renderAchievements();
-  if (name === 'journey') renderJourney();
+  if (name !== 'shop') shop.closed();
+  if (name === 'shop') shop.render();
+  if (name === 'ach') records.render();
+  if (name === 'journey') journey.render();
   // a banner of the run ("Mission done!", "Nice!") must not stay over a card or menu
   if (name !== 'play') { clearTimeout(bannerT); $('banner').className = ''; }
   armBack();
@@ -146,7 +156,7 @@ function refreshTitle() {
     const ready = save.crystals >= goal.cost;
     $('tGoal').textContent = ready ? tr('goalBuy', { name: goal.name }) : tr('goalSave', { n: fmt(goal.cost - save.crystals), name: goal.name });
     $('tGoal').classList.toggle('ready', ready);
-    $('tGoal').onclick = () => { audio.init(); audio.sfx.ui(); shopTab = goal.tab; setScreen('shop'); };
+    $('tGoal').onclick = () => { audio.init(); audio.sfx.ui(); shop.tab(goal.tab); setScreen('shop'); };
   }
   $('tBest').textContent = `🏆 ${tr('best')}: ${fmt(save.best.score)}`;
   $('tCrystals').textContent = `💎 ${fmt(save.crystals)}`;
@@ -167,7 +177,7 @@ function refreshTitle() {
   $('langBtn').textContent = lang === 'de' ? '🌐 English' : '🌐 Deutsch';
   $('tutBtn').textContent = `🎓 ${tr('training')}`;
   show('tChestBtn', save.chest >= CHEST_GOAL);
-  $('tChestBtn').textContent = chestLabel();
+  $('tChestBtn').textContent = chest.label();
   // a challenge from a friend's link
   show('challenge', !!challenge && !challenge.beaten);
   if (challenge) $('chalText').textContent = tr(chalDaily() ? 'chalTextDaily' : chalWeekly() ? 'chalTextWeekly' : challenge.mode === 'rush' ? 'chalTextRush' : challenge.mode === 'blitz' ? 'chalTextBlitz' : 'chalText', { n: fmt(challenge.score) });
@@ -477,7 +487,7 @@ function showOver() {
   $('oCrystals').textContent = '';
   $('oWhy').textContent = '';
   show('oLevel', false);
-  chestRow(Math.min(r.chestFrom, CHEST_GOAL), false);
+  chest.row(Math.min(r.chestFrom, CHEST_GOAL), false);
   const dl = $('oStats');
   dl.textContent = '';
   const rows = [...(r.mode === 'rush' || r.mode === 'blitz' ? [['mode', tr(r.mode)]] : []), ['time', fmtTime(r.time)], ['level', r.level], ['maxCombo', r.maxCombo], ['nearMisses', r.near], ['smashed', r.smashed]];
@@ -500,7 +510,7 @@ function showOver() {
   $('oChal').textContent = !ch ? '' : ch.beaten ? tr('chalOverWon') : tr('chalOverLost', { n: fmt(ch.score - r.score) });
   if (run.weekly && !ch) $('oChal').textContent = r.weeklyWon ? tr('weeklyWon', { c: WEEKLY_REWARD }) : save.weekly.done ? '' : tr('weeklyMiss', { n: fmt(run.weekly.target - r.score) });
   drawCurve(r);
-  showStage(r);
+  journey.showStage(r);
   $('oAch').textContent = r.newAch.length ? `🏆 ${tr('achDone')}: ${r.newAch.map((a) => tr('ach.' + a.id + '.0')).join(', ')} (+${r.newAch.reduce((x, a) => x + a.reward, 0)} 💎)` : '';
   $('oMissions').textContent = done.length ? `✅ ${tr('missionsRun')}: ${done.length} (+${done.reduce((a, m) => a + m.reward, 0)} 💎)` : '';
   // Count the score up with ticking sounds, then the record fanfare, then the crystals.
@@ -516,20 +526,23 @@ function showOver() {
     else finish();
   };
   const finish = () => {
+    if (screen !== 'over' || run?.result !== r) return; // already gone on to the next run
+    const fx = run.fx;
     if (r.record) {
       show('oRecord', true);
       audio.sfx.record();
       vib([40, 40, 40, 40, 120]);
       const { W, H } = sz();
       const colors = ['255,61,139', '255,210,63', '125,249,255', '80,255,200'];
-      for (let i = 0; i < 8; i++) setTimeout(() => burst(run.fx, W * (0.15 + Math.random() * 0.7), H * (0.15 + Math.random() * 0.4), colors[i % 4], 40, 420, 4), i * 120);
+      for (let i = 0; i < 8; i++) setTimeout(() => burst(fx, W * (0.15 + Math.random() * 0.7), H * (0.15 + Math.random() * 0.4), colors[i % 4], 40, 420, 4), i * 120);
     }
     let c = 0;
     const iv = setInterval(() => {
+      if (screen !== 'over' && screen !== 'chest' && screen !== 'share') { clearInterval(iv); return; } // a new run started
       c = Math.min(r.crystals, c + Math.max(1, Math.ceil(r.crystals / 20)));
       $('oCrystals').textContent = `+${c} 💎`;
       audio.sfx.coin(c);
-      if (c >= r.crystals) { clearInterval(iv); $('oWhy').textContent = crystalWhy(r); chestRow(save.chest, true); setTimeout(() => levelBar(r), 300); }
+      if (c >= r.crystals) { clearInterval(iv); $('oWhy').textContent = crystalWhy(r); chest.row(save.chest, true); setTimeout(() => levelBar(r), 300); }
     }, 45);
   };
   requestAnimationFrame(tick);
@@ -577,7 +590,7 @@ function levelBar(r) {
       audio.sfx.levelUp(); vib([30, 40, 30, 40, 80]);
       const rc = bar.getBoundingClientRect();
       burst(run.fx, rc.x + rc.width / 2, rc.y, '125,249,255', 40, 380, 4);
-      if (rw.chest) chestRow(save.chest, true);
+      if (rw.chest) chest.row(save.chest, true);
       setTimeout(next, 450);
     }, 650);
   };
@@ -585,62 +598,8 @@ function levelBar(r) {
 }
 
 // ---------- the journey ----------
-const goalText = (sg, i) => `${METRIC_ICON[sg.metric]} ${tr('goals.' + sg.metric, { n: fmt(sg.goals[i]) })}`;
-const starStr = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
-let jChapter = 0;
-function renderJourney() {
-  $('jStars').textContent = `★ ${totalStars(save)}/${MAX_STARS}`;
-  const tabs = $('jTabs');
-  tabs.textContent = '';
-  CHAPTERS.forEach((c, ci) => {
-    // only the chosen chapter shows its name, so all chapters fit in one row on a phone
-    const b = el('button', ci === jChapter ? 'on' : null, `${chapterOpen(save, ci) ? '' : '🔒'}${ci + 1}${ci === jChapter ? '. ' + tr('chapters.' + c.id) : ''}`);
-    b.onclick = () => { jChapter = ci; audio.sfx.ui(); renderJourney(); };
-    tabs.append(b);
-  });
-  const open = chapterOpen(save, jChapter);
-  $('jChapter').textContent = open ? tr('chapterHint') : tr('chapterLocked', { n: CHAPTERS[jChapter].need });
-  const grid = $('jGrid');
-  grid.textContent = '';
-  for (const sg of STAGES.filter((x) => x.chapter === jChapter)) {
-    const ok = stageOpen(save, sg), n = save.journey.stars[sg.id] || 0;
-    const b = el('button', `jtile${ok ? '' : ' locked'}${n === 3 ? ' full' : ''}${sg.bossAt != null ? ' boss' : ''}`);
-    b.append(el('b', null, ok ? sg.id : '🔒'), el('span', 'goal', `${METRIC_ICON[sg.metric]} ${fmt(sg.goals[0])}`), el('span', 'st', starStr(n)));
-    // mutators and the powers the stage gives from the start, as small icons
-    const icons = [...(sg.limit ? ['⏳'] : []), ...(sg.mutators || []).map((id) => MUTATORS.find((x) => x.id === id).icon), ...(sg.perks || []).map((id) => PERK_BY_ID[id].icon)];
-    if (icons.length) b.append(el('span', 'mut', icons.join('')));
-    b.disabled = !ok;
-    b.onclick = () => startRun('journey', { stage: sg });
-    grid.append(b);
-  }
-}
-$('journeyBtn').onclick = () => { audio.init(); audio.sfx.ui(); const s = STAGES.find((x) => stageOpen(save, x) && !(save.journey.stars[x.id] > 0)); if (s) jChapter = s.chapter; setScreen('journey'); };
-$('jBack').onclick = () => { audio.sfx.ui(); setScreen('title'); };
+// ---------- the journey (src/ui/journey.js) ----------
 $('nextBtn').onclick = () => { const n = nextStage(stage); if (n) startRun('journey', { stage: n }); };
-
-// the over screen of a stage: stars (new ones glow), what they paid, and the way on
-function showStage(r) {
-  const sg = run.stage;
-  $('oTitle').textContent = tr(r.won ? 'wonTitle' : r.timeUp ? 'timeUpTitle' : 'gameOver');
-  $('oTitle').classList.toggle('won', !!r.won);
-  show('oStage', !!sg);
-  const nx = sg && nextStage(sg);
-  show('nextBtn', !!(nx && stageOpen(save, nx)));
-  if (!sg) return;
-  const row = $('oStarRow');
-  row.textContent = '';
-  for (let i = 0; i < 3; i++) {
-    const s = el('span', i < r.stars ? 'on' : null, i < r.stars ? '★' : '☆');
-    if (i < r.stars) s.style.animationDelay = `${0.3 + i * 0.25}s`;
-    row.append(s);
-    if (i < r.stars) setTimeout(() => { if (screen === 'over') { audio.sfx.pick(i === 2 ? 'legendary' : 'rare'); vib(25); } }, 300 + i * 250);
-  }
-  const st = r.stage, parts = [`${tr('stageN', { n: sg.id })} · ${goalText(sg, Math.min(2, r.stars))}`];
-  if (r.won) parts.unshift(tr('stageWon'));
-  if (st.fresh) parts.push(tr('starsNew', { n: st.fresh, c: st.crystals }));
-  if (st.chest) parts.push(tr('chapterChest'));
-  $('oStageTxt').textContent = parts.join(' · ');
-}
 
 // After a run: the score over time, against the record run (or today's best daily run) when there is one.
 function drawCurve(r) {
@@ -687,216 +646,8 @@ function checkLiveRecord() {
 }
 
 // ---------- the chest ----------
-const chestLabel = () => (chestsReady(save) > 1 ? tr('chestOpenN', { n: chestsReady(save) }) : tr('chestOpen'));
-function chestRow(value, fill) {
-  const k = Math.min(1, value / CHEST_GOAL);
-  $('oChestBar').style.width = `${k * 100}%`;
-  $('oChestTxt').textContent = `🎁 ${tr(k >= 1 ? 'chest' : 'chestMore')} · ${Math.min(value, CHEST_GOAL)}/${CHEST_GOAL} 💎`;
-  show('oChestBtn', fill && save.chest >= CHEST_GOAL);
-  $('oChestBtn').textContent = chestLabel();
-  if (fill && save.chest >= CHEST_GOAL) setTimeout(() => audio.sfx.levelUp(), 500);
-}
-let chestTaps = 0, chestFrom = 'title';
-function startChest(from) {
-  audio.init(); audio.sfx.ui();
-  chestFrom = from; chestTaps = 0;
-  setScreen('chest');
-  const box = $('chestBox');
-  box.className = 'chestbox'; box.textContent = '🎁'; box.disabled = false;
-  $('chestText').textContent = tr('chestTap');
-  show('chestBack', false); show('chestNext', false);
-}
-$('chestBox').onclick = () => {
-  const box = $('chestBox'), rc = box.getBoundingClientRect(), cx = rc.x + rc.width / 2, cy = rc.y + rc.height / 2;
-  const fxRun = run || demo;
-  chestTaps++;
-  box.className = 'chestbox'; void box.offsetWidth;
-  if (chestTaps < 3) {
-    box.className = 'chestbox shake';
-    audio.sfx.tick(chestTaps * 8); vib(20 * chestTaps);
-    burst(fxRun.fx, cx, cy, '255,210,63', 10 * chestTaps, 200, 3);
-    return;
-  }
-  box.disabled = true;
-  const rw = openChest(save);
-  writeSave(save);
-  box.className = 'chestbox open';
-  vib([40, 30, 40, 30, 200]);
-  const colors = ['255,210,63', '255,61,139', '125,249,255', '80,255,200'];
-  for (let i = 0; i < 6; i++) setTimeout(() => burst(fxRun.fx, cx + (Math.random() - 0.5) * 120, cy + (Math.random() - 0.5) * 80, colors[i % 4], 40, 420, 4), i * 90);
-  if (rw.type === 'crystals') {
-    box.textContent = '💎';
-    $('chestText').textContent = `${rw.jackpot ? tr('chestJackpot') + ' ' : ''}+${rw.n} 💎`;
-    audio.sfx.pick(rw.jackpot ? 'legendary' : 'epic');
-  } else {
-    save[rw.type] = rw.id; // wear the new look at once (save.skin / trail / death)
-    writeSave(save);
-    box.textContent = rw.type === 'skin' ? '🌟' : rw.type === 'trail' ? TRAILS.find((t) => t.id === rw.id).icon : DEATH_BY_ID[rw.id].icon;
-    $('chestText').textContent = tr('chestNew', { name: tr(`${rw.type}s.${rw.id}`) });
-    audio.sfx.pick('legendary');
-  }
-  checkAchievements();
-  setTimeout(() => {
-    show('chestBack', true);
-    // more full chests waiting: open the next one right here
-    const left = chestsReady(save);
-    show('chestNext', left > 0);
-    if (left > 0) $('chestNext').textContent = tr('chestNext', { n: left });
-  }, 600);
-};
-$('chestNext').onclick = () => startChest(chestFrom);
-$('chestBack').onclick = () => {
-  audio.sfx.ui();
-  if (chestFrom === 'over' && run?.result) { setScreen('over'); chestRow(save.chest, true); $('oCrystals').textContent = `💎 ${fmt(save.crystals)}`; }
-  else setScreen('title');
-};
-$('oChestBtn').onclick = () => startChest('over');
-$('tChestBtn').onclick = () => startChest('title');
+// ---------- the chest (src/ui/chest.js) ----------
 
-// ---------- shop: permanent upgrades and skins ----------
-function shopRow(icon, title, lines, btnText, { disabled = false, on = false, onClick, onTry, tried = false } = {}) {
-  const row = el('div', 'mrow' + (tried ? ' tried' : '')), t = el('div', 't');
-  // looks: tapping the row (not the button) tries it on in the preview
-  if (onTry) row.onclick = (e) => { if (!e.target.closest('button')) { audio.sfx.ui(); onTry(); } };
-  t.append(el('b', null, title), ...lines.map((l) => el('small', null, l)));
-  const b = el('button', on ? 'on' : null, btnText);
-  b.disabled = disabled;
-  b.onclick = onClick;
-  row.append(icon, t, b);
-  return row;
-}
-
-function renderShop() {
-  $('sCrystals').textContent = `💎 ${fmt(save.crystals)}`;
-  $('tabUp').classList.toggle('on', shopTab === 'up');
-  $('tabStyle').classList.toggle('on', shopTab === 'style');
-  show('stylePreview', shopTab === 'style');
-  show('pvLabel', shopTab === 'style');
-  const tried = [tryOn.skin && tr('skins.' + tryOn.skin), tryOn.trail && tr('trails.' + tryOn.trail)].filter(Boolean);
-  $('pvLabel').textContent = tried.length ? tr('tryOn', { name: tried.join(' + ') }) : tr('tryHint');
-  const list = $('metaList');
-  list.textContent = '';
-  const bought = () => { writeSave(save); audio.sfx.pick('rare'); vib(25); renderShop(); };
-  if (shopTab === 'up') {
-    for (const u of META) {
-      const l = save.meta[u.id] || 0, maxed = l >= u.max;
-      list.append(shopRow(el('div', 'icon', u.icon), tr(`meta.${u.id}.0`), [tr(`meta.${u.id}.1`), tr('owned', { n: l, m: u.max })],
-        maxed ? tr('maxed') : `${fmt(metaCost(u.id, l))} 💎`,
-        { disabled: maxed || !canBuyMeta(save, u.id), onClick: () => { if (buyMeta(save, u.id)) bought(); } }));
-    }
-    return;
-  }
-  list.append(el('h3', null, tr('skinsHead')));
-  for (const s of SKINS) {
-    const owned = save.skins.includes(s.id), active = save.skin === s.id;
-    const sw = el('div', 'swatch' + (s.rainbow ? ' rainbow' : ''));
-    sw.style.setProperty('--c', `rgb(${s.glow})`);
-    list.append(shopRow(sw, tr('skins.' + s.id), [], active ? tr('active') : owned ? tr('select') : price(s), {
-      on: active,
-      disabled: active || (!owned && (s.cost == null || save.crystals < s.cost)),
-      tried: tryOn.skin === s.id,
-      onTry: () => { tryOn.skin = active ? null : s.id; renderShop(); },
-      onClick: () => {
-        if (!owned) { if (s.cost == null || save.crystals < s.cost) return; save.crystals -= s.cost; save.skins.push(s.id); }
-        save.skin = s.id; tryOn.skin = null;
-        bought();
-        checkAchievements();
-      },
-    }));
-  }
-  renderTrails(list, bought);
-  renderDeaths(list, bought);
-}
-// Death effects: choosing one plays it in the background as a preview.
-function renderDeaths(list, bought) {
-  list.append(el('h3', null, tr('deathsHead')));
-  for (const d of DEATHS) {
-    const owned = save.deaths.includes(d.id), active = save.death === d.id;
-    const row = shopRow(el('div', 'icon', d.icon), tr('deaths.' + d.id), [], active ? tr('active') : owned ? tr('select') : price(d), {
-      on: active,
-      disabled: active || (!owned && (d.cost == null || save.crystals < d.cost)),
-      onTry: () => { const { W, H } = sz(); d.play(demo.fx, W / 2, H * 0.3, (SKIN_BY_ID[tryOn.skin || save.skin] || SKINS[0]).glow); },
-      onClick: () => {
-        if (!owned) { if (d.cost == null || save.crystals < d.cost) return; save.crystals -= d.cost; save.deaths.push(d.id); }
-        save.death = d.id;
-        const { W, H } = sz();
-        d.play(demo.fx, W / 2, H * 0.3, (SKIN_BY_ID[save.skin] || SKINS[0]).glow);
-        bought();
-        checkAchievements();
-      },
-    });
-    list.append(row);
-  }
-}
-// a price in crystals, or the player level that unlocks it
-const price = (x) => (x.cost == null ? tr('lockedLevel', { n: x.level }) : `${fmt(x.cost)} 💎`);
-function renderTrails(list, bought) {
-  list.append(el('h3', null, tr('trailsHead')));
-  for (const t of TRAILS) {
-    const owned = save.trails.includes(t.id), active = save.trail === t.id;
-    list.append(shopRow(el('div', 'icon', t.icon), tr('trails.' + t.id), [], active ? tr('active') : owned ? tr('select') : price(t), {
-      on: active,
-      disabled: active || (!owned && (t.cost == null || save.crystals < t.cost)),
-      tried: tryOn.trail === t.id,
-      onTry: () => { tryOn.trail = active ? null : t.id; renderShop(); },
-      onClick: () => {
-        if (!owned) { if (t.cost == null || save.crystals < t.cost) return; save.crystals -= t.cost; save.trails.push(t.id); }
-        save.trail = t.id; tryOn.trail = null;
-        bought();
-        checkAchievements();
-      },
-    }));
-  }
-}
-$('tabUp').onclick = () => { shopTab = 'up'; audio.sfx.ui(); renderShop(); };
-$('tabStyle').onclick = () => { shopTab = 'style'; audio.sfx.ui(); renderShop(); };
-
-// ---------- achievements and statistics ----------
-function renderAchievements() {
-  $('achCount').textContent = `🏆 ${save.ach.length}/${ACHIEVEMENTS.length}`;
-  const list = $('achList');
-  list.textContent = '';
-  // unlocked first, then by how close they are
-  const items = ACHIEVEMENTS.map((a) => ({ a, done: save.ach.includes(a.id), k: Math.min(1, a.stat(save) / a.goal) }))
-    .sort((x, y) => (y.done - x.done) || (y.k - x.k));
-  for (const { a, done, k } of items) {
-    const row = el('div', 'arow' + (done ? ' done' : '')), t = el('div');
-    t.append(el('b', null, tr(`ach.${a.id}.0`)), el('small', null, tr(`ach.${a.id}.1`, { n: a.goal.toLocaleString(lang) })));
-    if (!done) { const bar = el('div', 'bar'), i = el('i'); i.style.width = `${k * 100}%`; bar.append(i); t.append(bar); }
-    row.append(el('div', 'icon', a.icon), t, el('span', 'rw', done ? '✅' : `+${a.reward} 💎`));
-    list.append(row);
-  }
-  // the codex: every power, discovered or not; legendary ones show the two powers they need
-  const seen = new Set(save.seen), grid = $('codexGrid');
-  grid.textContent = '';
-  $('codexCount').textContent = tr('codexCount', { n: PERKS.filter((p) => seen.has(p.id)).length, m: PERKS.length });
-  for (const p of PERKS) {
-    const known = seen.has(p.id);
-    const t = el('div', `ctile ${p.rarity}${known ? '' : ' unseen'}`);
-    const icon = known ? p.icon : p.needs ? p.needs.map((id) => PERKS.find((x) => x.id === id).icon).join('+') : '❔';
-    t.append(el('span', known || !p.needs ? 'i' : 'i pair', icon), el('span', null, known ? tr(`perks.${p.id}.0`) : '???'));
-    t.onclick = () => { $('codexDesc').textContent = known ? `${p.icon} ${tr(`perks.${p.id}.0`)}: ${tr(`perks.${p.id}.1`)}` : tr('codexHint'); audio.sfx.ui(); };
-    grid.append(t);
-  }
-  // the encounters: hazards, bosses and power-ups met so far
-  const lg = $('lexGrid');
-  lg.textContent = '';
-  $('lexCount').textContent = tr('lexCount', { n: LEXICON.filter((x) => met.has(x.id)).length, m: LEXICON.length });
-  for (const x of LEXICON) {
-    const known = met.has(x.id), t = el('div', `ctile ${x.kind}${known ? '' : ' unseen'}`);
-    t.append(el('span', 'i', known ? x.icon : '❔'), el('span', null, known ? tr(`lex.${x.id}.0`) : '???'));
-    t.onclick = () => { $('lexDesc').textContent = known ? `${x.icon} ${tr(`lex.${x.id}.0`)}: ${tr(`lex.${x.id}.1`)}` : tr('lexHint'); audio.sfx.ui(); };
-    lg.append(t);
-  }
-  drawHistory();
-  const dl = $('statList');
-  dl.textContent = '';
-  const st = save.stats;
-  for (const [k, v] of [['runs', save.runs], ['time', fmtTime(st.time)], ['near', st.near], ['sparks', st.sparks], ['gold', st.gold],
-    ['smashed', st.smashed], ['bosses', st.bosses], ['dashNear', st.dashNear], ['od', st.od], ['missions', st.missions], ['legend', st.legend], ['powerups', st.powerups], ['zone', save.best.zone], ['plevel', save.plevel], ['rush', save.best.rushBosses], ['weeklies', st.weeklies], ['stars', totalStars(save)], ['bounties', st.bounties]]) {
-    dl.append(el('dt', null, tr('stats.' + k)), el('dd', null, typeof v === 'number' ? fmt(v) : v));
-  }
-}
 $('achBtn').onclick = () => { audio.init(); audio.sfx.ui(); setScreen('ach'); };
 $('achBack').onclick = () => { audio.sfx.ui(); setScreen('title'); };
 $('calmBtn').onclick = () => { save.calm = !save.calm; writeSave(save); refreshTitle(); audio.sfx.ui(); };
@@ -905,79 +656,12 @@ $('calmBtn').onclick = () => { save.calm = !save.calm; writeSave(save); refreshT
 // A friend's challenge link (?c=score&m=n|d&d=day). The address bar is cleaned so a reload starts normally.
 let challenge = parseChallenge(location.search);
 if (challenge) history.replaceState(null, '', location.pathname);
-const BASE = location.origin + location.pathname;
 const chalDaily = () => challenge?.mode === 'daily' && challenge.day === dayKey(); // an old daily run is played as a normal run
 const chalWeekly = () => challenge?.mode === 'weekly' && challenge.week === weekKey(); // so is last week's challenge
 $('chalGo').onclick = () => startRun(chalDaily() ? 'daily' : chalWeekly() ? 'weekly' : ['rush', 'blitz'].includes(challenge.mode) ? challenge.mode : 'normal', { challenge });
 $('chalNo').onclick = () => { challenge = null; audio.sfx.ui(); refreshTitle(); };
 
-// What is shared: after a run its score (and for the daily run the same world), else the record, else just the game.
-let shareData = null;
-function openShare(from) {
-  audio.init(); audio.sfx.ui();
-  const r = from === 'over' && run?.result ? run.result : null, best = save.best.score;
-  const link = r ? challengeLink(BASE, { score: r.score, mode: run.mode, day: run.day, week: run.weekly?.week }) : challengeLink(BASE, { score: best });
-  const text = r ? tr(run.mode === 'daily' ? 'shareTextDaily' : run.mode === 'rush' ? 'shareTextRush' : run.mode === 'blitz' ? 'shareTextBlitz' : run.mode === 'weekly' ? 'shareTextWeekly' : 'shareTextRun', { n: fmt(r.score), b: r.bossKills }) : best ? tr('shareTextBest', { n: fmt(best) }) : tr('shareText');
-  shareData = { from, r, link, text, card: null };
-  setScreen('share');
-  $('shareSub').textContent = r ? tr('shareSubRun', { n: fmt(r.score) }) : tr('shareSubGame');
-  $('shareLink').textContent = link;
-  const cv = $('qrCanvas'), q = qrMatrix(link), px = Math.ceil((q.size + 8) * 4);
-  cv.width = cv.height = px;
-  drawQR(cv.getContext('2d'), q, 0, 0, px);
-  show('shareNative', !!navigator.share);
-}
-// The picture is drawn when first needed.
-function card() {
-  if (!shareData.card) {
-    const r = shareData.r;
-    shareData.card = drawCard(document.createElement('canvas'), { r, best: save.best.score, link: shareData.link, tr, zoneName: r ? tr('zones.' + zoneOf(r.zone - 1).id) : '' });
-  }
-  return shareData.card;
-}
-const cardFile = () => new Promise((ok) => card().toBlob((b) => ok(new File([b], 'dopamin.png', { type: 'image/png' })), 'image/png'));
-function shared() {
-  save.stats.shares++;
-  writeSave(save);
-  checkAchievements();
-}
-$('shareNative').onclick = async () => {
-  const { text, link } = shareData;
-  try {
-    const file = await cardFile();
-    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'DOPAMIN', text: `${text} ${link}` });
-    else await navigator.share({ title: 'DOPAMIN', text, url: link });
-    shared();
-  } catch { /* closed without sharing */ }
-};
-$('shareCopy').onclick = async () => {
-  const s = `${shareData.text} ${shareData.link}`;
-  try { await navigator.clipboard.writeText(s); }
-  catch {
-    const ta = el('textarea'); ta.value = s; document.body.append(ta); ta.select();
-    try { document.execCommand('copy'); } catch {}
-    ta.remove();
-  }
-  banner(tr('copied'), 'cyan'); audio.sfx.ui(); vib(15);
-  shared();
-};
-$('shareImg').onclick = async () => {
-  const a = el('a');
-  a.href = URL.createObjectURL(await cardFile());
-  a.download = 'dopamin.png';
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  shared();
-};
-const enc = encodeURIComponent;
-const openLink = (url) => { window.open(url, '_blank', 'noopener'); shared(); };
-$('shareWa').onclick = () => openLink(`https://wa.me/?text=${enc(`${shareData.text} ${shareData.link}`)}`);
-$('shareTg').onclick = () => openLink(`https://t.me/share/url?url=${enc(shareData.link)}&text=${enc(shareData.text)}`);
-$('shareMail').onclick = () => { location.href = `mailto:?subject=${enc('DOPAMIN')}&body=${enc(`${shareData.text}\n\n${shareData.link}`)}`; shared(); };
-$('shareSms').onclick = () => { location.href = `sms:?&body=${enc(`${shareData.text} ${shareData.link}`)}`; shared(); };
-$('shareBack').onclick = () => { audio.sfx.ui(); setScreen(shareData.from === 'over' && run?.result ? 'over' : 'title'); };
-$('tShareBtn').onclick = () => openShare('title');
-$('oShareBtn').onclick = () => openShare('over');
+// ---------- the share screen (src/ui/sharing.js) ----------
 
 // ---------- buttons ----------
 // a brand-new player starts with the training
@@ -1030,13 +714,16 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (screen !== 'play' || !run) return;
-  const p = run.player;
-  const mirror = run.mods.mirror; // mutator 'mirror': left and right are swapped
-  if (e.pointerType === 'mouse') { p.tx = mirror ? run.W - e.clientX : e.clientX; p.ty = e.clientY; return; }
+  const playing = screen === 'play' && run;
+  if (e.pointerType === 'mouse') { if (playing) { const p = run.player; p.tx = run.mods.mirror ? run.W - e.clientX : e.clientX; p.ty = e.clientY; } return; }
   if (!drag || e.pointerId !== drag.id) return;
-  p.tx += (e.clientX - drag.x) * save.sens * (mirror ? -1 : 1);
-  p.ty += (e.clientY - drag.y) * save.sens;
+  // the finger is followed even while the cards or the pause screen are open: else the first move after them
+  // would count everything the finger did meanwhile and throw the figure across the field
+  if (playing) {
+    const p = run.player, mirror = run.mods.mirror; // mutator 'mirror': left and right are swapped
+    p.tx += (e.clientX - drag.x) * save.sens * (mirror ? -1 : 1);
+    p.ty += (e.clientY - drag.y) * save.sens;
+  }
   drag.x = e.clientX; drag.y = e.clientY;
 });
 const endDrag = (e) => { if (drag && e.pointerId === drag.id) drag = null; };
@@ -1190,33 +877,6 @@ function handleEvents(r) {
   r.out.length = 0;
 }
 
-// The last runs as bars (golden: better than every run before it in the list; colour by mode), with a dashed
-// line at the average of the last ten.
-function drawHistory() {
-  const h = save.history, cv = $('histCanvas'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
-  ctx.clearRect(0, 0, W, H);
-  cv.style.display = h.length ? 'block' : 'none';
-  if (!h.length) { $('histText').textContent = tr('historyEmpty'); return; }
-  const top = Math.max(1, ...h.map((x) => x.s)), n = HISTORY, bw = W / n, pad = 24;
-  let best = 0;
-  h.forEach((x, i) => {
-    const rec = x.s > best; best = Math.max(best, x.s);
-    const bh = Math.max(3, (x.s / top) * (H - pad * 2)), bx = (n - h.length + i) * bw;
-    ctx.fillStyle = rec ? '#ffd23f' : x.m === 'rush' ? '#ff3d6b' : x.m === 'blitz' ? '#ffb340' : x.m === 'daily' || x.m === 'weekly' ? '#7df9ff' : '#a06bff';
-    ctx.globalAlpha = i === h.length - 1 ? 1 : 0.75;
-    ctx.fillRect(bx + 2, H - pad - bh, bw - 4, bh);
-  });
-  ctx.globalAlpha = 1;
-  const last = h.slice(-10), avg = last.reduce((a, x) => a + x.s, 0) / last.length;
-  const ay = H - pad - (avg / top) * (H - pad * 2);
-  ctx.setLineDash([10, 8]); ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo((n - last.length) * bw, ay); ctx.lineTo(W, ay); ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillStyle = '#fff'; ctx.font = '900 22px system-ui,sans-serif'; ctx.textAlign = 'left';
-  const now = h[h.length - 1];
-  ctx.fillText(`${tr('modeIcons.' + now.m)} ${fmt(now.s)}`, 6, 20);
-  $('histText').textContent = tr('historyAvg', { n: last.length, a: fmt(Math.round(avg)), b: fmt(Math.max(...last.map((x) => x.s))) });
-}
-
 // ---------- the training ----------
 let tut = null;
 function coach() {
@@ -1289,25 +949,8 @@ function frame(now) {
   const inRun = shown === run && !!run;
   audio.music(['play', 'levelup', 'pause'].includes(screen) ? 'run' : screen === 'dying' ? 'off' : 'menu', (run?.intensity ?? 1) + (run?.boss ? 0.6 : 0), !!(inRun && (run.od > 0 || run.boss)));
   renderer.draw(shown, { time, pulse: audio.pulse(), hud: inRun && screen !== 'over' && screen !== 'dying', calm: save.calm });
-  if (screen === 'shop' && shopTab === 'style') drawPreview(dt);
+  if (screen === 'shop') shop.frame(dt, time);
   requestAnimationFrame(frame);
-}
-
-// The style preview in the shop: your figure with the chosen skin and trail flies a figure eight in a small box.
-const pvCanvas = $('stylePreview'), pvRenderer = createRenderer(pvCanvas, tr, null, { box: true });
-let pvRun = null;
-function drawPreview(dt) {
-  if (!pvRun) {
-    pvRenderer.resize();
-    pvRun = createRun({ W: pvCanvas.clientWidth || 340, H: pvCanvas.clientHeight || 120, demo: true, seed: 1 });
-    pvRun.showcase = true; pvRun.hzT = pvRun.spT = pvRun.evT = Infinity; pvRun.sparks = [];
-  }
-  const p = pvRun.player;
-  pvRun.skin = SKIN_BY_ID[tryOn.skin || save.skin] || SKINS[0]; pvRun.trailStyle = tryOn.trail || save.trail;
-  p.tx = pvRun.W / 2 + Math.sin(time * 1.6) * pvRun.W * 0.38; p.ty = pvRun.H / 2 + Math.sin(time * 3.2) * pvRun.H * 0.3;
-  step(pvRun, dt);
-  pvRun.out.length = 0;
-  pvRenderer.draw(pvRun, { time, calm: save.calm });
 }
 
 // Players from before player levels: XP for their past runs, once.
@@ -1329,8 +972,7 @@ window.__dopamin = { get run() { return run; }, get screen() { return screen; },
 // An installed app can stay open for days. When it comes back to the foreground (at most every 5 minutes) we
 // fetch the game's files fresh and compare them with what was loaded; if they differ the page reloads - at
 // once on the title screen, otherwise as soon as the player is back there (never in the middle of a run).
-const APP_FILES = ['index.html', 'styles.css', ...['audio', 'config', 'fx', 'game', 'i18n', 'main', 'qr', 'render', 'rng', 'save', 'share', 'util'].map((n) => `src/${n}.js`),
-  ...['achievements', 'bosses', 'events', 'hazards', 'meta', 'missions', 'mutators', 'perks', 'skins', 'trails', 'chest', 'zones', 'powerups', 'ranks', 'deaths', 'weekly', 'streak', 'journey', 'lexicon'].map((n) => `src/content/${n}.js`)];
+// every file of the game (src/files.js; a test checks that none is missing)
 let baseline = null, updatePending = false, lastCheck = 0;
 async function fingerprint() {
   const parts = await Promise.all(APP_FILES.map((f) => fetch(f, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''))));

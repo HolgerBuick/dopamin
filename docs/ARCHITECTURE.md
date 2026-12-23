@@ -5,7 +5,9 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 | File | What it is |
 |---|---|
 | `index.html`, `styles.css` | Page and the DOM screens (title, level-up cards, pause, game over, shop, trophies) |
-| `src/main.js` | Glue: screens, input (relative drag, double-tap/second finger = dash, mouse, keys), frame loop, game events → sound/vibration/banners, saving, daily missions and reward, shop (upgrades + skins), mutator chips, trophy + statistics screen, install button |
+| `src/main.js` | Glue: screens, input (relative drag, double-tap/second finger = dash, mouse, keys), frame loop, game events → sound/vibration/banners, saving, the title screen (daily missions and reward, mutator chips, weekly card), runs, level-ups, the over screen, the training, install button |
+| `src/ui/*.js` | Menus with their own state, each made by `createX(ui)` with what it needs from main.js (`ui`: save, tr, audio, vib, setScreen, banner, getters for run/demo/screen …): `shop.js` (upgrades, looks, try-on preview), `records.js` (trophies, codex, encounters, last runs, statistics), `journey.js` (chapters, stages, stars on the over screen), `chest.js`, `sharing.js` (share screen); `dom.js` has `$`, `el`, `show` |
+| `src/files.js` | `APP_FILES`: every file of the game, for the update check |
 | `src/game.js` | **The rules.** `createRun`, `step(run, dt)`, close calls, hits, overdrive, sparks, XP, level-up choices. Pure – no DOM |
 | `src/config.js` | `BASE` numbers of a run (changed by perks/upgrades into `run.mods`) and `TUNE` (pace) |
 | `src/content/perks.js` | Powers offered on level-up (rarity, max level, `mod`, `gain`; legendary ones have `needs`) |
@@ -83,7 +85,7 @@ ghost (`ghostAt`), and passing the target gives a banner during the run (`checkL
 
 ## Sharing and challenges
 
-The share screen (main.js `openShare`) shows a QR code of a link and offers the phone's share sheet (with the
+The share screen (`src/ui/sharing.js`) shows a QR code of a link and offers the phone's share sheet (with the
 picture from `drawCard` where files can be shared), copy, picture download, WhatsApp, Telegram, e-mail and SMS.
 After a run the link is a challenge: `?c=<score>&m=n|d&d=<day>` – no personal data. Opening it shows the
 challenge on the title screen; the run then has `run.challenge` and `recordTarget` = that score (a daily run of
@@ -92,7 +94,7 @@ today is played in the same world). The address bar is cleaned so a reload start
 ## Automatic updates
 
 `sw.js` is network-first with `cache: 'no-store'`, so every load gets the newest files. For an app that stays
-open, `main.js` fingerprints all game files (`APP_FILES`; a test checks the list is complete) when it returns to
+open, `main.js` fingerprints all game files (`APP_FILES` in src/files.js; a test checks the list is complete) when it returns to
 the foreground and reloads on the title screen if they changed - never during a run. A new file in `src/` must be
 added to `APP_FILES`.
 

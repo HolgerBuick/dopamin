@@ -1,0 +1,10 @@
+// Every file the game is made of. The automatic update check (main.js) fetches them all and compares them with
+// what was loaded; a test (tests/game.test.js) checks that no file in src/ is missing here.
+const src = (dir, names) => names.map((n) => `src/${dir}${n}.js`);
+export const APP_FILES = [
+  'index.html', 'styles.css',
+  ...src('', ['audio', 'config', 'files', 'fx', 'game', 'i18n', 'main', 'qr', 'render', 'rng', 'save', 'share', 'util']),
+  ...src('content/', ['achievements', 'bosses', 'chest', 'deaths', 'events', 'hazards', 'journey', 'lexicon', 'meta', 'missions',
+    'mutators', 'perks', 'powerups', 'ranks', 'skins', 'streak', 'trails', 'tutorial', 'weekly', 'zones']),
+  ...src('ui/', ['chest', 'dom', 'journey', 'records', 'sharing', 'shop']),
+];
