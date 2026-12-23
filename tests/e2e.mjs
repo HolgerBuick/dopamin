@@ -457,6 +457,8 @@ try {
   await page.waitForTimeout(3800);
   ok(await visible('over') && await page.evaluate(() => window.__dopamin.save.stats.revives === 1), 'then the run ends, revival counted');
   ok(await visible('oNear') && (await page.textContent('#oNear')).includes('knapp'), 'so close to the record');
+  await page.waitForTimeout(1500);
+  await shot('24b-near');
   // language switch (the page reloads in the other language)
   await page.goto(`http://localhost:${PORT}/`);
   await page.waitForTimeout(500);
