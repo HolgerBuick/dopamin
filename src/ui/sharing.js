@@ -76,8 +76,8 @@ export function createSharing(ui) {
   $('shareTg').onclick = () => openLink(`https://t.me/share/url?url=${enc(shareData.link)}&text=${enc(shareData.text)}`);
   $('shareMail').onclick = () => { location.href = `mailto:?subject=${enc('DOPAMIN')}&body=${enc(`${shareData.text}\n\n${shareData.link}`)}`; shared(); };
   $('shareSms').onclick = () => { location.href = `sms:?&body=${enc(`${shareData.text} ${shareData.link}`)}`; shared(); };
-  $('shareBack').onclick = () => { audio.sfx.ui(); setScreen(shareData.from === 'over' && ui.run?.result ? 'over' : 'title'); };
-  $('tShareBtn').onclick = () => openShare('title');
+  $('shareBack').onclick = () => { audio.sfx.ui(); setScreen(shareData.from === 'over' && ui.run?.result ? 'over' : shareData.from); };
+  $('tShareBtn').onclick = () => openShare('settings');
   $('oShareBtn').onclick = () => openShare('over');
 
   return { open: openShare };

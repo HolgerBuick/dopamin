@@ -114,16 +114,18 @@ test('lasers and rings warn first and hurt only when active', () => {
   assert.ok(!run2.over);
 });
 
-test('collecting sparks levels up and pauses for a choice; perks apply', () => {
+test('collecting sparks levels up, the power waits for a choice; perks apply', () => {
   const run = quietRun();
   run.xp = xpFor(1) - 1;
   run.sparks.push({ x: run.player.x, y: run.player.y, vx: 0, vy: 0, gold: false, life: 5, rot: 0, born: 1 });
   step(run, 1 / 60);
   assert.equal(run.level, 2);
   assert.equal(run.pendingLevels, 1);
+  run.choosing = true;
   const t = run.t;
   step(run, 1 / 60);
   assert.equal(run.t, t, 'paused while choosing');
+  run.choosing = false;
   const magnet = run.mods.magnet;
   assert.ok(pickPerk(run, 'magnet'));
   assert.ok(run.mods.magnet > magnet);
@@ -260,7 +262,8 @@ test('a boss comes, fires, can be beaten by dashing into it and pays out', async
   assert.equal(b.hp, hp - 1, 'dash hurts the boss');
   assert.equal(run.player.lives, 99, 'and not the player');
   assert.ok(Math.hypot(p.x - b.x, p.y - b.y) > b.r + p.r, 'bounced off');
-  // overdrive ramming does the rest
+  // overdrive ramming does the rest (the run goes on after the boss is down: count sparks lying and taken)
+  const got0 = run.sparksGot;
   for (let i = 0; i < 50 && run.boss; i++) {
     run.od = 3; run.hazards = [];
     p.x = p.tx = run.boss.x; p.y = p.ty = run.boss.y + 40;
@@ -269,7 +272,7 @@ test('a boss comes, fires, can be beaten by dashing into it and pays out', async
   assert.equal(run.boss, null);
   assert.equal(run.bossKills, 1);
   assert.ok(run.out.some((e) => e.type === 'bossDown'));
-  assert.ok(run.sparks.length >= 10, 'drops sparks');
+  assert.ok(run.sparks.length + run.sparksGot - got0 >= 10, 'drops sparks');
 });
 
 test('touching a boss without dash or overdrive hurts; an unbeaten boss escapes', async () => {
@@ -612,13 +615,6 @@ test('player level: XP per run, a reward for every level, level looks and chests
   // the chest never gives a look that is a level reward
   const fresh = newSave(); fresh.chest = CHEST_GOAL;
   for (let i = 0; i < 200; i++) { const r = openChest({ ...fresh, chest: CHEST_GOAL, skins: ['classic'], trails: ['glow'] }, () => i / 200); if (r.type !== 'crystals') assert.ok(!['nova', 'plasma', 'legend', 'flame', 'supernova'].includes(r.id)); }
-  // old save without a level: backlog from its runs; a save that has a level gets none
-  const mem = { data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } };
-  mem.setItem('dopamin.v2', JSON.stringify({ v: 2, runs: 10, stats: { bosses: 2 } }));
-  const old = loadSave(mem);
-  assert.equal(old.xpBacklog, 1020); assert.deepEqual(old.seen, []); assert.equal(old.plevel, 1);
-  writeSave({ ...old, xpBacklog: 0 }, mem);
-  assert.equal(loadSave(mem).xpBacklog, 0);
   for (const r of ['rookie', 'bronze', 'silver', 'gold', 'platinum', 'diamond', 'legend']) { assert.ok(en.ranks[r]); assert.ok(de.ranks[r]); }
 });
 
@@ -847,8 +843,6 @@ test('the training: step by step, nothing to lose, finished by doing what each s
   for (const s of TUTORIAL) assert.ok(en.tut[s.id] && de.tut[s.id], s.id);
   const mem = { data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } };
   assert.equal(loadSave(mem).tutorial, false, 'a new player gets the training');
-  mem.setItem('dopamin.v2', JSON.stringify({ v: 2, runs: 4 }));
-  assert.equal(loadSave(mem).tutorial, true, 'old players do not');
 });
 
 test('meteors warn, then fall; the queen lays mines and sends snakes, which go when she is beaten', async () => {
@@ -1189,13 +1183,11 @@ test('economy: crystals and XP grow slowly with huge scores, a run fills at most
   assert.equal(chestsReady({ chest: CHEST_GOAL * 2 + 1 }), 2);
 });
 
-test('economy: saves from before economy 2 keep their things, crystals and chests are cut', () => {
-  const old = { ...newSave(), crystals: 250000, chest: 90000, skins: ['classic', 'ember'] };
-  delete old.eco;
-  const s = loadSave({ getItem: () => JSON.stringify(old) });
-  assert.equal(s.crystals, 2000); assert.equal(s.chest, 600); assert.deepEqual(s.skins, ['classic', 'ember']); assert.equal(s.eco, 2);
-  const now = loadSave({ getItem: () => JSON.stringify({ ...newSave(), crystals: 5000 }) });
-  assert.equal(now.crystals, 5000, 'a save on the new economy is left alone');
+test('a save keeps only what the game knows; missing fields come from a new save', () => {
+  const s = loadSave({ getItem: () => JSON.stringify({ v: 2, crystals: 70, name: 'x', duels: [1], picks: 'now', best: { score: 9 }, skins: ['classic', 'ember'] }) });
+  assert.equal(s.crystals, 70); assert.equal(s.best.score, 9); assert.equal(s.best.combo, 0); assert.deepEqual(s.skins, ['classic', 'ember']);
+  for (const k of ['name', 'duels', 'picks']) assert.ok(!(k in s), k + ' dropped');
+  assert.deepEqual(Object.keys(s).sort(), Object.keys(newSave()).sort());
 });
 
 test('overdrive is a reward, not a state: capped adrenaline per gain, a rest afterwards', async () => {
@@ -1289,10 +1281,9 @@ test('the splitter blinks on the screen, then bursts into six shards that fly ou
   for (const s of shards) assert.ok(Math.hypot(s.x - 200, s.y - 300) > 40 && s.type === 'splitter', 'flying outwards, named after the splitter');
 });
 
-test('deferred picks: level-ups wait without stopping the run; the start power still stops it', async () => {
+test('level-ups wait without stopping the run; the start power still stops it', async () => {
   const { waitsForPick, dash } = await import('../src/game.js');
   const run = quietRun();
-  run.deferPicks = true;
   run.pendingLevels = 2;
   assert.equal(waitsForPick(run), false);
   const t0 = run.t;
@@ -1307,8 +1298,6 @@ test('deferred picks: level-ups wait without stopping the run; the start power s
   run.choosing = false;
   run.startPicks = 1;
   assert.equal(waitsForPick(run), true, 'the start power stops the run');
-  const plain = quietRun(); plain.pendingLevels = 1;
-  assert.equal(waitsForPick(plain), true, 'without deferPicks a level-up stops the run as before');
 });
 
 test('the update check knows every file of the game', async () => {
@@ -1334,7 +1323,7 @@ test('the calm start: fewer hazards and fewer aimed ones in the first seconds of
 });
 
 test('an old save with more upgrade levels than now allowed gets them paid back', () => {
-  const mem = new Map([['dopamin.v2', JSON.stringify({ ...newSave(), eco: 2, crystals: 10, meta: { shield: 2, magnet: 1 } })]]);
+  const mem = new Map([['dopamin.v2', JSON.stringify({ ...newSave(), crystals: 10, meta: { shield: 2, magnet: 1 } })]]);
   const s = loadSave({ getItem: (k) => mem.get(k) ?? null });
   assert.equal(s.meta.shield, 1);
   assert.equal(s.meta.magnet, 1);

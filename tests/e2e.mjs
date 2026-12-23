@@ -24,22 +24,19 @@ const kill = () => page.evaluate(() => {
   r.od = 0; p.inv = 0; p.shield = 0; p.lives = 1; p.dashGrace = 0; r.mods.nova = 0; r.boss = null;
   r.hazards = [{ kind: 'body', type: 'drifter', x: p.x, y: p.y, vx: 0, vy: 0, r: 20, ttl: 5 }];
 });
+const nav = (t) => page.click(`#nav [data-s="${t}"]`);
+const refresh = async () => { await nav('today'); await nav('title'); }; // the play screen is drawn again
 const pickCards = async () => { for (let i = 0; i < 6 && (await screen()) === 'levelup'; i++) { await page.waitForTimeout(400); await page.locator('.card').first().click(); } };
 
 try {
   await page.goto(`http://localhost:${PORT}/`);
   await page.waitForTimeout(600);
   ok(await visible('title'), 'title screen');
-  ok((await page.textContent('#tRankTxt')).includes('Stufe 1'), 'player level on the title');
   ok((await page.textContent('#playBtn')) === 'SPIELEN', 'German texts');
-  ok((await page.locator('#missionList li').count()) === 3, 'three daily missions');
-  ok(await visible('gift'), 'daily reward offered');
-  ok((await page.locator('#giftCal .gday').count()) === 7 && (await page.locator('#giftCal .gday.now').count()) === 1, 'week calendar with today');
-  await shot('1-title');
-  await page.click('#giftBtn');
-  ok((await crystals()) === 10 && !(await visible('gift')), 'daily reward collected');
+  ok(!(await visible('tStatus')) && !(await visible('nav')) && !(await visible('modes')) && !(await visible('tGift')), 'a new player sees only the play button');
+  await shot('1-title-new');
 
-  // a new player starts with the training: a coach card, step by step, then +50 crystals and the title
+  // a new player starts with the training: a coach card, step by step, then +50 crystals and the first real run
   await page.click('#playBtn');
   ok(await page.evaluate(() => window.__dopamin.run.mode === 'tutorial') && await visible('coach'), 'training for a new player');
   await page.waitForTimeout(200);
@@ -59,10 +56,9 @@ try {
   const c0 = await crystals();
   await page.evaluate(() => { const r = window.__dopamin.run; r.smashed += 4; });
   await page.waitForTimeout(2200);
-  ok((await screen()) === 'title' && (await crystals()) === c0 + 50, 'training done: +50 crystals, back to the title');
+  ok((await crystals()) === c0 + 50, 'training done: +50 crystals');
   ok(await page.evaluate(() => window.__dopamin.save.tutorial && window.__dopamin.save.runs === 0), 'training does not count as a run');
-  await page.click('#playBtn');
-  ok((await screen()) === 'play' && await page.evaluate(() => window.__dopamin.run.mode === 'normal'), 'run started');
+  ok((await screen()) === 'play' && await page.evaluate(() => window.__dopamin.run.mode === 'normal'), 'straight into the first real run');
   await page.evaluate(() => { window.__dopamin.run.player.lives = 99; window.__dopamin.run.mods.xp = 0; });
   for (let i = 0; i < 40; i++) { await page.mouse.move(195 + Math.cos(i / 4) * 120, 450 + Math.sin(i / 4) * 150); await page.waitForTimeout(40); }
   await page.evaluate(() => {
@@ -129,20 +125,39 @@ try {
   await kill();
   await page.waitForTimeout(3800);
   ok(await visible('over'), 'game over screen');
-  ok(await visible('oKiller') && (await page.textContent('#oKiller')).includes('Erwischt'), 'the over screen names what got you');
-  ok(await visible('oRecord'), 'first run is a record');
-  ok((await page.textContent('#oMissions')).includes('Missionen'), 'missions done shown');
-  ok((await page.textContent('#oAch')).includes('Erfolge'), 'first trophy shown on the over screen');
+  ok(await visible('oLearn') && (await page.textContent('#oLearn')).includes('Erwischt'), 'the over screen names what got you');
+  ok(await visible('oRecord') && (await page.textContent('#oTitle')).includes('REKORD'), 'first run is a record, the headline says so');
+  ok((await page.textContent('#oDone')).includes('Missionen'), 'missions done shown');
+  ok((await page.textContent('#oDone')).includes('🏆'), 'first trophy shown on the over screen');
+  ok(!(await visible('oMore')), 'the numbers are folded away');
+  await page.click('#oMoreBtn');
+  ok(await visible('oMore') && (await page.locator('#oStats dt').count()) >= 5, 'details open');
   await page.waitForSelector('#oLevel:not(.hidden)', { timeout: 8000 });
   ok((await page.textContent('#oXp')).includes('EP') && (await page.textContent('#oRank')).includes('Stufe'), 'XP and player level after the run');
   ok((await page.evaluate(() => window.__dopamin.save.pxp + window.__dopamin.save.plevel)) > 1, 'XP saved');
   await page.waitForTimeout(1500);
   await shot('6-over');
 
-  // shop: skins
+  // after the first run the hub opens: the tab bar, the journey, the gift for coming back
   await page.click('#menuBtn');
+  await page.waitForTimeout(600);
+  ok(await visible('nav') && await visible('modes') && (await page.textContent('#banner')).includes('Reise'), 'the hub opens after the first run, announced');
+  ok((await page.textContent('#tRankTxt')).includes('Stufe'), 'player level on the title');
+  ok(await visible('tGift') && await page.evaluate(() => !document.querySelector('#nav [data-s="today"] .dot').classList.contains('hidden')), 'the gift waits: a chip and a dot on today');
+  await shot('1-title');
+  await nav('today');
+  ok((await page.locator('#missionList li').count()) === 3, 'three daily missions');
+  ok((await page.locator('#giftCal .gday').count()) === 7 && (await page.locator('#giftCal .gday.now').count()) === 1, 'week calendar with today');
+  await shot('1b-today');
+  const cg = await crystals();
+  await page.click('#giftBtn');
+  ok((await crystals()) === cg + 10 && !(await visible('giftBtn')) && (await page.textContent('#giftText')).includes('abgeholt'), 'daily reward collected');
+  await nav('title');
+  ok(!(await visible('tGift')), 'the gift chip is gone');
+
+  // shop: skins
   await page.evaluate(() => { window.__dopamin.save.crystals = 2000; });
-  await page.click('#shopBtn');
+  await nav('shop');
   await page.click('#tabStyle');
   ok(await page.locator('#stylePreview').isVisible(), 'style tab shows the live preview');
   await page.locator('#metaList .mrow').nth(6).locator('.t').click(); // the ice skin's row, not its button
@@ -171,14 +186,16 @@ try {
   ok((await page.textContent('#banner')).includes('AUFSTIEG 1'), 'ascent celebrated');
   await shot('7b-ascent');
   await page.evaluate((m) => { window.__dopamin.save.meta = JSON.parse(m); window.__dopamin.save.prestige = 0; }, metaBefore);
-  await page.click('#shopBack');
+  await nav('title');
 
   // the daily run and the blitz open after two runs, with an announcement
-  ok(!(await visible('dailyBtn')) && !(await visible('blitzBtn')), 'daily run and blitz wait for the second run');
+  ok(!(await visible('blitzBtn')), 'the blitz waits for the second run');
   await page.evaluate(() => { window.__dopamin.save.runs = 2; });
-  await page.click('#shopBtn'); await page.click('#shopBack');
+  await refresh();
   await page.waitForTimeout(600);
-  ok(await visible('dailyBtn') && (await page.textContent('#banner')).includes('Tagesrunde'), 'daily run and blitz open, announced');
+  ok(await visible('blitzBtn') && (await page.textContent('#banner')).includes('Tagesrunde'), 'daily run and blitz open, announced');
+  await nav('today');
+  ok(await visible('dailyCard'), 'the daily run on the today tab');
   await page.click('#dailyBtn');
   ok((await page.evaluate(() => window.__dopamin.run.mode)) === 'daily', 'daily run');
   ok((await page.evaluate(() => window.__dopamin.run.skin.id)) === 'rainbow', 'run uses the skin');
@@ -189,6 +206,7 @@ try {
   await page.click('#pauseBtn');
   await page.click('#quitBtn');
   ok((await screen()) === 'title', 'back to the menu');
+  await nav('today');
   const mBefore = await page.evaluate(() => window.__dopamin.save.missions.list.map((m) => m.id).join());
   const mList = await page.evaluate(() => JSON.stringify(window.__dopamin.save.missions.list));
   const swaps = await page.locator('#missionList .swap').count();
@@ -197,8 +215,11 @@ try {
   ok((await page.evaluate(() => window.__dopamin.save.missions.list.map((m) => m.id).join())) !== mBefore && (await page.locator('#missionList .swap').count()) === 0, 'one swap a day');
   // back to today's missions: a random new one could be done at once later and its banner would hide others
   await page.evaluate((l) => { window.__dopamin.save.missions.list = JSON.parse(l); }, mList);
+  await nav('title');
   ok(!(await visible('muts')), 'mutators locked at first');
-  await page.click('#achBtn');
+  ok(await page.evaluate(() => !document.querySelector('#nav [data-s="ach"] .dot').classList.contains('hidden')), 'new trophies: a dot on the tab');
+  await nav('ach');
+  ok(await page.evaluate(() => document.querySelector('#nav [data-s="ach"] .dot').classList.contains('hidden')), 'seen: the dot is gone');
   ok(await visible('ach'), 'trophy screen');
   ok((await page.locator('#achList .arow.done').count()) >= 2, 'first run and a skin unlocked');
   ok((await page.locator('#statList dt').count()) >= 10, 'statistics listed');
@@ -215,14 +236,18 @@ try {
   ok((await page.textContent('#lexDesc')).includes(':'), 'an encounter has a tip');
   await page.locator('#lexGrid').scrollIntoViewIfNeeded();
   await shot('9c-encounters');
-  await page.click('#achBack');
+  await nav('title');
 
-  // calm effects toggle, and mutators after a few runs
+  // calm effects in the settings, and mutators after a few runs
+  await page.click('#setBtn');
+  ok(await visible('settings') && !(await visible('nav')), 'settings');
+  await shot('1c-settings');
   await page.click('#calmBtn');
-  ok(await page.evaluate(() => window.__dopamin.save.calm), 'calm effects on');
+  ok(await page.evaluate(() => window.__dopamin.save.calm) && (await page.textContent('#calmBtn')).includes('an'), 'calm effects on');
+  await page.click('#calmBtn');
+  await page.click('#setBack');
   await page.evaluate(() => { window.__dopamin.save.runs = 5; });
-  await page.click('#calmBtn');
-  ok(!(await visible('howto')), 'how-to hidden after a few runs');
+  await refresh();
   ok(await visible('muts') && !(await visible('mutBox')), 'mutators unlocked, folded away');
   await page.click('#mutToggle');
   ok((await page.locator('#mutChips button').count()) === 11, 'eleven mutator chips');
@@ -253,7 +278,7 @@ try {
   // the chest
   await page.click('#menuBtn');
   await page.evaluate(() => { window.__dopamin.save.chest = 610; }); // two full chests
-  await page.click('#calmBtn'); await page.click('#calmBtn'); // refreshes the title
+  await refresh();
   ok(await visible('tChestBtn') && (await page.textContent('#tChestBtn')).includes('2'), 'two full chests offered on the title screen');
   await page.locator('#tChestBtn').click({ force: true }); // it throbs, so it never stands still
   ok(await visible('chest'), 'chest screen');
@@ -274,15 +299,15 @@ try {
 
   // trails in the shop
   await page.evaluate(() => { window.__dopamin.save.crystals = 2000; window.__dopamin.save.trails = ['glow']; window.__dopamin.save.trail = 'glow'; });
-  await page.click('#shopBtn');
+  await nav('shop');
   await page.click('#tabStyle');
   ok((await page.locator('#metaList h3').count()) === 3, 'skins, trails and death sections (again)');
   await page.locator('#metaList .mrow').nth(13).locator('button').click();
   ok((await page.evaluate(() => window.__dopamin.save.trail)) === 'comet', 'trail bought and chosen');
   await shot('13-trails');
-  await page.click('#shopBack');
 
   // daily run twice: the second time the first one is a ghost to beat
+  await nav('today');
   await page.click('#dailyBtn');
   await page.evaluate(() => { window.__dopamin.run.player.lives = 99; window.__dopamin.run.score = 50; });
   await page.waitForTimeout(2500);
@@ -359,11 +384,12 @@ try {
   ok(await page.evaluate(() => window.__dopamin.run.recordHit), 'challenge beaten during the run');
   await kill();
   await page.waitForTimeout(3800);
-  ok((await page.textContent('#oChal')).includes('geschafft'), 'challenge result on the over screen');
+  ok((await page.textContent('#oStory')).includes('geschafft'), 'challenge result on the over screen');
   await page.click('#menuBtn');
   ok(!(await visible('challenge')), 'beaten challenge gone');
 
   // weekly challenge: same mutators and world for everybody, a reward once, the score curve after the run
+  await nav('today');
   ok(await visible('weekly') && (await page.locator('#wMuts .chip').count()) === 2, 'weekly challenge on the title');
   await shot('21-weekly');
   const wk = await page.evaluate(async () => (await import('/src/content/weekly.js')).weeklyChallenge((await import('/src/content/weekly.js')).weekKey()));
@@ -380,23 +406,26 @@ try {
   await page.waitForTimeout(500);
   await shot('22-death-confetti');
   await page.waitForTimeout(3400);
-  ok((await page.textContent('#oChal')).includes('Wochen-Challenge geschafft'), 'weekly done on the over screen');
+  ok((await page.textContent('#oStory')).includes('Wochen-Challenge geschafft'), 'weekly done on the over screen');
   ok(await page.evaluate((p) => { const s = window.__dopamin.save; return s.weekly.done && s.stats.weeklies === 1 && s.chest >= p.chest + 300 && s.ach.includes('weekly1'); }, pre2), 'weekly reward and trophy');
   ok(await visible('oCurveBox'), 'score curve after the run');
+  await page.click('#oMoreBtn');
   await page.waitForTimeout(1200);
   await shot('23-weekly-over');
   await page.click('#oShareBtn');
   ok((await page.textContent('#shareLink')).includes('m=w&w=' + wk.week), 'weekly challenge link');
   await page.click('#shareBack');
   await page.click('#menuBtn');
+  await nav('today');
   ok((await page.textContent('#wGoal')).includes('geschafft'), 'weekly card says done');
+  await nav('title');
 
   // boss rush: locked below its level, then a boss at once, the prism's sweeping beams, a free power after a boss
   await page.evaluate(() => { window.__dopamin.save.plevel = 1; });
   await page.click('#rushBtn');
   ok((await screen()) === 'title' && (await page.textContent('#banner')).includes('🔒'), 'boss rush locked at first');
   await page.evaluate(() => { window.__dopamin.save.plevel = 3; });
-  await page.click('#shopBtn'); await page.click('#shopBack'); // the title is drawn again
+  await refresh();
   ok(!(await page.textContent('#tRush')).includes('🔒'), 'boss rush open at level 3');
   await shot('19-title-rush');
   await page.click('#rushBtn');
@@ -489,9 +518,9 @@ try {
   await kill();
   await page.waitForTimeout(3800);
   ok(await visible('over') && await page.evaluate(() => window.__dopamin.save.stats.revives === 1), 'then the run ends, revival counted');
-  ok(await visible('oNear') && (await page.textContent('#oNear')).includes('knapp'), 'so close to the record');
-  ok(await visible('oHigh') && (await page.textContent('#oHigh')).includes('Combo 77'), 'a personal best is named');
-  ok(await visible('oTip') && (await page.textContent('#oTip')).includes('💡'), 'short runs in a row: a tip');
+  ok((await page.textContent('#oStory')).includes('knapp'), 'so close to the record');
+  ok((await page.textContent('#oStory')).includes('Combo 77') && (await page.textContent('#oTitle')).includes('STARKE'), 'a personal best is named, the headline too');
+  ok((await page.textContent('#oLearn')).includes('💡'), 'short runs in a row: a tip');
   await page.waitForTimeout(1500);
   await shot('24b-near');
   // language switch (the page reloads in the other language)
@@ -525,8 +554,7 @@ try {
   await page.goBack();
   await page.waitForTimeout(300);
   ok((await screen()) === 'title', 'back closes the shop');
-  // when powers are chosen: per ⚡ button (opens itself at a new zone), at once, or automatically
-  ok((await page.textContent('#picksBtn')).includes('Knopf'), 'powers: per button by default');
+  // a waiting power: the ⚡ button, the next zone opens the cards, "later" goes back to the run
   await page.click('#playBtn');
   await page.waitForTimeout(300);
   if ((await screen()) === 'levelup') ok(!(await visible('laterBtn')), 'the start power cannot wait');
@@ -556,18 +584,7 @@ try {
   ok((await screen()) === 'levelup', 'and ⚡ opens the cards again');
   await pickCards();
   await page.click('#pauseBtn'); await page.click('#quitBtn');
-  await page.click('#picksBtn'); await page.click('#picksBtn');
-  ok((await page.textContent('#picksBtn')).includes('automatisch'), 'powers: automatic');
-  await page.click('#playBtn');
-  await page.waitForTimeout(300);
-  await pickCards();
-  const n0 = await page.evaluate(() => Object.values(window.__dopamin.run.perks).reduce((a, b) => a + b, 0));
-  await give();
-  await page.waitForTimeout(300);
-  ok((await screen()) === 'play' && (await page.evaluate(() => Object.values(window.__dopamin.run.perks).reduce((a, b) => a + b, 0))) === n0 + 1, 'a power is taken by itself');
-  await page.click('#pauseBtn'); await page.click('#quitBtn');
-  await page.click('#picksBtn');
-  ok((await page.textContent('#picksBtn')).includes('Knopf'), 'and round to the button');
+  await page.click('#setBtn');
   ok((await page.textContent('#sensBtn')).includes('normal'), 'control button');
   await page.click('#sensBtn');
   ok((await page.textContent('#sensBtn')).includes('schnell') && (await page.evaluate(() => window.__dopamin.save.sens)) === 1.8, 'control faster');
@@ -576,7 +593,8 @@ try {
   ok((await page.textContent('#langBtn')).includes('English'), 'language button');
   await page.click('#langBtn');
   await page.waitForTimeout(800);
-  ok((await page.textContent('#playBtn')) === 'PLAY' && (await page.textContent('#langBtn')).includes('Deutsch'), 'switched to English');
+  await page.click('#setBtn');
+  ok((await page.textContent('#playBtn')) === 'PLAY' && (await page.textContent('#langBtn')).includes('Language'), 'switched to English');
   await page.click('#langBtn');
   await page.waitForTimeout(800);
   ok((await page.textContent('#playBtn')) === 'SPIELEN', 'and back to German');

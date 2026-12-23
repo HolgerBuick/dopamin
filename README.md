@@ -9,14 +9,17 @@ new player has time to learn. Close calls slow time and fill your adrenaline; wh
 and you smash whatever you touch (after it the bar rests for a moment). Every few minutes a **boss** arrives – dash or overdrive into it before it
 escapes. Level up during the run and pick one of three powers – the run does not stop for it: a ⚡ button waits until
 you tap it, and the choice opens by itself at a natural break (a new zone, a boss beaten); the button lights up when nothing
-dangerous is near, and in the first few runs the choice opens there by itself. In the settings the
-choice can also come at once or be made automatically.
+dangerous is near, and in the first few runs the choice opens there by itself.
+
+Between runs a tab bar leads to **play**, **today** (gift calendar, missions, daily run, weekly challenge), the
+**shop** and the **trophies**; settings are behind ⚙️. A new player sees only the play button: the training leads
+straight into the first run, then the rest opens step by step (docs/UX.md).
 
 Between runs: crystals buy permanent upgrades and skins (with every upgrade at the top, the **ascent** starts
 them again for +10 % crystals and XP for ever); three **daily missions** (one can be swapped each day) and a **daily reward** calendar
 (day 7: a chest; one missed day does not break the streak) bring you back; late upgrades give a free **start power** or a **phoenix** revival; the **daily run** is the same world for everybody each day. Take two matching powers
-and a **legendary** one appears. The daily run and the blitz open after two runs; after three, **mutators** (folded away on the title
-screen) make runs harder for more crystals, and 38
+and a **legendary** one appears. The daily run and the blitz open after two runs; after three, **mutators** (folded away under the play
+button) make runs harder for more crystals, and 38
 **trophies** with a statistics screen track everything you have done. During a run you see whether you are ahead
 of your record (▲/▼); in the daily run your best try of the day races along as a ghost. Earned crystals fill a
 **chest** with crystals, skins or trails inside. Every 45 seconds the run enters a new **zone** (new colours, a new
@@ -50,12 +53,12 @@ The trophy screen shows **your last runs** as a chart with the average of the la
 New players start with a short **training** (move, sparks, close calls, dash, overdrive) that can be replayed or
 skipped; the language (German/English) can be switched in the game.
 
-**Share** it from the title or after a run: QR code, the phone's share sheet, WhatsApp, Telegram, e-mail, SMS or a
+**Share** it from the settings or after a run: QR code, the phone's share sheet, WhatsApp, Telegram, e-mail, SMS or a
 picture of your result. A shared result is a **challenge link** – your friend sees your score and tries to beat it
 (for the daily run in the very same world).
 
 - Play: GitHub Pages serves the `main` branch as it is – no build step, no server.
-- Install: Android/Chrome shows "📲 App installieren" on the title screen; iPhone: Share → Add to Home Screen.
+- Install: Android/Chrome shows "📲 App installieren" in the settings; iPhone: Share → Add to Home Screen.
   The phone's back button pauses a run and closes screens; in the background the app is silent.
 - Locally: `npm start` → http://localhost:3000
 - Tests: `npm test` · `npm run test:e2e` (phone-sized browser, needs Playwright)

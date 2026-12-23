@@ -23,7 +23,8 @@ to the record on the over screen, the menus as modules in src/ui/, a shield and 
 that do not cut each other off, modes that open step by step, the play test (docs/PLAYTEST.md), the ascent (prestige: upgrades start again,
 +10 % crystals and XP for ever), quiet moments for waiting powers, the over screen leading with the best of a run
 (personal bests, getting better, missions nearly done), tips when stuck, a forgiving streak, a chest with fair luck,
-"held on" after a stretch without a shield.
+"held on" after a stretch without a shield, the hub with a tab bar (play, today, shop, trophies) and settings behind
+⚙️, a first launch with only the play button, the over screen as a story with folded details (docs/UX.md).
 
 - **More bounty kinds:** one that hides behind hazards.
 

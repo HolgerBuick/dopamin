@@ -7,7 +7,9 @@ commit messages and docs are English.
 
 The owner decided: **no server and no multiplayer.** Don't add online features unless they ask.
 
-Start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (code map + "how to add …" recipes).
+Start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (code map + "how to add …" recipes) and
+[docs/UX.md](docs/UX.md) (the flow of the screens and the player psychology behind it – read before adding a
+screen, button, reward or pop-up).
 
 ## Commands
 
@@ -28,7 +30,8 @@ within a minute or two. Run `npm test` (and the e2e test for gameplay or UI chan
 
 - The repo is public: no personal data, no secrets.
 - **Saves must keep working.** Progress is in localStorage (`src/save.js`). New fields go into `newSave()`;
-  `loadSave()` fills them in for old saves. Change `v`/the key only with a conversion.
+  `loadSave()` keeps only the fields `newSave()` has and fills in missing ones. Removing a field drops it from
+  saves; renaming or changing its meaning needs a conversion. Change `v`/the key only with a conversion.
 - `src/game.js` stays pure (no DOM, no audio): it reports what happened via `run.out` events; `main.js` turns them
   into sound, vibration and banners. This keeps the rules testable in node with a seeded RNG.
 - Content is data: perks, upgrades, hazards, events, bosses, missions and skins are tables in `src/content/`.

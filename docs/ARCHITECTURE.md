@@ -1,12 +1,14 @@
 # Architecture
 
+The flow of the screens and the reasons behind it are in [UX.md](UX.md).
+
 Plain ES modules in the browser, no build step, no dependencies, no server.
 
 | File | What it is |
 |---|---|
 | `index.html`, `styles.css` | Page and the DOM screens (title, level-up cards, pause, game over, shop, trophies) |
-| `src/main.js` | Glue: screens, input (relative drag, double-tap/second finger = dash, mouse, keys), frame loop, game events → sound/vibration/banners, saving, the title screen (daily missions and reward, mutator chips, weekly card), runs, level-ups, the over screen, the training, install button |
-| `src/ui/*.js` | Menus with their own state, each made by `createX(ui)` with what it needs from main.js (`ui`: save, tr, audio, vib, setScreen, banner, getters for run/demo/screen …): `shop.js` (upgrades, looks, try-on preview), `records.js` (trophies, codex, encounters, last runs, statistics), `journey.js` (chapters, stages, stars on the over screen), `chest.js`, `sharing.js` (share screen); `dom.js` has `$`, `el`, `show` |
+| `src/main.js` | Glue: screens, input (relative drag, double-tap/second finger = dash, mouse, keys), frame loop, game events → sound/vibration/banners, runs (start, power cards, missions done, live record), the training, the update check |
+| `src/ui/*.js` | Screens with their own state, each made by `createX(ui)` with what it needs from main.js (`ui`: save, tr, audio, vib, setScreen, banner, getters for run/demo/screen …): `home.js` (the hub: play screen, today tab, settings, tab bar and its dots, the unlock steps, the gift, missions, weekly challenge, challenge links, install), `over.js` (`settle(run)` writes a run into the save, `show()` the over screen with its story), `shop.js` (upgrades, looks, try-on preview), `records.js` (trophies, codex, encounters, last runs, statistics), `journey.js` (chapters, stages, stars on the over screen), `chest.js`, `sharing.js` (share screen); `dom.js` has `$`, `el`, `show` |
 | `src/files.js` | `APP_FILES`: every file of the game, for the update check |
 | `tools/playtest.js` | Play test with a human-like bot (reaction time, misses): run length, hits and their warning, banners, rewards – see docs/PLAYTEST.md |
 | `src/game.js` | **The rules.** `createRun`, `step(run, dt)`, close calls, hits, overdrive, sparks, XP, level-up choices. Pure – no DOM |
@@ -50,9 +52,9 @@ player with real `dt`. Hazards report a *gap* to the player each frame: below 0 
 the hazard as *close*; when a close hazard leaves (or ends) without hitting, it's a close call. Everything that
 happens is pushed to `run.out` (`spark`, `near`, `od`, `levelup`, `death` …) for `main.js` to react to.
 
-A level-up adds to `run.pendingLevels`. The run stands still for the choice only when `waitsForPick(run)`: with
-`run.deferPicks` (set from the setting `save.picks`) it goes on, and `pickTime()` in main.js shows the ⚡ button,
-opens the cards at a natural break, or picks by itself. game.js keeps `run.quiet` (seconds with nothing dangerous
+A level-up adds to `run.pendingLevels`. The run stands still for the choice only when `waitsForPick(run)` (the
+cards are open, or a start power / boss rush reward waits); otherwise it goes on, and `pickTime()` in main.js shows
+the ⚡ button and opens the cards at a natural break. game.js keeps `run.quiet` (seconds with nothing dangerous
 near the player); in a quiet moment the ⚡ button lights up, and in a player's first runs the cards open there. The start power and boss rush rewards always stop the run.
 Cards that may wait have a "later" button (and the back button) that returns to the run. `slowMo(dur, k)` in
 main.js runs the world at speed k for a moment and eases back to normal (frame loop): after every return to the
@@ -111,7 +113,7 @@ taken, `rollChoices` offers it as the first card until it is taken. Their effect
 
 `createRun({ mutators })` applies each mutator's `mod` after the upgrades; the score multiplier and
 `crystalsFor` include the bonus. The daily run never uses mutators, and they unlock after `UNLOCK_RUNS` runs.
-At the end of a run main.js adds the run's numbers to `save.stats` and calls `unlockAchievements(save)` (also
+At the end of a run `over.settle()` adds the run's numbers to `save.stats` and calls `unlockAchievements(save)` (also
 after the daily reward and buying a skin). "Calm effects" (`save.calm`) tones down shake and flashes in render.js.
 
 ## How to add …
@@ -141,7 +143,7 @@ after the daily reward and buying a skin). "Calm effects" (`save.calm`) tones do
   chest never gives it) and an entry in `LEVEL_ITEMS` (ranks.js).
 - **a game mode:** `createRun({ mode })` in game.js decides the rules (see `'blitz'`: `run.limit` ends the run with
   `timeUp`; `'rush'`: `bossT`, `nextBossIn`,
-  `bossPerks`); main.js gives it a button, its record in `save.best` and a letter in challenge links (share.js).
+  `bossPerks`); home.js gives it a button, main.js its record target, over.js its record in `save.best` and a letter in challenge links (share.js).
 - **a journey stage:** a row in a chapter's `stages` in journey.js (`S(metric, [3 targets], options)`; options: `only`,
   `mutators`, `perks` given at the start, `t0`, `bossAt`/`bossEvery`, `events: false`,
   `limit` seconds, `bountyEvery`); check the targets with

@@ -69,3 +69,12 @@ How a session feels matters as much as the numbers. What the game does about it:
 - **Fair luck** – the chest brings a look at the latest after four chests of plain crystals (`PITY`).
 - **Autonomy** – power cards never open unasked after the first five runs; "later" closes them; the ⚡ button only
   asks for attention in a quiet moment.
+
+### The hub and the over screen (December 2026)
+
+A crowded title screen (about 20 buttons and cards, twice the screen's height, the daily gift above "play") and an
+over screen of about 20 lines made the important things hard to see. The game now has a hub with a tab bar (play,
+today, shop, trophies), settings behind ⚙️, a first launch with only the play button and a training that leads
+straight into the first run; the over screen shows a story of at most two lines and folds the numbers away. Both
+fit a 390×800 screen without scrolling. The setting for how powers are chosen is gone: one behaviour for
+everybody. The reasons are in docs/UX.md.
