@@ -54,7 +54,7 @@ const sz = () => renderer.size();
 let screen = 'title', run = null, demo = createRun({ ...sz(), demo: true });
 let dying = 0, choices = [], warnAt = 0, time = 0, mode = 'normal';
 const keys = { x: 0, y: 0 };
-let slowIn = 0; // seconds of the soft start after a pause (resume)
+let slow = { t: 0, dur: 1, k: 1 }; // a moment of slow motion (slowMo): seconds left, its length, the speed at its start
 let pickTxt = ''; // the ⚡ button's text as shown (pickTime)
 let bannerT, backArmed = false; // the banner's timer; our own history entry for the back button (armBack)
 
@@ -277,6 +277,7 @@ function banner(txt, tone = '') {
 let stage = null; // the journey stage being played (content/journey.js)
 function startRun(m = 'normal', { challenge: ch = null, stage: st = null } = {}) {
   if (m === 'journey') stage = st || stage;
+  slow.t = 0;
   audio.init();
   audio.sfx.ui();
   mode = m;
@@ -319,10 +320,11 @@ function togglePause() {
   if (screen === 'play') { setScreen('pause'); audio.sfx.ui(); }
   else if (screen === 'pause') { resume(); audio.sfx.ui(); }
 }
-// Back into the run after a pause or the power cards: the world starts slow and speeds up within a moment, so the
-// finger can find its place again before anything is close.
-const SLOW_IN = 0.8;
-function resume() { setScreen('play'); slowIn = SLOW_IN; }
+// Slow motion for a moment: the world runs at speed k and speeds up to normal within dur seconds. Used after a
+// pause or the power cards (the finger finds its place again before anything is close), and for big moments
+// (a boss beaten, a hit taken, a second life) so they can be seen and felt.
+function slowMo(dur, k) { slow = { t: dur, dur, k }; }
+function resume() { setScreen('play'); slowMo(0.8, 0.25); }
 
 // ---------- level-up ----------
 function openLevelUp() {
@@ -414,6 +416,8 @@ function startDying() {
   const r = run.result, rush = run.mode === 'rush', blitz = run.mode === 'blitz', journey = run.mode === 'journey';
   const prev = rush ? save.best.rush : blitz ? save.best.blitz : save.best.score;
   r.record = !journey && r.score > prev;
+  // "so close": at least three quarters of the record (not in the journey, whose stages have their own goals)
+  r.nearBy = !journey && !r.record && prev > 0 && r.score >= prev * 0.75 ? Math.ceil(prev - r.score) : 0;
   // journey: stars and their crystals (they are not part of the score record)
   if (journey) r.stage = recordStage(save, run.stage, r.stars);
   // the boss rush has its own record (score and bosses); it does not count as the normal record
@@ -484,6 +488,7 @@ function showOver() {
   setScreen('over');
   const r = run.result;
   show('oRecord', false);
+  show('oNear', false);
   $('oCrystals').textContent = '';
   $('oWhy').textContent = '';
   show('oLevel', false);
@@ -528,6 +533,7 @@ function showOver() {
   const finish = () => {
     if (screen !== 'over' || run?.result !== r) return; // already gone on to the next run
     const fx = run.fx;
+    if (r.nearBy) { $('oNear').textContent = tr('nearRecord', { n: fmt(r.nearBy) }); show('oNear', true); audio.sfx.comboLost(); vib(30); }
     if (r.record) {
       show('oRecord', true);
       audio.sfx.record();
@@ -835,7 +841,7 @@ function handleEvents(r) {
       case 'smash': audio.sfx.smash(); vib(12); break;
       case 'shield': audio.sfx.shield(); vib([30, 30, 30]); break;
       case 'shieldUp': audio.sfx.shieldUp(); break;
-      case 'hit': audio.sfx.hit(); vib(150); break;
+      case 'hit': audio.sfx.hit(); vib(150); slowMo(0.35, 0.35); break;
       case 'od': audio.sfx.od(); vib([40, 30, 40, 30, 120]); banner(tr('overdrive'), 'gold'); break;
       case 'odEnd': audio.sfx.odEnd(); break;
       case 'levelup': audio.sfx.levelUp(); vib(40); break;
@@ -855,12 +861,12 @@ function handleEvents(r) {
       case 'bossBlink': audio.sfx.blink(); vib(30); break;
       case 'split': audio.sfx.split(); break;
       case 'dashRefund': audio.sfx.refund(); break;
-      case 'bossDown': run.breakNow = save.picks === 'calm'; audio.sfx.bossDown(); vib([60, 40, 60, 40, 60, 40, 250]); banner(tr('bossDown'), 'gold'); break;
+      case 'bossDown': run.breakNow = save.picks === 'calm'; slowMo(1, 0.15); audio.sfx.bossDown(); vib([60, 40, 60, 40, 60, 40, 250]); banner(tr('bossDown'), 'gold'); break;
       case 'bossGone': audio.sfx.comboLost(); banner(tr(run.mode === 'rush' ? 'bossGoneRush' : 'bossGone'), run.mode === 'rush' ? 'red' : ''); break;
       case 'bossPerk': audio.sfx.levelUp(); break;
       case 'star': audio.sfx.pick(e.n === 3 ? 'legendary' : 'epic'); vib([20, 30, 20, 30, 60]); banner(e.n < 3 ? `${starStr(e.n)} · ${goalText(run.stage, e.n)}` : starStr(3), 'gold'); break;
       case 'win': audio.sfx.record(); vib([40, 40, 40, 40, 160]); setTimeout(() => banner(tr('stageWon'), 'gold'), 500); break;
-      case 'revive': audio.sfx.bossDown(); vib([60, 40, 60, 40, 200]); banner(tr('revive'), 'gold'); break;
+      case 'revive': slowMo(0.9, 0.25); audio.sfx.bossDown(); vib([60, 40, 60, 40, 200]); banner(tr('revive'), 'gold'); break;
       case 'mission': missionDone(e.mission); break;
       case 'overtime': audio.sfx.timeUp(); vib([80, 60, 80, 60, 200]); banner(tr('overtime'), 'red'); break;
       case 'zone': run.breakNow = save.picks === 'calm'; audio.sfx.zone(); vib([50, 40, 50, 40, 150]); banner(tr('zoneIn', { n: e.zone + 1, name: tr('zones.' + e.id) }), 'cyan'); break;
@@ -920,8 +926,8 @@ function frame(now) {
   let shown = demo;
   if (screen === 'play') {
     const n = dt > 0.02 ? 2 : 1; // two smaller steps on slow frames, so fast things don't skip through the player
-    const k = slowIn > 0 ? 0.25 + 0.75 * (1 - slowIn / SLOW_IN) ** 2 : 1; // the soft start after a pause
-    slowIn = Math.max(0, slowIn - dt);
+    const k = slow.t > 0 ? slow.k + (1 - slow.k) * (1 - slow.t / slow.dur) ** 2 : 1; // slowMo
+    slow.t = Math.max(0, slow.t - dt);
     for (let i = 0; i < n; i++) step(run, (dt * k) / n);
     if (tut) tutorialFrame(dt);
     else { meetHazards(dt); meetFade(); }

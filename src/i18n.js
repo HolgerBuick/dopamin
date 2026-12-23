@@ -157,7 +157,7 @@ export const en = {
   },
   paused: 'Paused', resume: 'Resume', menu: 'Menu',
   gameOver: 'GAME OVER', time: 'Time', level: 'Level', maxCombo: 'Best combo', nearMisses: 'Close calls', smashed: 'Smashed',
-  newRecord: 'NEW RECORD!', again: 'AGAIN!', owned: 'Level {n}/{m}', maxed: 'MAX',
+  newRecord: 'NEW RECORD!', nearRecord: 'So close! Only {n} short of your record.', again: 'AGAIN!', owned: 'Level {n}/{m}', maxed: 'MAX',
   perks: {
     magnet: ['Magnet', 'Sparks fly to you from further away'],
     value: ['Brilliance', 'Sparks are worth 25% more'],
@@ -362,7 +362,7 @@ export const de = {
   },
   paused: 'Pause', resume: 'Weiter', menu: 'Menü',
   gameOver: 'GAME OVER', time: 'Zeit', level: 'Level', maxCombo: 'Beste Combo', nearMisses: 'Knappe Ausweicher', smashed: 'Zerschmettert',
-  newRecord: 'NEUER REKORD!', again: 'NOCHMAL!', owned: 'Stufe {n}/{m}', maxed: 'MAX',
+  newRecord: 'NEUER REKORD!', nearRecord: 'So knapp! Nur {n} bis zum Rekord.', again: 'NOCHMAL!', owned: 'Stufe {n}/{m}', maxed: 'MAX',
   perks: {
     magnet: ['Magnet', 'Funken fliegen dir von weiter weg zu'],
     value: ['Glanz', 'Funken sind 25 % mehr wert'],

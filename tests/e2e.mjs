@@ -451,9 +451,12 @@ try {
   ok((await screen()) === 'play' && (await page.textContent('#banner')).includes('PHÖNIX'), 'phoenix rises');
   await shot('24-phoenix');
   await page.waitForTimeout(2800);
+  // a run just short of the record says how close it was
+  await page.evaluate(() => { window.__dopamin.run.score = 4000; window.__dopamin.save.best.score = 4600; });
   await kill();
   await page.waitForTimeout(3800);
   ok(await visible('over') && await page.evaluate(() => window.__dopamin.save.stats.revives === 1), 'then the run ends, revival counted');
+  ok(await visible('oNear') && (await page.textContent('#oNear')).includes('knapp'), 'so close to the record');
   // language switch (the page reloads in the other language)
   await page.goto(`http://localhost:${PORT}/`);
   await page.waitForTimeout(500);

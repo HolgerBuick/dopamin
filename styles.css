@@ -291,3 +291,5 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 #over:has(#nextBtn:not(.hidden)) #againBtn { position: static; box-shadow: none; }
 /* "later" on the power cards: quieter than the cards themselves */
 #laterBtn { background: transparent; border-color: #ffffff33; font-size: 15px; color: #ffffffcc; }
+/* "so close": a run that came near the record */
+.nearrec { color: var(--gold); font-weight: 800; font-size: 16px; margin-top: -2px; animation: pop 0.4s; }
