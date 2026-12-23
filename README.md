@@ -11,7 +11,8 @@ escapes. Level up during the run and pick one of three powers – the run does n
 you tap it, and the choice opens by itself at a natural break (a new zone, a boss beaten). In the settings the
 choice can also come at once or be made automatically.
 
-Between runs: crystals buy permanent upgrades and skins; three **daily missions** (one can be swapped each day) and a **daily reward** calendar
+Between runs: crystals buy permanent upgrades and skins (with every upgrade at the top, the **ascent** starts
+them again for +10 % crystals and XP for ever); three **daily missions** (one can be swapped each day) and a **daily reward** calendar
 (day 7: a chest) bring you back; late upgrades give a free **start power** or a **phoenix** revival; the **daily run** is the same world for everybody each day. Take two matching powers
 and a **legendary** one appears. The daily run and the blitz open after two runs; after three, **mutators** (folded away on the title
 screen) make runs harder for more crystals, and 38

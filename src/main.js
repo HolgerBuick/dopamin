@@ -12,7 +12,7 @@ import { createChest } from './ui/chest.js';
 import { createSharing } from './ui/sharing.js';
 import { createAudio } from './audio.js';
 import { loadSave, writeSave, HISTORY } from './save.js';
-import { META, metaCost } from './content/meta.js';
+import { META, metaCost, canAscend, ASCENT_BONUS } from './content/meta.js';
 import { PERK_BY_ID } from './content/perks.js';
 import { LEX_BY_ID, lexOf, NO_HINT } from './content/lexicon.js';
 import { dailyMissions, swapMission } from './content/missions.js';
@@ -151,8 +151,14 @@ function nextGoal() {
 }
 
 function refreshTitle() {
-  const goal = save.runs > 0 ? nextGoal() : null;
-  show('tGoal', !!goal);
+  // every upgrade at the top: the ascent is the next big thing (before looks)
+  const ascent = canAscend(save), goal = !ascent && save.runs > 0 ? nextGoal() : null;
+  show('tGoal', !!goal || ascent);
+  if (ascent) {
+    $('tGoal').textContent = tr('goalAscend');
+    $('tGoal').classList.add('ready');
+    $('tGoal').onclick = () => { audio.init(); audio.sfx.ui(); shop.tab('up'); setScreen('shop'); };
+  }
   if (goal) {
     const ready = save.crystals >= goal.cost;
     $('tGoal').textContent = ready ? tr('goalBuy', { name: goal.name }) : tr('goalSave', { n: fmt(goal.cost - save.crystals), name: goal.name });
@@ -185,7 +191,7 @@ function refreshTitle() {
   show('howto', save.runs < 3);
   $('tAch').textContent = `${save.ach.length}/${ACHIEVEMENTS.length}`;
   const rk = rankOf(save.plevel);
-  $('tRankTxt').textContent = `${rk.icon} ${tr('ranks.' + rk.id)} · ${tr('plevel', { n: save.plevel })}`;
+  $('tRankTxt').textContent = `${rk.icon} ${tr('ranks.' + rk.id)} · ${tr('plevel', { n: save.plevel })}${save.prestige ? ' · ' + tr('ascents', { n: save.prestige }) : ''}`;
   $('tRankBar').style.width = `${(save.pxp / levelXp(save.plevel)) * 100}%`;
   renderMutators();
   announceUnlocks();
@@ -323,7 +329,7 @@ function startRun(m = 'normal', { challenge: ch = null, stage: st = null } = {})
   const wk = m === 'weekly' ? weeklyChallenge(weekKey()) : null, sg = m === 'journey' ? stage : null;
   const mutators = wk ? wk.mutators : sg ? sg.mutators || [] : m !== 'normal' || save.runs < UNLOCK_RUNS ? [] : save.mutators;
   const seed = m === 'daily' ? daySeed(day) : wk ? wk.seed : sg ? sg.seed : (Date.now() ^ (Math.random() * 1e9)) >>> 0;
-  run = createRun({ ...sz(), mode: m, meta: save.meta, missions, mutators, seed, stage: sg });
+  run = createRun({ ...sz(), mode: m, meta: save.meta, missions, mutators, seed, stage: sg, prestige: save.prestige });
   run.weekly = wk;
   run.death = save.death;
   run.mode = m;
@@ -497,7 +503,7 @@ function startDying() {
   st.bounties += r.bounties || 0;
   save.best.zone = Math.max(save.best.zone, r.zone);
   save.best.overtime = Math.max(save.best.overtime, r.overtime || 0);
-  r.xp = runXp(r);
+  r.xp = Math.round(runXp(r) * (1 + ASCENT_BONUS * save.prestige)); // every ascent: more XP
   r.lv = addXp(save, r.xp);
   r.newAch = unlockAchievements(save);
   writeSave(save);
@@ -597,6 +603,7 @@ function crystalWhy(r) {
   if (!w) return '';
   const parts = [['score', w.score], ['time', w.time], ['level', w.level], ['boss', w.boss]].filter(([, v]) => v > 0).map(([k, v]) => `${tr('why.' + k)} ${v}`);
   if (r.bonus) parts.push(`${tr('why.bonus')} +${Math.round(r.bonus * 100)} %`);
+  if (r.prestige) parts.push(`${tr('why.ascent')} +${Math.round(r.prestige * ASCENT_BONUS * 100)} %`);
   return parts.join(' · ');
 }
 

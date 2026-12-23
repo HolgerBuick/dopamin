@@ -7,7 +7,7 @@ import { EVENTS } from './content/events.js';
 import { BOSSES, PATTERNS } from './content/bosses.js';
 import { MISSION_BY_ID } from './content/missions.js';
 import { MUTATOR_BY_ID, mutatorBonus } from './content/mutators.js';
-import { META } from './content/meta.js';
+import { META, ASCENT_BONUS } from './content/meta.js';
 import { zoneOf } from './content/zones.js';
 import { DEATH_BY_ID } from './content/deaths.js';
 import { lexOf } from './content/lexicon.js';
@@ -42,7 +42,7 @@ export const crystalParts = (run) => ({
 });
 export const crystalsFor = (run) => {
   const c = crystalParts(run);
-  return Math.round((c.score + c.time + c.level + c.boss) * (1 + mutatorBonus(run.mutators)));
+  return Math.round((c.score + c.time + c.level + c.boss) * (1 + mutatorBonus(run.mutators)) * (1 + ASCENT_BONUS * (run.prestige || 0)));
 };
 
 const emit = (run, type, data = {}) => run.out.push({ type, ...data });
@@ -58,12 +58,13 @@ export const waitsForPick = (run) => run.pendingLevels > 0 && (run.choosing || !
 // after another, a free power after each one, no zones or events; a boss that escapes hurts), 'weekly', 'tutorial'
 // 'blitz' (60 s score attack: more sparks and power-ups, a zone every 20 s, bounties; it ends when the time is up)
 // or 'journey' with `stage` (content/journey.js: a goal with three stars; reaching the third ends the run as won).
-export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo = false, missions = [], mutators = [], mode = 'normal', stage = null } = {}) {
+// prestige: how often the player ascended (content/meta.js ascend): more crystals per run
+export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo = false, missions = [], mutators = [], mode = 'normal', stage = null, prestige = 0 } = {}) {
   const run = {
     W, H, demo, meta, rng: makeRng(seed), t: 0,
     score: 0, combo: 0, comboT: 0, maxCombo: 0, lastMs: 0, near: 0, smashed: 0, sparksGot: 0,
     goldGot: 0, bounties: 0, odCount: 0, dashNear: 0, bossKills: 0, bossN: 0, boss: null, bossT: TUNE.bossFirst,
-    missions: missions.map((m) => ({ ...m, done: false })), mutators: mutators.filter((id) => MUTATOR_BY_ID[id]), legendTaken: 0,
+    prestige, missions: missions.map((m) => ({ ...m, done: false })), mutators: mutators.filter((id) => MUTATOR_BY_ID[id]), legendTaken: 0,
     pace: [0], paceT: TUNE.paceStep, track: [], trackT: 0,
     zone: 0, zoneT: TUNE.zoneEvery, zoneStart: -10, pickups: [], powT: TUNE.powerFirst, buffs: {}, powerGot: 0,
     xp: 0, level: 1, xpNext: xpFor(1), pendingLevels: 0, rerolls: meta.reroll || 0,
@@ -696,7 +697,7 @@ function makeResult(run) {
   return {
     score: run.score, time: run.t - (run.t0 || 0), level: run.level, maxCombo: run.maxCombo, near: run.near, smashed: run.smashed, bossKills: run.bossKills,
     sparks: run.sparksGot, gold: run.goldGot, dashNear: run.dashNear, od: run.odCount, legend: run.legendTaken,
-    mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), crystals: crystalsFor(run), why: crystalParts(run), overtime: Math.ceil(run.overtime), mode: run.mode, revived: run.revived,
+    mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), prestige: run.prestige, crystals: crystalsFor(run), why: crystalParts(run), overtime: Math.ceil(run.overtime), mode: run.mode, revived: run.revived,
     pace: [...run.pace, Math.round(run.score)], track: run.track, zone: run.zone + 1, powerups: run.powerGot,
     stars: run.stars || 0, won: !!run.won, bounties: run.bounties, timeUp: !!run.timeUp,
     killer: run.won || run.timeUp ? null : run.lastHit || null,

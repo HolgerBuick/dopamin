@@ -1340,3 +1340,20 @@ test('an old save with more upgrade levels than now allowed gets them paid back'
   assert.equal(s.meta.magnet, 1);
   assert.equal(s.crystals, 10 + metaCost('shield', 1));
 });
+
+test('the ascent: only with every upgrade at the top; upgrades start again, runs pay more crystals', async () => {
+  const { META, canAscend, ascend, ASCENT_BONUS } = await import('../src/content/meta.js');
+  const { crystalsFor } = await import('../src/game.js');
+  const s = newSave();
+  assert.equal(canAscend(s), false);
+  assert.equal(ascend(s), false);
+  for (const u of META) s.meta[u.id] = u.max;
+  s.crystals = 77;
+  assert.ok(ascend(s));
+  assert.deepEqual(s.meta, {});
+  assert.equal(s.prestige, 1);
+  assert.equal(s.crystals, 77, 'crystals are kept');
+  const a = createRun({ seed: 2 }), b = createRun({ seed: 2, prestige: 2 });
+  a.score = b.score = 50000; a.t = b.t = 120;
+  assert.equal(crystalsFor(b), Math.round(crystalsFor(a) * (1 + 2 * ASCENT_BONUS)));
+});

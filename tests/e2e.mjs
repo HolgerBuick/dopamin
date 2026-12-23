@@ -152,6 +152,18 @@ try {
   ok((await page.locator('#metaList h3').count()) === 3, 'skins, trails and death sections');
   await page.click('#tabUp');
   ok((await page.locator('#metaList .mrow').count()) >= 7, 'upgrades tab');
+  // the ascent: locked until every upgrade is at the top, then two taps
+  ok(await page.locator('#metaList .mrow.ascent button').isDisabled(), 'ascent locked at first');
+  const metaBefore = await page.evaluate(() => JSON.stringify(window.__dopamin.save.meta));
+  await page.evaluate(async () => { const { META } = await import('./src/content/meta.js'); for (const u of META) window.__dopamin.save.meta[u.id] = u.max; });
+  await page.click('#tabUp');
+  await page.locator('#metaList .mrow.ascent button').click();
+  ok((await page.textContent('#metaList .mrow.ascent button')).includes('Sicher'), 'ascent asks first');
+  await page.locator('#metaList .mrow.ascent button').click();
+  ok(await page.evaluate(() => window.__dopamin.save.prestige === 1 && Object.keys(window.__dopamin.save.meta).length === 0), 'ascended: upgrades start again');
+  ok((await page.textContent('#banner')).includes('AUFSTIEG 1'), 'ascent celebrated');
+  await shot('7b-ascent');
+  await page.evaluate((m) => { window.__dopamin.save.meta = JSON.parse(m); window.__dopamin.save.prestige = 0; }, metaBefore);
   await page.click('#shopBack');
 
   // the daily run and the blitz open after two runs, with an announcement

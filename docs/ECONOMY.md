@@ -46,6 +46,13 @@ from the weekly challenge and from finished chapters. Several full chests open o
 Pace: someone playing ten runs a day gets about 800 crystals a day and can buy everything in about a month
 (sooner with trophies and stars).
 
+## The ascent (prestige)
+
+When every upgrade is at the top, the shop offers the **ascent** (`ascend` in content/meta.js): all upgrades are
+given up and must be bought again (about 11 800 💎 – the crystals have a use again), and every ascent adds 10 %
+to the crystals and XP of every run, for ever (`ASCENT_BONUS`, applied in `crystalsFor` and in main.js for XP).
+Crystals, looks, stars, trophies and records are kept. The title shows the number of ascents next to the level.
+
 ## Player level
 
 `runXp` (ranks.js): `20 × log2(1 + score / 2000) + seconds + close calls + 40 × bosses + 25 × zones`:

@@ -50,6 +50,7 @@ export const ACHIEVEMENTS = [
   { id: 'stars30', icon: '⭐', stat: totalStars, goal: 30, reward: 120 },
   { id: 'starsAll', icon: '🌠', stat: totalStars, goal: MAX_STARS, reward: 600 },
   { id: 'codex', icon: '📖', stat: (s) => NORMAL_PERKS.filter((id) => s.seen.includes(id)).length, goal: NORMAL_PERKS.length, reward: 150 },
+  { id: 'ascend1', icon: '🌟', stat: (s) => s.prestige || 0, goal: 1, reward: 300 },
 ];
 
 // Unlocks what is reached and not yet unlocked; pays the rewards. Returns the new ones.

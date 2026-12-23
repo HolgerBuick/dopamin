@@ -35,3 +35,15 @@ export function buyMeta(save, id) {
   save.meta[id] = l + 1;
   return true;
 }
+
+// The ascent (prestige): once every upgrade is bought to the top, the player can give them all up for good:
+// upgrades start again from nothing (and the crystals have a use again), and every ascent adds ASCENT_BONUS to the
+// crystals and XP of every run, for ever. Looks, stars, trophies and records are kept.
+export const ASCENT_BONUS = 0.1;
+export const canAscend = (save) => META.every((u) => (save.meta[u.id] || 0) >= u.max);
+export function ascend(save) {
+  if (!canAscend(save)) return false;
+  save.meta = {};
+  save.prestige = (save.prestige || 0) + 1;
+  return true;
+}

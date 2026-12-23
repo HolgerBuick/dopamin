@@ -300,3 +300,5 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 /* something just unlocked on the title screen */
 .fresh { animation: fresh 0.9s ease-in-out 4; }
 @keyframes fresh { 50% { box-shadow: 0 0 0 3px var(--gold), 0 0 26px var(--gold); } }
+/* the ascent row at the end of the upgrades */
+.mrow.ascent { border: 1px solid #ffd23f66; background: linear-gradient(135deg, #2a1d05, #1a0f2e); }

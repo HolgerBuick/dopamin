@@ -20,12 +20,12 @@ encounter cards that keep out of the player's way,
 level-ups that do not stop the run (⚡ button, natural breaks, or automatic), "later" on the power cards, a soft
 start after every pause, cards by number keys, the gold rush mutator, slow motion for big moments, "so close"
 to the record on the over screen, the menus as modules in src/ui/, a shield and a calm start in every run, banners
-that do not cut each other off, modes that open step by step, the play test (docs/PLAYTEST.md).
+that do not cut each other off, modes that open step by step, the play test (docs/PLAYTEST.md), the ascent (prestige: upgrades start again,
++10 % crystals and XP for ever).
 
 - **More bounty kinds:** one that hides behind hazards.
 
 - **More bosses** with new patterns; a weekly boss rush with the same order for everybody.
 - **More legendary perks** (the codex already shows which pairs unlock what).
-- **Prestige** after level 40: start again at level 1 with a permanent badge.
 - **Ghost of your best run** to race against (the rules are deterministic with the seed).
 - **Haptic patterns** tuned per event.

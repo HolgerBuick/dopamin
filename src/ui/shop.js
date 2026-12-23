@@ -3,7 +3,8 @@
 import { createRun, step } from '../game.js';
 import { createRenderer } from '../render.js';
 import { writeSave } from '../save.js';
-import { META, metaCost, canBuyMeta, buyMeta } from '../content/meta.js';
+import { META, metaCost, canBuyMeta, buyMeta, canAscend, ascend, ASCENT_BONUS } from '../content/meta.js';
+import { burst } from '../fx.js';
 import { SKINS, SKIN_BY_ID } from '../content/skins.js';
 import { TRAILS } from '../content/trails.js';
 import { DEATHS } from '../content/deaths.js';
@@ -45,6 +46,7 @@ export function createShop(ui) {
           maxed ? tr('maxed') : `${fmt(metaCost(u.id, l))} 💎`,
           { disabled: maxed || !canBuyMeta(save, u.id), onClick: () => { if (buyMeta(save, u.id)) bought(); } }));
       }
+      ascentRow(list);
       return;
     }
     list.append(el('h3', null, tr('skinsHead')));
@@ -109,6 +111,30 @@ export function createShop(ui) {
       }));
     }
   }
+  // The ascent (content/meta.js): always shown as the far goal; a second tap within 3 s confirms it.
+  let ascentArmed = 0;
+  function ascentRow(list) {
+    const n = save.prestige || 0, p = Math.round(ASCENT_BONUS * 100), ready = canAscend(save), armed = performance.now() < ascentArmed;
+    const lines = [tr('ascentDesc', { p }), ready ? '' : tr('ascentLocked'), n ? tr('ascentNow', { n, p: p * n }) : ''].filter(Boolean);
+    const row = shopRow(el('div', 'icon', '🌟'), tr('ascentTitle'), lines, tr(armed ? 'ascentSure' : 'ascentBtn'), {
+      disabled: !ready, on: armed,
+      onClick: () => {
+        if (performance.now() >= ascentArmed) { ascentArmed = performance.now() + 3000; audio.sfx.ui(); vib(20); renderShop(); return; }
+        ascentArmed = 0;
+        if (!ascend(save)) return;
+        writeSave(save);
+        audio.sfx.record(); vib([60, 40, 60, 40, 60, 40, 250]);
+        ui.banner(tr('ascended', { n: save.prestige }), 'gold');
+        const { W, H } = sz();
+        for (const c of ['255,210,63', '255,61,139', '125,249,255']) burst(ui.demo.fx, W / 2, H * 0.4, c, 50, 460, 4);
+        ui.checkAchievements();
+        renderShop();
+      },
+    });
+    row.classList.add('ascent');
+    list.append(row);
+  }
+
   $('tabUp').onclick = () => { shopTab = 'up'; audio.sfx.ui(); renderShop(); };
   $('tabStyle').onclick = () => { shopTab = 'style'; audio.sfx.ui(); renderShop(); };
 
