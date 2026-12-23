@@ -14,7 +14,7 @@ choice can also come at once or be made automatically.
 
 Between runs: crystals buy permanent upgrades and skins (with every upgrade at the top, the **ascent** starts
 them again for +10 % crystals and XP for ever); three **daily missions** (one can be swapped each day) and a **daily reward** calendar
-(day 7: a chest) bring you back; late upgrades give a free **start power** or a **phoenix** revival; the **daily run** is the same world for everybody each day. Take two matching powers
+(day 7: a chest; one missed day does not break the streak) bring you back; late upgrades give a free **start power** or a **phoenix** revival; the **daily run** is the same world for everybody each day. Take two matching powers
 and a **legendary** one appears. The daily run and the blitz open after two runs; after three, **mutators** (folded away on the title
 screen) make runs harder for more crystals, and 38
 **trophies** with a statistics screen track everything you have done. During a run you see whether you are ahead
@@ -43,7 +43,8 @@ the same world for everybody and a score to reach – pays a full chest. Besides
 in the shop – tap a look to try it on before buying) you can choose
 how your core bursts at the end (**final burst**: shatter, confetti, black hole …), and after each run a **score
 curve** shows where you were ahead of or behind your record. A run that ends just short of the record says how little
-was missing. Big moments (a boss beaten, a hit, a second life) play out in a short slow motion.
+was missing; the over screen leads with the best of a run (a personal best, getting better, a mission nearly
+done), and a few very short runs in a row bring a tip. Big moments (a boss beaten, a hit, a second life) play out in a short slow motion.
 
 The trophy screen shows **your last runs** as a chart with the average of the last ten.
 New players start with a short **training** (move, sparks, close calls, dash, overdrive) that can be replayed or

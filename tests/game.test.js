@@ -1374,3 +1374,23 @@ test('a quiet moment: nothing dangerous near the player (the power cards may ope
   tick(run, 0.2);
   assert.equal(run.quiet, 0, 'nor an overdrive');
 });
+
+test('the daily streak forgives one missed day, not two', async () => {
+  const { streakAfter } = await import('../src/content/streak.js');
+  assert.deepEqual(streakAfter({ last: '2026-12-22', n: 4 }, '2026-12-23'), { n: 5, kept: false });
+  assert.deepEqual(streakAfter({ last: '2026-12-21', n: 4 }, '2026-12-23'), { n: 5, kept: true });
+  assert.deepEqual(streakAfter({ last: '2026-12-20', n: 4 }, '2026-12-23'), { n: 1, kept: false });
+  assert.deepEqual(streakAfter({ last: '', n: 0 }, '2026-12-23'), { n: 1, kept: false });
+  assert.deepEqual(streakAfter({ last: '2026-02-28', n: 2 }, '2026-03-02'), { n: 3, kept: true });
+});
+
+test('the chest: after four chests of crystals the fifth has a look for sure', async () => {
+  const { openChest, CHEST_GOAL } = await import('../src/content/chest.js');
+  const s = newSave();
+  s.chest = CHEST_GOAL * 5;
+  const kinds = [];
+  for (let i = 0; i < 5; i++) kinds.push(openChest(s, () => 0.5).type); // 0.5: never a look by chance
+  assert.deepEqual(kinds.slice(0, 4), ['crystals', 'crystals', 'crystals', 'crystals']);
+  assert.notEqual(kinds[4], 'crystals');
+  assert.equal(s.chestDry, 0);
+});

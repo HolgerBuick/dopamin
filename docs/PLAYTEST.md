@@ -50,3 +50,22 @@ level-ups would have stayed unused unless the player found the button. Now game.
 nothing dangerous within 120 px, no boss, no overdrive). A quiet moment of 0.6 s comes a median 1.9 s after a
 level-up (90 %: 12 s). In the first five runs the cards open there by themselves (at most every 8 s); after that the
 ⚡ button only lights up and throbs then – it stays calm otherwise – so the run is never interrupted unasked.
+
+## Player emotions (December 2026)
+
+How a session feels matters as much as the numbers. What the game does about it:
+
+- **Peak-end rule** – a run is remembered by its best moment and its end. The over screen leads with the best
+  thing: "RECORD RUN!" or "STRONG RUN!" as the headline, a personal best (combo, time, level, zone, bosses; not in
+  the first three runs), "getting better" when the last five runs of a mode beat the five before by 15 % (at most
+  every fifth run), "so close" near the record. Slow motion and a hit-stop make the big moments of a run land.
+- **Frustration** – three very short runs in a row (under 25 s) bring a tip on the over screen, one of six in
+  turn, besides "what got you". The calm start and the first shield give new players time to learn.
+- **Tension and relief** – on the last life without a shield the screen beats like a heart; when the shield comes
+  back, "HELD ON!" closes the stretch.
+- **Open goals** – a daily mission that was at least half done in the run shows "nearly (13/15)" on the over screen.
+- **No guilt, no fear of missing out** – one missed day keeps the daily streak ("your streak waited"); someone
+  back after longer is welcomed ("good to see you again") instead of being shown what was lost.
+- **Fair luck** – the chest brings a look at the latest after four chests of plain crystals (`PITY`).
+- **Autonomy** – power cards never open unasked after the first five runs; "later" closes them; the ⚡ button only
+  asks for attention in a quiet moment.

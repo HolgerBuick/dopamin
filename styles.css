@@ -304,3 +304,7 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 .mrow.ascent { border: 1px solid #ffd23f66; background: linear-gradient(135deg, #2a1d05, #1a0f2e); }
 /* a quiet moment: nothing dangerous near, a good time to choose the waiting power */
 #pickBtn.now { background: linear-gradient(135deg, #ffd23f, #ff9d00); color: #2a1300; box-shadow: 0 0 22px #ffb300; animation: throb 0.9s ease-in-out infinite; }
+/* the over screen: a personal best or getting better (gold), a tip when stuck */
+.ohigh { color: var(--gold); font-weight: 800; font-size: 15px; white-space: pre-line; animation: pop 0.4s; }
+.otip { max-width: 360px; font-size: 14px; color: var(--ink); background: rgba(125, 249, 255, 0.08); border: 1px solid rgba(125, 249, 255, 0.35); border-radius: 14px; padding: 10px 12px; }
+.omissions { white-space: pre-line; }

@@ -8,6 +8,7 @@ import { DEATHS } from './deaths.js';
 // also come from player levels, the 7th gift day, the weekly challenge and finished chapters.
 export const CHEST_GOAL = 300;
 export const RUN_CHEST_MAX = CHEST_GOAL;
+export const PITY = 4; // chests in a row without a look, after which the next one has one
 export const chestsReady = (save) => Math.floor(save.chest / CHEST_GOAL);
 
 // rng() gives 0..1 (Math.random in the game, a fixed one in tests). Changes the save; returns the reward.
@@ -21,13 +22,17 @@ export function openChest(save, rng = Math.random) {
     ...DEATHS.filter((d) => d.cost != null && !save.deaths.includes(d.id)).map((d) => ({ type: 'death', id: d.id }))];
   const r = rng();
   let reward;
-  if (r < 0.22 && looks.length) {
+  // a long run of plain crystals feels like bad luck: the fifth chest without a look brings one for sure
+  const due = (save.chestDry || 0) >= PITY;
+  if ((r < 0.22 || due) && looks.length) {
+    save.chestDry = 0;
     reward = looks[Math.floor(rng() * looks.length)];
     save[reward.type + 's'].push(reward.id);
   } else {
     const n = r > 0.93 ? 400 : 40 + Math.round(rng() * 12) * 10; // 40…160, or the jackpot
     reward = { type: 'crystals', n, jackpot: n === 400 };
     save.crystals += n;
+    save.chestDry = (save.chestDry || 0) + 1;
   }
   return reward;
 }

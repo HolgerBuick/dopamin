@@ -7,7 +7,7 @@ const KEY = 'dopamin.v2';
 export const HISTORY = 30; // runs kept in save.history
 export const newSave = () => ({
   // unlockSeen: the highest step of the mode unlocks announced (main.js UNLOCKS); prestige: ascents (content/meta.js)
-  v: 2, crystals: 0, meta: {}, runs: 0, unlockSeen: 0, prestige: 0,
+  v: 2, crystals: 0, meta: {}, runs: 0, unlockSeen: 0, prestige: 0, trendAt: 0, // trendAt: run when 'getting better' was last said
   best: { score: 0, combo: 0, time: 0, level: 0, bosses: 0, pace: [], zone: 0, rush: 0, rushBosses: 0, blitz: 0, overtime: 0 }, // pace: score every 2 s of the record run; rush: boss rush record
   sound: true, music: true, vibrate: true,
   daily: { day: '', best: 0, ghost: null },   // ghost: { track, pace } of today's best daily run

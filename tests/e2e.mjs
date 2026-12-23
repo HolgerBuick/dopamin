@@ -479,11 +479,19 @@ try {
   await shot('24-phoenix');
   await page.waitForTimeout(2800);
   // a run just short of the record says how close it was
-  await page.evaluate(() => { window.__dopamin.run.score = 4000; window.__dopamin.save.best.score = 4600; });
+  await page.evaluate(() => {
+    const d = window.__dopamin, s = d.save;
+    d.run.score = 4000; s.best.score = 4600;
+    // a best combo, and two very short runs before this one (a tip then)
+    d.run.maxCombo = 77; s.best.combo = 20; s.runs = Math.max(s.runs, 3);
+    s.history.push({ s: 100, m: 'normal', t: 5, d: '' }, { s: 100, m: 'normal', t: 6, d: '' });
+  });
   await kill();
   await page.waitForTimeout(3800);
   ok(await visible('over') && await page.evaluate(() => window.__dopamin.save.stats.revives === 1), 'then the run ends, revival counted');
   ok(await visible('oNear') && (await page.textContent('#oNear')).includes('knapp'), 'so close to the record');
+  ok(await visible('oHigh') && (await page.textContent('#oHigh')).includes('Combo 77'), 'a personal best is named');
+  ok(await visible('oTip') && (await page.textContent('#oTip')).includes('💡'), 'short runs in a row: a tip');
   await page.waitForTimeout(1500);
   await shot('24b-near');
   // language switch (the page reloads in the other language)

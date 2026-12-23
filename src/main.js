@@ -15,7 +15,7 @@ import { loadSave, writeSave, HISTORY } from './save.js';
 import { META, metaCost, canAscend, ASCENT_BONUS } from './content/meta.js';
 import { PERK_BY_ID } from './content/perks.js';
 import { LEX_BY_ID, lexOf, NO_HINT } from './content/lexicon.js';
-import { dailyMissions, swapMission } from './content/missions.js';
+import { dailyMissions, swapMission, MISSION_BY_ID } from './content/missions.js';
 import { SKINS, SKIN_BY_ID } from './content/skins.js';
 import { MUTATORS, UNLOCK_RUNS, mutatorBonus } from './content/mutators.js';
 import { ACHIEVEMENTS, unlockAchievements } from './content/achievements.js';
@@ -31,7 +31,7 @@ import { TUNE } from './config.js';
 import { makeTr } from './i18n.js';
 import { fmt, fmtTime, dayKey, daySeed, prevDay } from './util.js';
 import { burst, text as fxText } from './fx.js';
-import { STREAK, streakDay, giftFor } from './content/streak.js';
+import { STREAK, streakDay, giftFor, streakAfter } from './content/streak.js';
 import { MAX_STARS, totalStars, nextStage, recordStage } from './content/journey.js';
 import { TUTORIAL, createTutorial, tutorialStep, tutorialProgress } from './content/tutorial.js';
 
@@ -80,7 +80,7 @@ function todaysMissions() {
 // 10 crystals on day 1, 20 on day 2 … up to 70 from day 7 on; a missed day starts again at 1.
 
 function giftReady() { return save.streak.last !== dayKey(); }
-function nextStreak() { return save.streak.last === prevDay(dayKey()) ? save.streak.n + 1 : 1; }
+const nextStreak = () => streakAfter(save.streak, dayKey()).n;
 $('giftBtn').onclick = () => {
   if (!giftReady()) return;
   audio.init();
@@ -201,7 +201,9 @@ function refreshTitle() {
   show('gift', giftReady());
   if (giftReady()) {
     const n = nextStreak();
-    $('giftText').textContent = tr('gift', { n });
+    // a streak kept over a missed day says so; someone back after a longer time is welcomed, not reminded of a loss
+    const st = streakAfter(save.streak, dayKey());
+    $('giftText').textContent = tr(st.kept ? 'giftKept' : n === 1 && save.streak.last ? 'giftBack' : 'gift', { n });
     const g = giftFor(n);
     $('giftBtn').textContent = tr(g.chest ? 'giftClaimChest' : 'giftClaim', { c: g.c });
     // the week as a calendar: collected days, today, the days to come (day 7: the chest)
@@ -470,6 +472,7 @@ function startDying() {
   r.record = !journey && r.score > prev;
   // "so close": at least three quarters of the record (not in the journey, whose stages have their own goals)
   r.nearBy = !journey && !r.record && prev > 0 && r.score >= prev * 0.75 ? Math.ceil(prev - r.score) : 0;
+  r.highs = personalBests(r, run.mode);
   // journey: stars and their crystals (they are not part of the score record)
   if (journey) r.stage = recordStage(save, run.stage, r.stars);
   // the boss rush has its own record (score and bosses); it does not count as the normal record
@@ -494,6 +497,8 @@ function startDying() {
     }
   }
   save.history = [...save.history, { s: Math.round(r.score), m: run.mode, t: Math.round(r.time), d: run.day }].slice(-HISTORY);
+  r.trend = trendUp(run.mode);
+  r.tip = struggling(run.mode) ? TIP_KEYS[save.runs % TIP_KEYS.length] : null;
   r.chestFrom = save.chest;
   save.chest += Math.min(r.crystals, RUN_CHEST_MAX);
   save.runs++;
@@ -521,6 +526,38 @@ function startDying() {
   dying = 1.3;
 }
 
+// How a run ends is what is remembered of it (the peak-end rule), so even a weak run should end on something won.
+// personalBests: what this run did better than ever before (looked at before save.best takes it in) – not in the
+// first runs, where everything would be a best, and only for what the mode makes comparable.
+function personalBests(r, mode) {
+  if (save.runs < 3 || mode === 'journey' || mode === 'tutorial') return [];
+  const b = save.best, long = !['rush', 'blitz'].includes(mode), out = [];
+  if (r.maxCombo > b.combo && b.combo > 0) out.push(['combo', r.maxCombo]);
+  if (long && r.time > b.time && b.time > 0) out.push(['time', fmtTime(r.time)]);
+  if (long && r.level > b.level && b.level > 0) out.push(['level', r.level]);
+  if (long && r.zone > b.zone && b.zone > 0) out.push(['zone', r.zone]);
+  if (r.bossKills > b.bosses && b.bosses > 0) out.push(['bosses', r.bossKills]);
+  return out;
+}
+// Getting better is the strongest reason to play on: the last five runs of this mode against the five before them
+// (said at most every fifth run, so it stays news).
+function trendUp(mode) {
+  const h = save.history.filter((x) => x.m === mode);
+  if (h.length < 10 || save.runs - (save.trendAt || 0) < 5) return 0;
+  const avg = (a) => a.reduce((s, x) => s + x.s, 0) / a.length, now = avg(h.slice(-5)), before = avg(h.slice(-10, -5));
+  const up = before > 0 ? Math.round((now / before - 1) * 100) : 0;
+  if (up < 15) return 0;
+  save.trendAt = save.runs;
+  return up;
+}
+// Several very short runs in a row: the player is stuck, which turns into frustration. A tip then (one at a time,
+// in turn) gives a way out instead of only another loss.
+const TIP_KEYS = ['dash', 'near', 'od', 'still', 'shield', 'powers'];
+function struggling(mode) {
+  const h = save.history.filter((x) => x.m === mode).slice(-3);
+  return mode !== 'blitz' && h.length === 3 && h.every((x) => x.t < 25);
+}
+
 // A mission done during the run: the reward is paid at once (if it is still today's mission).
 function missionDone(m) {
   const list = todaysMissions(), mine = list[m.index];
@@ -541,6 +578,12 @@ function showOver() {
   const r = run.result;
   show('oRecord', false);
   show('oNear', false);
+  // what this run did better than ever, getting better, or a tip when stuck
+  const highs = [...r.highs.map(([k, v]) => `${tr('bests.' + k)} ${v}`)];
+  show('oHigh', highs.length > 0 || !!r.trend);
+  $('oHigh').textContent = [highs.length ? `🏅 ${tr('bestNew')}: ${highs.join(' · ')}` : '', r.trend ? tr('trendUp', { n: r.trend }) : ''].filter(Boolean).join('\n');
+  show('oTip', !!r.tip);
+  if (r.tip) $('oTip').textContent = `💡 ${tr('tips.' + r.tip)}`;
   $('oCrystals').textContent = '';
   $('oWhy').textContent = '';
   show('oLevel', false);
@@ -568,8 +611,13 @@ function showOver() {
   if (run.weekly && !ch) $('oChal').textContent = r.weeklyWon ? tr('weeklyWon', { c: WEEKLY_REWARD }) : save.weekly.done ? '' : tr('weeklyMiss', { n: fmt(run.weekly.target - r.score) });
   drawCurve(r);
   journey.showStage(r);
+  // the headline says the best thing about the run, not only that it is over
+  if (!run.stage && !r.timeUp && (r.record || r.highs.length)) { $('oTitle').textContent = tr(r.record ? 'titleRecord' : 'titleStrong'); $('oTitle').classList.add('won'); }
   $('oAch').textContent = r.newAch.length ? `🏆 ${tr('achDone')}: ${r.newAch.map((a) => tr('ach.' + a.id + '.0')).join(', ')} (+${r.newAch.reduce((x, a) => x + a.reward, 0)} 💎)` : '';
-  $('oMissions').textContent = done.length ? `✅ ${tr('missionsRun')}: ${done.length} (+${done.reduce((a, m) => a + m.reward, 0)} 💎)` : '';
+  // a mission done, or one that nearly was (an open goal stays on the mind and brings the player back)
+  const close = run.missions.filter((m) => !m.done).map((m) => ({ m, n: MISSION_BY_ID[m.id].stat(run) })).filter((x) => x.n >= x.m.target * 0.5).sort((a, b) => b.n / b.m.target - a.n / a.m.target)[0];
+  $('oMissions').textContent = [done.length ? `✅ ${tr('missionsRun')}: ${done.length} (+${done.reduce((a, m) => a + m.reward, 0)} 💎)` : '',
+    close ? `🎯 ${tr('missionClose', { n: fmt(Math.floor(close.n)), m: fmt(close.m.target) })} ${tr('missions.' + close.m.id, { n: fmt(close.m.target) })}` : ''].filter(Boolean).join('\n');
   // Count the score up with ticking sounds, then the record fanfare, then the crystals.
   const t0 = performance.now(), D = 1300;
   let ticks = 0;
@@ -585,6 +633,7 @@ function showOver() {
   const finish = () => {
     if (screen !== 'over' || run?.result !== r) return; // already gone on to the next run
     const fx = run.fx;
+    if (r.highs.length || r.trend) { audio.sfx.pick('epic'); vib([20, 30, 20]); }
     if (r.nearBy) { $('oNear').textContent = tr('nearRecord', { n: fmt(r.nearBy) }); show('oNear', true); audio.sfx.comboLost(); vib(30); }
     if (r.record) {
       show('oRecord', true);
@@ -893,7 +942,11 @@ function handleEvents(r) {
       case 'dash': audio.sfx.dash(); vib(10); break;
       case 'smash': audio.sfx.smash(); vib(12); break;
       case 'shield': audio.sfx.shield(); vib([30, 30, 30]); break;
-      case 'shieldUp': audio.sfx.shieldUp(); break;
+      case 'shieldUp':
+        audio.sfx.shieldUp();
+        // the shield is back after a stretch on the last life without one (the heartbeat): tension, then relief
+        if (run.player.lives === 1 && run.player.shield === 1 && run.mode !== 'tutorial') { banner(tr('clutch'), 'cyan', true); vib([20, 40, 60]); }
+        break;
       case 'hit': audio.sfx.hit(); vib(150); slowMo(0.35, 0.35); break;
       case 'od': audio.sfx.od(); vib([40, 30, 40, 30, 120]); banner(tr('overdrive'), 'gold'); break;
       case 'odEnd': audio.sfx.odEnd(); break;
