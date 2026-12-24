@@ -16,7 +16,10 @@ import { CHEST_GOAL, RUN_CHEST_MAX } from '../content/chest.js';
 import { zoneOf } from '../content/zones.js';
 import { rankOf, levelXp, runXp, addXp } from '../content/ranks.js';
 import { recordStage } from '../content/journey.js';
-import { unlockAchievements } from '../content/achievements.js';
+import { ACHIEVEMENTS, unlockAchievements } from '../content/achievements.js';
+import { UNLOCK_RUNS } from '../content/mutators.js';
+import { RUSH_LEVEL } from '../content/ranks.js';
+import { UNLOCK_MODES } from './home.js';
 import { burst } from '../fx.js';
 import { fmt, fmtTime } from '../util.js';
 import { $, el, show } from './dom.js';
@@ -123,6 +126,13 @@ export function createOver(ui) {
     if (r.highs.length) lines.push([5, `🏅 ${tr('bestNew')}: ${r.highs.map(([k, v]) => `${tr('bests.' + k)} ${v}`).join(' · ')}`]);
     if (r.trend) lines.push([4, tr('trendUp', { n: r.trend })]);
     if (r.close) lines.push([3, `🎯 ${tr('missionClose', { n: fmt(Math.floor(r.close.n)), m: fmt(r.close.m.target) })} ${tr('missions.' + r.close.m.id, { n: fmt(r.close.m.target) })}`]);
+    // what comes next: the next mode to open (anticipation) and a trophy nearly reached (the goal gradient) –
+    // light lines that give a plain run something to look forward to
+    const tease = [[UNLOCK_MODES, 'teaseModes'], [UNLOCK_RUNS, 'teaseMuts']].find(([n]) => save.runs < n);
+    if (tease) lines.push([2.5, tr(tease[0] - save.runs === 1 ? 'teaseRun1' : 'teaseRuns', { n: tease[0] - save.runs, what: tr(tease[1]) })]);
+    else if (save.plevel < RUSH_LEVEL) lines.push([2.5, tr('teaseRush', { n: RUSH_LEVEL })]);
+    const ach = ACHIEVEMENTS.filter((a) => !save.ach.includes(a.id)).map((a) => ({ a, k: a.stat(save) / a.goal })).filter((x) => x.k >= 0.8 && x.k < 1).sort((x, y) => y.k - x.k)[0];
+    if (ach) lines.push([2, `🏆 ${tr('achClose', { name: tr(`ach.${ach.a.id}.0`), n: fmt(Math.floor(ach.a.stat(save))), m: fmt(ach.a.goal) })}`]);
     return lines.sort((a, b) => b[0] - a[0]).slice(0, 2).map((x) => x[1]);
   }
 

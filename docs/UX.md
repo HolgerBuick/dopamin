@@ -27,6 +27,8 @@ screen, a button, a reward or a pop-up: most ideas fit one of the places below, 
   done, the today tab says so: a clear place to stop. Stopping never costs anything: "end run" on the pause screen
   ends the run like any other, with everything it earned (a run of under five seconds – a mode tapped by mistake –
   is dropped instead), and "menu" after a run goes back to where it was started (journey, today, play).
+- **Choices with a future.** A power card that completes a pair says which legendary it opens, and taking it
+  announces "legendary ready" – the next level-up becomes something to look forward to.
 - **Fair surprises.** Rewards have variety (the chest), but bad luck is capped (a look at the latest in the fifth
   chest) and every reward gets sound, light and vibration.
 
@@ -52,7 +54,8 @@ play, and from play it may close the app.
    into "New record!" or "Strong run!" (a personal best) – the surprise comes at the peak, not before the number.
 2. **Score**, counting up with ticks.
 3. **Story**: at most two lines, the heaviest first – weekly target reached, a friend's challenge, so close to the
-   record, missed the weekly target by, a personal best, getting better, a mission nearly done.
+   record, missed the weekly target by, a personal best, getting better, a mission nearly done – and, when nothing
+   heavier is there, what opens next ("after the next run: daily run & blitz") or a trophy nearly reached.
 4. **What it earned**: crystals counting up, missions and trophies done in the run, the XP bar filling level by
    level (each level-up with its reward), the chest bar (with "open" when full).
 5. **One thing to learn**: what got you and its tip – or, when stuck, a general tip.

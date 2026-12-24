@@ -23,6 +23,7 @@ export const BASE = {
   bossRate: 1,      // factor on how often bosses come (mutator 'bossy')
   superNova: 0, goldenTouch: 0, phantom: 0, comboKeep: 0, powerTime: 1, powerRate: 1,  // legendary perk switches
   nova: 0, chain: 0, warp: 0, split: 0,  // epic perk switches
+  cascade: 0,                            // legendary 'cascade': sparks split twice as often, some of them golden
   orbits: 0, orbitCd: 2.5,  // satellites circling the player that smash what they touch, and their recharge (s)
   fieldSlow: 0, fieldR: 0,  // hazards within fieldR of the player move this much slower
   jackpot: 0,               // every power-up also drops golden sparks

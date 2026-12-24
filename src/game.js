@@ -922,7 +922,7 @@ function collect(run, s) {
   burst(fx, s.x, s.y, s.gold ? '255,210,63' : '80,255,200', s.gold ? 24 : 8, s.gold ? 320 : 160, 3);
   if (s.gold) { fxRing(fx, s.x, s.y, '255,210,63', 70, 0.4, 5); flash(fx, '255,210,63', 0.2); fx.shake = Math.max(fx.shake, 5); }
   emit(run, 'spark', { combo: run.combo, gold: s.gold });
-  if (m.split && run.rng() < 0.3) addSpark(run, s.x + run.rng.range(-60, 60), s.y + run.rng.range(-60, 60));
+  if (m.split && run.rng() < (m.cascade ? 0.6 : 0.3)) addSpark(run, s.x + run.rng.range(-60, 60), s.y + run.rng.range(-60, 60), m.cascade > 0 && run.rng() < 0.15);
   checkOverdrive(run);
   while (run.xp >= run.xpNext) {
     run.xp -= run.xpNext;

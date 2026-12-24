@@ -1394,3 +1394,21 @@ test('ending a run from the pause screen: it counts, with what it earned, and no
   giveUp(run); // twice does nothing
   assert.ok(run.result.gaveUp);
 });
+
+test('cascade: sparks split twice as often as with mitosis, and some new ones are golden', () => {
+  const split = (cascade) => {
+    const run = quietRun({ seed: 5 });
+    run.mods.split = 1; run.mods.cascade = cascade; run.player.lives = 99;
+    let made = 0, gold = 0;
+    for (let i = 0; i < 400; i++) {
+      run.sparks = [{ x: run.player.x, y: run.player.y, vx: 0, vy: 0, gold: false, life: 5, rot: 0, born: 1 }];
+      step(run, 1 / 60);
+      made += run.sparks.length; gold += run.sparks.filter((s) => s.gold).length;
+    }
+    return { made, gold };
+  };
+  const a = split(0), b = split(1);
+  assert.ok(b.made > a.made * 1.5, `${b.made} vs ${a.made}`);
+  assert.equal(a.gold, 0);
+  assert.ok(b.gold > 0, 'golden splits');
+});

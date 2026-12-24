@@ -32,6 +32,7 @@ export const PERKS = [
   { id: 'slipstream', rarity: 'legendary', max: 1, icon: '🌬️', needs: ['dash', 'near'], mod: (m) => { m.dashRefund = 1; } },
   { id: 'meltdown', rarity: 'legendary', max: 1, icon: '🌋', needs: ['od', 'adren'], mod: (m) => { m.odBlast = 1; m.odTime += 1; } },
   { id: 'heist', rarity: 'legendary', max: 1, icon: '🏦', needs: ['hunter', 'midas'], mod: (m) => { m.heist = 1; } },
+  { id: 'cascade', rarity: 'legendary', max: 1, icon: '🌊', needs: ['split', 'value'], mod: (m) => { m.cascade = 1; } },
   { id: 'aegis', rarity: 'legendary', max: 1, icon: '🏛️', needs: ['shield', 'heart'], mod: (m) => { m.shieldMax += 1; m.shieldRegen *= 0.5; }, gain: (run) => { run.player.shield++; } },
 ];
 

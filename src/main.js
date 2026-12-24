@@ -14,7 +14,7 @@ import { createChest } from './ui/chest.js';
 import { createSharing } from './ui/sharing.js';
 import { createAudio } from './audio.js';
 import { loadSave, writeSave } from './save.js';
-import { PERK_BY_ID } from './content/perks.js';
+import { PERKS, PERK_BY_ID } from './content/perks.js';
 import { LEX_BY_ID, lexOf, NO_HINT } from './content/lexicon.js';
 import { SKINS, SKIN_BY_ID } from './content/skins.js';
 import { MUTATORS, UNLOCK_RUNS } from './content/mutators.js';
@@ -209,6 +209,9 @@ function renderCards() {
       el('div', 'desc', tr(`perks.${id}.1`)),
     );
     if (!save.seen.includes(id)) b.append(el('div', 'new', tr('newPerk')));
+    // this power completes a pair: say which legendary it opens (a choice with a future is easier to make)
+    const legend = legendOpenedBy(id);
+    if (legend) { b.append(el('div', 'opens', tr('unlocksLegend', { name: `${legend.icon} ${save.seen.includes(legend.id) ? tr(`perks.${legend.id}.0`) : tr('rarity.legendary')}` }))); b.classList.add('key'); }
     // a short guard so a finger that is still on the screen cannot pick by accident
     b.disabled = true;
     setTimeout(() => { b.disabled = false; }, 350);
@@ -224,10 +227,18 @@ function choose(id) {
   if (run.pendingLevels > 0) openLevelUp();
   else { run.choosing = false; run.pickAt = run.t; resume(); }
 }
+// the legendary a power would open: its partner is taken, it is not, and the legendary is not taken yet
+function legendOpenedBy(id) {
+  if (run.perks[id]) return null;
+  return PERKS.find((p) => p.needs?.includes(id) && !run.perks[p.id] && p.needs.every((n) => n === id || run.perks[n])) || null;
+}
 // a power taken: noted for the codex, with sound and vibration by its rarity
 function takePower(id) {
   const def = PERK_BY_ID[id];
+  const legend = legendOpenedBy(id);
   if (!pickPerk(run, id)) return false;
+  // a legendary is now waiting for the next level-up: say so, so the next level is something to look forward to
+  if (legend) setTimeout(() => { if (run && screen === 'play') { banner(tr('legendReady'), 'gold'); audio.sfx.pick('epic'); vib([20, 30, 20, 30, 60]); } }, 900);
   if (!save.seen.includes(id)) { save.seen.push(id); writeSave(save); }
   audio.sfx.pick(def.rarity);
   vib(def.rarity === 'legendary' ? [40, 30, 40, 30, 40, 30, 200] : def.rarity === 'epic' ? [30, 40, 30, 40, 60] : 25);

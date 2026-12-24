@@ -591,6 +591,21 @@ try {
   await page.locator('#pickBtn').click({ force: true });
   ok((await screen()) === 'levelup', 'and ⚡ opens the cards again');
   await pickCards();
+  // a power that completes a pair says which legendary it opens; taking it announces the legendary
+  await page.evaluate(async () => {
+    const { PERKS } = await import('./src/content/perks.js');
+    const r = window.__dopamin.run, p = r.player;
+    for (const k of PERKS) if (k.id !== 'value' && k.id !== 'cascade') r.perks[k.id] = k.max; // only 'value' is left to offer
+    r.xp = r.xpNext - 0.5; r.sparks.push({ x: p.x, y: p.y, vx: 0, vy: 0, gold: true, life: 5, rot: 0, born: 1 });
+  });
+  await page.waitForTimeout(300);
+  await page.locator('#pickBtn').click({ force: true });
+  ok((await page.locator('.card.key').count()) === 1 && (await page.textContent('.card.key')).includes('öffnet'), 'a card that opens a legendary says so');
+  await shot('3b-key-card');
+  await page.waitForTimeout(400);
+  await page.locator('.card.key').click();
+  await page.waitForTimeout(1300);
+  ok((await page.textContent('#banner')).includes('LEGENDÄR'), 'the legendary is announced');
   await page.click('#pauseBtn'); await page.click('#quitBtn');
   await page.waitForTimeout(1000);
   if ((await screen()) === 'over') await page.click('#menuBtn');
