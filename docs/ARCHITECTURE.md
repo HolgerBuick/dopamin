@@ -40,7 +40,7 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 | `src/audio.js` | WebAudio sound effects and the step-sequencer music (tempo follows intensity) |
 | `src/fx.js` | Particles, floating texts, rings, shake, flash (visual only, kept in `run.fx`) |
 | `src/i18n.js` | English + German texts |
-| `src/save.js` | localStorage progress (crystals, upgrades, records, lifetime stats, trophies, mutators, missions, streak, skins, trails, final bursts, weekly challenge, player level, codex, options) |
+| `src/save.js` | localStorage progress (crystals, upgrades, records, lifetime stats, trophies, mutators, missions, streak, skins, trails, final bursts, weekly challenge, player level, codex, options); `exportSave` / `importSave` turn it into a backup code and back |
 | `sw.js`, `manifest.webmanifest`, `icons/`, `icon.svg` | PWA: install + offline (`tools/make-icons.mjs` draws the PNGs) |
 | `tools/serve.js` | Static file server for local play and the browser test |
 | `tools/bot.js` | A computer player for balance checks: `node tools/bot.js` prints the stars it gets on every journey stage; `tests/bot.test.js` makes sure every stage can be won |

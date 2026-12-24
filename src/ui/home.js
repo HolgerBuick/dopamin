@@ -6,7 +6,7 @@
 // the day (gift calendar, missions, daily run, weekly challenge) lives on its own tab, and the settings behind a
 // button. A dot on a tab says that something is waiting there. A new player sees only the play button: the rest
 // opens step by step after the first runs, each step announced once.
-import { writeSave } from '../save.js';
+import { writeSave, exportSave, importSave } from '../save.js';
 import { META, metaCost, canAscend } from '../content/meta.js';
 import { dailyMissions, swapMission } from '../content/missions.js';
 import { SKINS } from '../content/skins.js';
@@ -257,6 +257,27 @@ export function createHome(ui) {
   $('tutBtn').onclick = () => ui.startRun('tutorial');
   $('setBtn').onclick = () => { tap(); setScreen('settings'); };
   $('setBack').onclick = () => { tap(); setScreen('title'); };
+
+  // back up and restore the progress as a code: the phone's share sheet (to keep it in notes or send it to
+  // yourself), else the clipboard; restoring asks before replacing anything
+  $('backupBtn').onclick = async () => {
+    tap();
+    const code = exportSave(save);
+    try {
+      if (navigator.share) { await navigator.share({ text: `${tr('backupText')}\n${code}` }); return; }
+    } catch (e) { if (e?.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(code); banner(tr('backupDone'), 'cyan'); } catch { prompt(tr('backupText'), code); }
+  };
+  $('restoreBtn').onclick = () => {
+    tap();
+    const code = prompt(tr('restorePrompt'));
+    if (!code) return;
+    const s = importSave(code);
+    if (!s) { alert(tr('restoreBad')); return; }
+    if (!confirm(tr('restoreSure', { a: save.runs, b: fmt(save.crystals), c: s.runs, d: fmt(s.crystals) }))) return;
+    writeSave(s);
+    location.reload();
+  };
 
   // install as an app
   let installEvent = null;

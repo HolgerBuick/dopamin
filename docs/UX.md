@@ -29,6 +29,9 @@ screen, a button, a reward or a pop-up: most ideas fit one of the places below, 
   is dropped instead), and "menu" after a run goes back to where it was started (journey, today, play).
 - **Choices with a future.** A power card that completes a pair says which legendary it opens, and taking it
   announces "legendary ready" – the next level-up becomes something to look forward to.
+- **Progress is safe.** It lives only in the browser, so the settings make a backup code (share sheet or clipboard)
+  and restore one, asking before anything is replaced; after a few runs the game asks the browser to keep its data.
+- **Ready to buy stands out.** In the shop, a price that can be paid now has a gold frame; the rest wait quietly.
 - **Fair surprises.** Rewards have variety (the chest), but bad luck is capped (a look at the latest in the fifth
   chest) and every reward gets sound, light and vibration.
 
@@ -40,7 +43,7 @@ screen, a button, a reward or a pop-up: most ideas fit one of the places below, 
 | Today | the gift calendar, three missions (one swap a day), the daily run, the weekly challenge, "all done for today" | `home.js` `renderToday` |
 | Shop | upgrades, looks with try-on, the ascent | `src/ui/shop.js` |
 | Trophies | trophies, codex, encounters, last runs, statistics | `src/ui/records.js` |
-| Settings (⚙️) | sound, music, vibration, calm effects, control speed, language, training, install, share | `home.js` `renderSettings` |
+| Settings (⚙️) | sound, music, vibration, calm effects, control speed, language, training, back up / restore progress, install, share | `home.js` `renderSettings` |
 | The run | HUD, ⚡ button, banners (queued, so none is cut off), first-meeting cards | `src/main.js`, `src/render.js` |
 | Pause | the stage goal, today's open missions with this run's progress, the powers taken (tap for what they do), resume, end run | `main.js` `renderPause` |
 | Over screen | headline, score, story, rewards, one thing to learn, details, again | `src/ui/over.js` |

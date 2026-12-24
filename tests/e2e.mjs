@@ -610,6 +610,21 @@ try {
   await page.waitForTimeout(1000);
   if ((await screen()) === 'over') await page.click('#menuBtn');
   await page.click('#setBtn');
+  // back up the progress as a code, change it, restore it from the code
+  await page.evaluate(() => { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); });
+  await page.click('#backupBtn');
+  await page.waitForTimeout(200);
+  const code = await page.evaluate(() => navigator.clipboard.readText());
+  const keep = await page.evaluate(() => ({ c: window.__dopamin.save.crystals, r: window.__dopamin.save.runs }));
+  ok(code.startsWith('DOPAMIN1:') && (await page.textContent('#banner')).includes('KOPIERT'), 'backup code copied');
+  await page.evaluate(() => { const s = window.__dopamin.save; s.crystals = 1; s.runs = 99; localStorage.setItem('dopamin.v2', JSON.stringify(s)); });
+  const answer = (d) => d.accept(d.type() === 'prompt' ? code : undefined); // the code, then "yes, replace"
+  page.on('dialog', answer);
+  await page.click('#restoreBtn');
+  await page.waitForTimeout(1200);
+  page.off('dialog', answer);
+  ok(await page.evaluate((k) => window.__dopamin.save.crystals === k.c && window.__dopamin.save.runs === k.r, keep), 'restored from the code');
+  await page.click('#setBtn');
   ok((await page.textContent('#sensBtn')).includes('normal'), 'control button');
   await page.click('#sensBtn');
   ok((await page.textContent('#sensBtn')).includes('schnell') && (await page.evaluate(() => window.__dopamin.save.sens)) === 1.8, 'control faster');

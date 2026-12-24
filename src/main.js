@@ -566,8 +566,14 @@ function endTutorial(finished) {
 $('coachSkip').onclick = () => { audio.sfx.ui(); endTutorial(false); };
 
 // ---------- frame loop ----------
-let last = performance.now();
+let last = performance.now(), frameError = false;
+// The next frame is asked for first: an error in one frame (a bug) is reported once and the game keeps running
+// instead of freezing.
 function frame(now) {
+  requestAnimationFrame(frame);
+  try { tickFrame(now); } catch (e) { if (!frameError) { frameError = true; console.error(e); } }
+}
+function tickFrame(now) {
   // the first frame's time stamp can be a little older than the start time: never step backwards
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = now; time += dt;
@@ -604,11 +610,13 @@ function frame(now) {
   audio.music(['play', 'levelup', 'pause'].includes(screen) ? 'run' : screen === 'dying' ? 'off' : 'menu', (run?.intensity ?? 1) + (run?.boss ? 0.6 : 0), !!(inRun && (run.od > 0 || run.boss)));
   renderer.draw(shown, { time, pulse: audio.pulse(), hud: inRun && screen !== 'over' && screen !== 'dying', calm: save.calm });
   if (screen === 'shop') shop.frame(dt, time);
-  requestAnimationFrame(frame);
 }
 
 setScreen('title');
 requestAnimationFrame(frame);
+// ask the browser to keep the progress even when space is short (asked once a player has come back a few times;
+// some browsers ask the player, so not on the very first visit)
+if (save.runs >= 3) navigator.storage?.persist?.().catch(() => {});
 
 // Hooks for the browser test (tests/e2e.mjs).
 window.__dopamin = { get run() { return run; }, get screen() { return screen; }, get tut() { return tut; }, save };

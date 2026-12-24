@@ -21,7 +21,8 @@ export function createShop(ui) {
     // looks: tapping the row (not the button) tries it on in the preview
     if (onTry) row.onclick = (e) => { if (!e.target.closest('button')) { audio.sfx.ui(); onTry(); } };
     t.append(el('b', null, title), ...lines.map((l) => el('small', null, l)));
-    const b = el('button', on ? 'on' : null, btnText);
+    // a price that can be paid now stands out from the ones still to save for
+    const b = el('button', on ? 'on' : !disabled && btnText.includes('💎') ? 'buy' : null, btnText);
     b.disabled = disabled;
     b.onclick = onClick;
     row.append(icon, t, b);

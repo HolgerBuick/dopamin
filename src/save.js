@@ -34,6 +34,27 @@ export const newSave = () => ({
   lang: '',                               // '' = the phone's language, else 'de' / 'en'
 });
 
+// A save as a code to keep or carry to another phone (settings: back up / restore). Progress lives only in this
+// browser, and a browser may clear it (iPhones do after weeks without a visit): the code is the way back.
+const CODE = 'DOPAMIN1:';
+export function exportSave(s) {
+  const bytes = new TextEncoder().encode(JSON.stringify(s));
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return CODE + btoa(bin);
+}
+// the save in a code, read like a stored one (unknown fields dropped, missing ones filled in) – or null
+export function importSave(code) {
+  try {
+    const raw = String(code).trim().replace(/\s+/g, '');
+    if (!raw.startsWith(CODE)) return null;
+    const bin = atob(raw.slice(CODE.length));
+    const json = new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+    const s = JSON.parse(json);
+    return s && s.v === 2 ? loadSave({ getItem: () => json }) : null;
+  } catch { return null; }
+}
+
 export function loadSave(store = globalThis.localStorage) {
   let s = null;
   try { s = JSON.parse(store?.getItem(KEY) || 'null'); } catch {}

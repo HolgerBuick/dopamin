@@ -60,6 +60,7 @@ picture of your result. A shared result is a **challenge link** – your friend 
 
 - Play: GitHub Pages serves the `main` branch as it is – no build step, no server.
 - Install: Android/Chrome shows "📲 App installieren" in the settings; iPhone: Share → Add to Home Screen.
+- Your progress lives in the browser: settings → "💾 Sichern" makes a backup code, "📥 Laden" restores it (also on another phone).
   The phone's back button pauses a run and closes screens; in the background the app is silent.
 - Locally: `npm start` → http://localhost:3000
 - Tests: `npm test` · `npm run test:e2e` (phone-sized browser, needs Playwright)

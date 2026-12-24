@@ -1412,3 +1412,16 @@ test('cascade: sparks split twice as often as with mitosis, and some new ones ar
   assert.equal(a.gold, 0);
   assert.ok(b.gold > 0, 'golden splits');
 });
+
+test('a save as a backup code: back and forth, umlauts and all; broken codes are refused', async () => {
+  const { exportSave, importSave } = await import('../src/save.js');
+  const s = newSave();
+  s.crystals = 1234; s.runs = 7; s.lang = 'de'; s.history = [{ s: 5, m: 'normal', t: 3, d: 'Mär' }];
+  const code = exportSave(s);
+  assert.ok(code.startsWith('DOPAMIN1:'));
+  const back = importSave('  ' + code.slice(0, 20) + '\n' + code.slice(20) + ' ');
+  assert.equal(back.crystals, 1234); assert.equal(back.runs, 7); assert.equal(back.history[0].d, 'Mär');
+  assert.equal(importSave('hello'), null);
+  assert.equal(importSave('DOPAMIN1:@@@'), null);
+  assert.equal(importSave('DOPAMIN1:' + btoa('{"v":1}')), null);
+});
