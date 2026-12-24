@@ -24,7 +24,9 @@ screen, a button, a reward or a pop-up: most ideas fit one of the places below, 
   a row bring a general tip. Personal bests and "you are getting better" make progress visible.
 - **Autonomy, no guilt.** Dots on tabs mean "something to collect or new to look at", never "you have not played
   today". One missed day keeps the daily streak, and someone coming back is welcomed. When the day's things are
-  done, the today tab says so: a clear place to stop.
+  done, the today tab says so: a clear place to stop. Stopping never costs anything: "end run" on the pause screen
+  ends the run like any other, with everything it earned (a run of under five seconds – a mode tapped by mistake –
+  is dropped instead), and "menu" after a run goes back to where it was started (journey, today, play).
 - **Fair surprises.** Rewards have variety (the chest), but bad luck is capped (a look at the latest in the fifth
   chest) and every reward gets sound, light and vibration.
 
@@ -38,6 +40,7 @@ screen, a button, a reward or a pop-up: most ideas fit one of the places below, 
 | Trophies | trophies, codex, encounters, last runs, statistics | `src/ui/records.js` |
 | Settings (⚙️) | sound, music, vibration, calm effects, control speed, language, training, install, share | `home.js` `renderSettings` |
 | The run | HUD, ⚡ button, banners (queued, so none is cut off), first-meeting cards | `src/main.js`, `src/render.js` |
+| Pause | the stage goal, today's open missions with this run's progress, the powers taken (tap for what they do), resume, end run | `main.js` `renderPause` |
 | Over screen | headline, score, story, rewards, one thing to learn, details, again | `src/ui/over.js` |
 
 The tab bar shows on the four hub screens once the first run is done; the phone's back button goes from a tab to
@@ -45,7 +48,8 @@ play, and from play it may close the app.
 
 ## The over screen in order
 
-1. **Headline**: "Record run!", "Strong run!" (a personal best), "Time's up", a stage result – or "Game over".
+1. **Headline**: "Game over", "Time's up", "Run ended" or a stage result. When the score has counted up it turns
+   into "New record!" or "Strong run!" (a personal best) – the surprise comes at the peak, not before the number.
 2. **Score**, counting up with ticks.
 3. **Story**: at most two lines, the heaviest first – weekly target reached, a friend's challenge, so close to the
    record, missed the weekly target by, a personal best, getting better, a mission nearly done.

@@ -44,8 +44,9 @@ export function createJourney(ui) {
   // the over screen of a stage: stars (new ones glow), what they paid, and the way on
   function showStage(r) {
     const sg = ui.run.stage;
-    $('oTitle').textContent = tr(r.won ? 'wonTitle' : r.timeUp ? 'timeUpTitle' : 'gameOver');
+    $('oTitle').textContent = tr(r.won ? 'wonTitle' : r.timeUp ? 'timeUpTitle' : r.gaveUp ? 'gaveUpTitle' : 'gameOver');
     $('oTitle').classList.toggle('won', !!r.won);
+    $('oTitle').classList.remove('turn');
     show('oStage', !!sg);
     const nx = sg && nextStage(sg);
     show('nextBtn', !!(nx && stageOpen(save, nx)));

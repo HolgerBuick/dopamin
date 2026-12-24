@@ -118,6 +118,7 @@ try {
   ok((await page.locator('#pPerks button').count()) >= 1, 'pause shows the powers of this run');
   await page.locator('#pPerks button').first().click();
   ok((await page.textContent('#pDesc')).includes(':'), 'tapping a power explains it');
+  ok(await visible('pMissions') && (await page.locator('#pMissions li').count()) >= 1 && /\d+\/\d+/.test(await page.textContent('#pMissions')), 'pause shows the open missions and this run\'s progress');
   await shot('5b-pause');
   await page.click('#resumeBtn');
   ok(await page.evaluate(() => window.__dopamin.save.met.includes('warden') && window.__dopamin.save.met.includes('bullet')), 'boss and its bullets are met');
@@ -126,7 +127,7 @@ try {
   await page.waitForTimeout(3800);
   ok(await visible('over'), 'game over screen');
   ok(await visible('oLearn') && (await page.textContent('#oLearn')).includes('Erwischt'), 'the over screen names what got you');
-  ok(await visible('oRecord') && (await page.textContent('#oTitle')).includes('REKORD'), 'first run is a record, the headline says so');
+  ok((await page.textContent('#oTitle')).includes('REKORD'), 'first run is a record, the headline turns to say so');
   ok((await page.textContent('#oDone')).includes('Missionen'), 'missions done shown');
   ok((await page.textContent('#oDone')).includes('🏆'), 'first trophy shown on the over screen');
   ok(!(await visible('oMore')), 'the numbers are folded away');
@@ -327,6 +328,8 @@ try {
   ok((await page.evaluate(() => window.__dopamin.save.stats.ghosts)) === 1, 'ghost beaten counted');
   // zones, power-ups, new hazards
   await page.click('#menuBtn');
+  ok((await screen()) === 'today', 'after a daily run the menu goes back to today');
+  await nav('title');
   await page.click('#playBtn');
   await page.evaluate(() => { const r = window.__dopamin.run; r.player.lives = 99; r.zoneT = 0.05; window.__sfx = []; });
   await page.waitForTimeout(1100); // the zone banner waits until the start banner has been read
@@ -416,7 +419,6 @@ try {
   ok((await page.textContent('#shareLink')).includes('m=w&w=' + wk.week), 'weekly challenge link');
   await page.click('#shareBack');
   await page.click('#menuBtn');
-  await nav('today');
   ok((await page.textContent('#wGoal')).includes('geschafft'), 'weekly card says done');
   await nav('title');
 
@@ -546,8 +548,14 @@ try {
   await page.evaluate(() => { const r = window.__dopamin.run, b = document.getElementById('meet').getBoundingClientRect(); r.player.x = r.player.tx = (b.left + b.right) / 2; r.player.y = r.player.ty = (b.top + b.bottom) / 2; });
   await page.waitForTimeout(200);
   ok(await page.evaluate(() => document.getElementById('meet').classList.contains('faded')), 'and see-through with the player under it');
+  // ending a run from the pause screen keeps what it earned
+  await page.evaluate(() => { window.__dopamin.run.t = 30; });
+  const runs0 = await page.evaluate(() => window.__dopamin.save.runs);
   await page.click('#pauseBtn');
   await page.click('#quitBtn');
+  await page.waitForTimeout(1000);
+  ok((await screen()) === 'over' && (await page.textContent('#oTitle')).includes('BEENDET') && (await page.evaluate(() => window.__dopamin.save.runs)) === runs0 + 1, 'an ended run counts, with its rewards');
+  await page.click('#menuBtn');
   ok(await visible('tGoal') && /💎|kaufbar/.test(await page.textContent('#tGoal')), 'the next thing to save for on the title');
   await page.locator('#tGoal').click({ force: true });
   ok((await screen()) === 'shop', 'it opens the shop');
@@ -584,6 +592,8 @@ try {
   ok((await screen()) === 'levelup', 'and ⚡ opens the cards again');
   await pickCards();
   await page.click('#pauseBtn'); await page.click('#quitBtn');
+  await page.waitForTimeout(1000);
+  if ((await screen()) === 'over') await page.click('#menuBtn');
   await page.click('#setBtn');
   ok((await page.textContent('#sensBtn')).includes('normal'), 'control button');
   await page.click('#sensBtn');

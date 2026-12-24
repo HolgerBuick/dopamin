@@ -1383,3 +1383,14 @@ test('the chest: after four chests of crystals the fifth has a look for sure', a
   assert.notEqual(kinds[4], 'crystals');
   assert.equal(s.chestDry, 0);
 });
+
+test('ending a run from the pause screen: it counts, with what it earned, and nothing got the player', async () => {
+  const { giveUp } = await import('../src/game.js');
+  const run = quietRun();
+  run.score = 5000; run.t = 40;
+  giveUp(run);
+  assert.ok(run.over && run.result.gaveUp && run.result.killer === null);
+  assert.ok(run.result.crystals > 0 && run.result.score === 5000);
+  giveUp(run); // twice does nothing
+  assert.ok(run.result.gaveUp);
+});

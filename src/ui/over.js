@@ -130,15 +130,12 @@ export function createOver(ui) {
   function showOver() {
     const run = ui.run, r = run.result;
     ui.setScreen('over');
-    show('oRecord', false);
     $('oStory').textContent = '';
     $('oCrystals').textContent = '';
     $('oWhy').textContent = crystalWhy(r);
     show('oLevel', false);
     ui.chest.row(Math.min(r.chestFrom, CHEST_GOAL), false);
-    // the headline says the best thing about the run, not only that it is over
-    ui.journey.showStage(r);
-    if (!run.stage && !r.timeUp && (r.record || r.highs.length)) { $('oTitle').textContent = tr(r.record ? 'titleRecord' : 'titleStrong'); $('oTitle').classList.add('won'); }
+    ui.journey.showStage(r); // the headline (a stage's own, time up, ended, game over) and a stage's stars
     // done in this run: missions and trophies, with what they paid
     const done = [];
     if (run.missionsDone.length) done.push(`✅ ${tr('missionsRun')} ${run.missionsDone.length} (+${run.missionsDone.reduce((a, m) => a + m.reward, 0)} 💎)`);
@@ -178,8 +175,14 @@ export function createOver(ui) {
       const lines = story(run);
       $('oStory').textContent = lines.join('\n');
       if (lines.length && !r.record) { audio.sfx.pick(r.nearBy ? 'rare' : 'epic'); vib([20, 30, 20]); }
+      // the headline turns when the score has counted up: "game over" becomes the best thing about the run – a
+      // surprise at the peak instead of telling it before the number is there
+      if (!run.stage && !r.timeUp && !r.gaveUp && (r.record || r.highs.length)) {
+        const h = $('oTitle');
+        h.textContent = tr(r.record ? 'newRecord' : 'titleStrong');
+        h.classList.remove('won'); void h.offsetWidth; h.classList.add('won', 'turn');
+      }
       if (r.record) {
-        show('oRecord', true);
         audio.sfx.record();
         vib([40, 40, 40, 40, 120]);
         const { W, H } = sz(), colors = ['255,61,139', '255,210,63', '125,249,255', '80,255,200'];

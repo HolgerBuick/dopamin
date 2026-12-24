@@ -2,7 +2,7 @@
 // events → sound/vibration/banners. The screens live in src/ui/: the hub (home.js: play, today, settings, the tab
 // bar), the over screen (over.js), shop, trophies, journey, chest and share screen; they get what they need from
 // here through the `ui` object.
-import { createRun, step, rollChoices, pickPerk, reroll, dash, addSpark } from './game.js';
+import { createRun, step, rollChoices, pickPerk, reroll, dash, addSpark, giveUp } from './game.js';
 import { createRenderer } from './render.js';
 import { $, el, show } from './ui/dom.js';
 import { createHome, HUB } from './ui/home.js';
@@ -21,6 +21,7 @@ import { MUTATORS, UNLOCK_RUNS } from './content/mutators.js';
 import { unlockAchievements } from './content/achievements.js';
 import { RUSH_LEVEL } from './content/ranks.js';
 import { nextStage } from './content/journey.js';
+import { MISSION_BY_ID } from './content/missions.js';
 import { APP_FILES } from './files.js';
 import { TUNE } from './config.js';
 import { makeTr } from './i18n.js';
@@ -254,11 +255,11 @@ $('pickBtn').onclick = () => { if (screen === 'play' && run?.pendingLevels > 0) 
 $('rerollBtn').onclick = () => { const c = reroll(run); if (c) { choices = c; audio.sfx.ui(); renderCards(); } };
 
 // ---------- game over ----------
-function startDying() {
+function startDying(t = 1.3) {
   over.settle(run);
   screen = 'dying';
   show('pauseBtn', false);
-  dying = 1.3;
+  dying = t;
 }
 
 // A mission done during the run: the reward is paid at once (if it is still today's mission).
@@ -303,8 +304,18 @@ $('rushBtn').onclick = () => {
 };
 $('blitzBtn').onclick = () => startRun('blitz');
 $('againBtn').onclick = () => startRun(mode, { challenge: run?.challenge && !run.challenge.beaten ? run.challenge : null });
-$('menuBtn').onclick = () => { audio.sfx.ui(); setScreen(run?.mode === 'journey' ? 'journey' : 'title'); };
-$('quitBtn').onclick = () => { audio.sfx.ui(); run = null; setScreen('title'); };
+// back to where the run was started from: the journey, the today tab (daily run, weekly challenge) or play
+$('menuBtn').onclick = () => { audio.sfx.ui(); setScreen({ journey: 'journey', daily: 'today', weekly: 'today' }[run?.mode] || 'title'); };
+// Ending a run from the pause screen: the training is left (as if skipped); a run of a few seconds is dropped
+// (a mode tapped by mistake should not count); any other run ends normally, with all it earned.
+$('quitBtn').onclick = () => {
+  audio.sfx.ui();
+  if (tut) { endTutorial(false); return; }
+  if (run.t - (run.t0 || 0) < QUIT_FREE) { run = null; setScreen('title'); return; }
+  giveUp(run);
+  startDying(0.5);
+};
+const QUIT_FREE = 5;
 $('resumeBtn').onclick = togglePause;
 $('pauseBtn').onclick = togglePause;
 // ---------- input ----------
@@ -425,6 +436,17 @@ function renderPause() {
   show('pGoal', !!sg);
   if (sg) $('pGoal').textContent = `${tr('stageN', { n: sg.id })} · ${starStr(run.stars)} · ${goalText(sg, Math.min(2, run.stars))}`;
   $('pMuts').textContent = run.mutators.map((id) => MUTATORS.find((x) => x.id === id).icon).join(' ');
+  // today's open missions with how far this run has come: the goal back in mind before playing on
+  const ms = $('pMissions'), open = run.missions.filter((m) => !m.done);
+  ms.textContent = '';
+  show('pMissions', open.length > 0);
+  for (const m of open) {
+    const n = Math.min(m.target, Math.floor(MISSION_BY_ID[m.id].stat(run)));
+    const li = el('li'), bar = el('div', 'bar'), fill = el('i');
+    fill.style.width = `${(n / m.target) * 100}%`; bar.append(fill);
+    li.append(el('span', null, tr('missions.' + m.id, { n: fmt(m.target) })), el('small', null, `${fmt(n)}/${fmt(m.target)}`), bar);
+    ms.append(li);
+  }
   const box = $('pPerks');
   box.textContent = '';
   $('pDesc').textContent = '';

@@ -47,7 +47,8 @@ in the shop – tap a look to try it on before buying) you can choose
 how your core bursts at the end (**final burst**: shatter, confetti, black hole …), and after each run a **score
 curve** shows where you were ahead of or behind your record. A run that ends just short of the record says how little
 was missing; the over screen leads with the best of a run (a personal best, getting better, a mission nearly
-done), and a few very short runs in a row bring a tip. Big moments (a boss beaten, a hit, a second life) play out in a short slow motion.
+done), and a few very short runs in a row bring a tip. Ending a run from the pause screen keeps what it earned; the pause
+screen also shows how far this run has come on today's missions. Big moments (a boss beaten, a hit, a second life) play out in a short slow motion.
 
 The trophy screen shows **your last runs** as a chart with the average of the last ten.
 New players start with a short **training** (move, sparks, close calls, dash, overdrive) that can be replayed or

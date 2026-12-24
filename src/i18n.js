@@ -161,9 +161,9 @@ export const en = {
     weekly1: ['Week one', 'Finish a weekly challenge'], weekly4: ['Every week', 'Finish {n} weekly challenges'],
     rush3: ['Gladiator', 'Beat {n} bosses in one boss rush'], rush5: ['Prism breaker', 'Beat {n} bosses in one boss rush'],
   },
-  paused: 'Paused', resume: 'Resume', menu: 'Menu',
+  paused: 'Paused', resume: 'Resume', menu: 'Menu', endRun: 'End run (keep what you earned)', gaveUpTitle: 'RUN ENDED',
   gameOver: 'GAME OVER', time: 'Time', level: 'Level', maxCombo: 'Best combo', nearMisses: 'Close calls', smashed: 'Smashed',
-  newRecord: 'NEW RECORD!', clutch: 'HELD ON! 🛡️', titleRecord: 'RECORD RUN!', titleStrong: 'STRONG RUN!', missionClose: 'Nearly ({n}/{m}):', bestNew: 'Personal best', trendUp: '📈 You are getting better: last 5 runs +{n} %',
+  newRecord: 'NEW RECORD!', clutch: 'HELD ON! 🛡️', titleStrong: 'STRONG RUN!', missionClose: 'Nearly ({n}/{m}):', bestNew: 'Personal best', trendUp: '📈 You are getting better: last 5 runs +{n} %',
   bests: { combo: 'combo', time: 'time', level: 'level', zone: 'zone', bosses: 'bosses' },
   tips: {
     dash: 'Double-tap to dash: for a moment you fly straight through everything.',
@@ -381,9 +381,9 @@ export const de = {
     weekly1: ['Erste Woche', 'Schaffe eine Wochen-Challenge'], weekly4: ['Jede Woche', 'Schaffe {n} Wochen-Challenges'],
     rush3: ['Gladiator', 'Besiege {n} Bosse in einem Boss-Ansturm'], rush5: ['Prismenbrecher', 'Besiege {n} Bosse in einem Boss-Ansturm'],
   },
-  paused: 'Pause', resume: 'Weiter', menu: 'Menü',
+  paused: 'Pause', resume: 'Weiter', menu: 'Menü', endRun: 'Runde beenden (Gewinn bleibt)', gaveUpTitle: 'RUNDE BEENDET',
   gameOver: 'GAME OVER', time: 'Zeit', level: 'Level', maxCombo: 'Beste Combo', nearMisses: 'Knappe Ausweicher', smashed: 'Zerschmettert',
-  newRecord: 'NEUER REKORD!', clutch: 'DURCHGEHALTEN! 🛡️', titleRecord: 'REKORDRUNDE!', titleStrong: 'STARKE RUNDE!', missionClose: 'Fast ({n}/{m}):', bestNew: 'Neue Bestleistung', trendUp: '📈 Du wirst besser: letzte 5 Runden +{n} %',
+  newRecord: 'NEUER REKORD!', clutch: 'DURCHGEHALTEN! 🛡️', titleStrong: 'STARKE RUNDE!', missionClose: 'Fast ({n}/{m}):', bestNew: 'Neue Bestleistung', trendUp: '📈 Du wirst besser: letzte 5 Runden +{n} %',
   bests: { combo: 'Combo', time: 'Zeit', level: 'Level', zone: 'Zone', bosses: 'Bosse' },
   tips: {
     dash: 'Doppeltippen zum Dashen: einen Moment lang fliegst du durch alles hindurch.',

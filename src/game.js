@@ -716,8 +716,8 @@ function makeResult(run) {
     sparks: run.sparksGot, gold: run.goldGot, dashNear: run.dashNear, od: run.odCount, legend: run.legendTaken,
     mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), prestige: run.prestige, crystals: crystalsFor(run), why: crystalParts(run), overtime: Math.ceil(run.overtime), mode: run.mode, revived: run.revived,
     pace: [...run.pace, Math.round(run.score)], track: run.track, zone: run.zone + 1, powerups: run.powerGot,
-    stars: run.stars || 0, won: !!run.won, bounties: run.bounties, timeUp: !!run.timeUp,
-    killer: run.won || run.timeUp ? null : run.lastHit || null,
+    stars: run.stars || 0, won: !!run.won, bounties: run.bounties, timeUp: !!run.timeUp, gaveUp: !!run.gaveUp,
+    killer: run.won || run.timeUp || run.gaveUp ? null : run.lastHit || null,
   };
 }
 
@@ -746,6 +746,17 @@ function timeUp(run) {
   run.hazards = [];
   fxRing(run.fx, run.player.x, run.player.y, '125,249,255', 300, 0.8, 10);
   emit(run, 'timeUp');
+}
+
+// The player ends the run from the pause screen: it counts like any other end (what it earned is kept – losing a
+// run's crystals for leaving would punish stopping, and stopping should always be fine).
+export function giveUp(run) {
+  if (run.over) return;
+  run.over = true; run.gaveUp = true;
+  checkMissions(run);
+  run.result = makeResult(run);
+  for (const h of run.hazards) h.dead = true;
+  fxRing(run.fx, run.player.x, run.player.y, '125,249,255', 260, 0.7, 8);
 }
 
 function die(run) {
