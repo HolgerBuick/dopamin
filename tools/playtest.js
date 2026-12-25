@@ -6,6 +6,7 @@
 import { createRun, step } from '../src/game.js';
 import { lexOf } from '../src/content/lexicon.js';
 import { botStep } from './bot.js';
+import { createBannerQueue } from '../src/banners.js';
 import { TUNE } from '../src/config.js';
 
 const SKILL = {
@@ -13,8 +14,8 @@ const SKILL = {
   normal: { decide: 0.16, react: 0.22, dash: 0.55 },
   good: { decide: 0.1, react: 0.16, dash: 0.8 },
 };
-// events that show a big banner in main.js (handleEvents); a repeated combo mark, a power-up and a lost bounty
-// only show when no other banner is being read, and are not counted
+// events that show a big banner (feedback.js); a repeated combo mark, a power-up and a lost bounty only show when
+// no other banner is being read, and are not counted. They go through the game's own queue (src/banners.js).
 const BANNER = ['od', 'milestone', 'event', 'bountyCaught', 'timeUp', 'boss', 'bossDown', 'bossGone', 'star', 'win', 'revive', 'mission', 'overtime', 'zone'];
 // moments that feel like a reward
 const REWARD = ['levelup', 'od', 'power', 'milestone', 'bossDown', 'bountyCaught'];
@@ -25,8 +26,9 @@ export function playtest({ seed = 1, skill = 'normal', meta = {}, mode = 'normal
   let rnd = seed * 9301 + 49297;
   const rand = () => ((rnd = (rnd * 9301 + 49297) % 233280) / 233280);
   const seen = new Map(); // hazard → run time it came on the screen
-  const out = { hits: [], banners: [], rewards: [], levelups: 0, levelTimes: [], quiet: [], time: 0, firstHit: null };
+  const out = { hits: [], banners: [], asked: 0, rewards: [], levelups: 0, levelTimes: [], quiet: [], time: 0, firstHit: null };
   let decideT = 0, wall = 0;
+  const banners = createBannerQueue((b) => out.banners.push({ t: wall, type: b.txt }));
   while (!run.over && wall < maxTime) {
     for (const h of run.hazards) {
       if (seen.has(h)) continue;
@@ -46,8 +48,9 @@ export function playtest({ seed = 1, skill = 'normal', meta = {}, mode = 'normal
     const p = run.player, before = p.shield + p.lives, hitBefore = new Set(run.hazards.filter((h) => h.hit));
     step(run, dt);
     wall += dt;
+    banners.tick(wall);
     for (const e of run.out) {
-      if (BANNER.includes(e.type) && !(e.type === 'milestone' && !e.first)) out.banners.push({ t: wall, type: e.type });
+      if (BANNER.includes(e.type) && !(e.type === 'milestone' && !e.first)) { out.asked++; banners.push({ txt: e.type }, wall); }
       if (REWARD.includes(e.type) || (e.type === 'spark' && e.gold)) out.rewards.push({ t: wall, type: e.type });
       if (e.type === 'levelup') { out.levelups++; out.levelTimes.push(wall); }
     }
@@ -82,10 +85,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const bannerCount = {};
   for (const b of res.flatMap((r) => r.banners)) bannerCount[b.type] = (bannerCount[b.type] || 0) + 1;
   console.log(`banners per minute: ${(res.reduce((a, r) => a + r.banners.length, 0) / mins).toFixed(1)} (${Object.entries(bannerCount).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / mins).toFixed(1)}`).join(', ')})`);
-  // banners closer than 1.2 s (how long one shows) to the one before: they cut each other off
-  let cut = 0, total = 0;
-  for (const r of res) for (let i = 1; i < r.banners.length; i++) { total++; if (r.banners[i].t - r.banners[i - 1].t < 1.2) cut++; }
-  console.log(`banners cut off by the next one: ${Math.round((cut / Math.max(1, total)) * 100)} %`);
+  // asked for while too many were waiting, or too late by their turn
+  const asked = res.reduce((a, r) => a + r.asked, 0), shown = res.reduce((a, r) => a + r.banners.length, 0);
+  console.log(`banners left out as the screen was busy: ${Math.round((1 - shown / Math.max(1, asked)) * 100)} %`);
   console.log(`level-ups per minute: ${(res.reduce((a, r) => a + r.levelups, 0) / mins).toFixed(1)}`);
   // the longest stretch without a reward moment, per run (from the start)
   const gaps = res.map((r) => { let last = 0, g = 0; for (const x of r.rewards) { g = Math.max(g, x.t - last); last = x.t; } return Math.max(g, r.time - last); });

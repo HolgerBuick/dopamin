@@ -1,7 +1,7 @@
 // Hits and their answers: contact, shields and lives, smashing, the blast, the second life, death.
 import { DEATH_BY_ID } from '../content/deaths.js';
 import { lexOf } from '../content/lexicon.js';
-import { burst, text, ring as fxRing, flash } from '../fx.js';
+import { burst, text, points, ring as fxRing, flash } from '../fx.js';
 import { multiplier, makeResult, checkMissions } from './score.js';
 import { emit } from './core.js';
 import { bumpCombo, addSpark, catchBounty } from './rewards.js';
@@ -54,7 +54,7 @@ export function smash(run, h) {
   run.score += pts;
   burst(run.fx, h.x, h.y, '130,180,255', 24, 380, 4);
   burst(run.fx, h.x, h.y, '255,255,255', 8, 250, 2);
-  text(run.fx, h.x, h.y, '+' + pts, '#ffd23f', 22);
+  points(run.fx, h.x, h.y, pts, '#ffd23f', 22);
   run.fx.shake = Math.max(run.fx.shake, 7);
   run.hitstop = Math.max(run.hitstop, 0.025);
   emit(run, 'smash');

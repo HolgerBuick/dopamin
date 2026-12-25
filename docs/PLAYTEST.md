@@ -15,7 +15,7 @@ What players of short action games generally like, and how Dopamin is checked ag
 | The first runs teach before they punish | run length of a new player | 30–60 s, not 10–20 |
 | A death is your own fault | warning before a hit (time since the hazard came on the screen) | median ≥ 1 s, few under 0.5 s |
 | Something good happens all the time | longest wait for a reward moment (level-up, overdrive, power-up, combo mark, golden spark, boss, bounty) | under 15 s |
-| The screen stays readable | big banners per minute, banners cut off by the next | few; none cut off |
+| The screen stays readable | big banners per minute, banners left out because the screen was busy | few; none cut off (src/banners.js) |
 | One obvious thing to do | what the title screen shows a new player | play, the journey, the shop, missions |
 | Quick to try again | taps and seconds from death to the next run | one tap, about 2 s |
 
@@ -78,3 +78,13 @@ today, shop, trophies), settings behind ⚙️, a first launch with only the pla
 straight into the first run; the over screen shows a story of at most two lines and folds the numbers away. Both
 fit a 390×800 screen without scrolling. The setting for how powers are chosen is gone: one behaviour for
 everybody. The reasons are in docs/UX.md.
+
+### Readability (December 2026, second review)
+
+- **Numbers on the player**: every spark and close call made its own "+n", and several stacked on the figure.
+  Points that come quickly at about the same place are now one number (`points` in fx.js).
+- **Banners over menus**: "New: journey, today …" and "Level 2!" covered the title and the over screen; away from a
+  run a banner is now a small note at the top.
+- **Waiting banners**: only the newest one waited, so "Mission done!" could be lost to a zone banner; now two wait
+  in order.
+

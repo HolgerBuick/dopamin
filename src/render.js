@@ -395,10 +395,11 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
     ctx.fillStyle = `rgb(${COL.spark})`; ctx.fillRect(0, y, W * Math.min(1, run.xp / run.xpNext), 4);
 
     ctx.textAlign = 'left';
-    ctx.font = `900 32px ${font}`; ctx.fillStyle = '#fff';
-    ctx.shadowColor = 'rgba(255,61,139,0.8)'; ctx.shadowBlur = 12;
+    // (the pink glow is an outline: a shadow blur on every frame is expensive on phones)
+    ctx.font = `900 32px ${font}`; ctx.fillStyle = '#fff'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(255,61,139,0.35)'; ctx.lineWidth = 6;
+    ctx.strokeText(fmt(run.score), 14, y + 40);
     ctx.fillText(fmt(run.score), 14, y + 40);
-    ctx.shadowBlur = 0;
     // ahead of (green) or behind (red) the record run at this moment
     if (run.ghost?.pace?.length > 1 && !run.challenge) {
       const sx = 14 + ctx.measureText(fmt(run.score)).width + 8, d = Math.round(run.score - paceAt(run.ghost.pace, run.t));
@@ -434,9 +435,12 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
       const gr = ctx.createLinearGradient(bx, 0, bx + bw, 0);
       if (od) { gr.addColorStop(0, '#fff3b0'); gr.addColorStop(1, '#ffb300'); } else { gr.addColorStop(0, '#ff3d8b'); gr.addColorStop(1, '#ffd23f'); }
       ctx.fillStyle = gr;
-      if (od || k > 0.8) { ctx.shadowColor = od ? '#ffb300' : '#ff3d8b'; ctx.shadowBlur = 10 + 8 * Math.sin(time * 14); }
+      // nearly full or in overdrive: a pulsing rim
+      if (od || k > 0.8) {
+        ctx.strokeStyle = od ? 'rgba(255,179,0,0.45)' : 'rgba(255,61,139,0.45)'; ctx.lineWidth = 4 + 3 * Math.sin(time * 14);
+        roundRect(bx, by, Math.max(bh, bw * k), bh, 7); ctx.stroke();
+      }
       roundRect(bx, by, Math.max(bh, bw * k), bh, 7); ctx.fill();
-      ctx.shadowBlur = 0;
     }
     ctx.font = `800 9px ${font}`; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,0.9)';
     ctx.fillText(tr(od ? 'overdriveBar' : 'adrenaline') + (run.overtime ? ` · ⏱ ${tr('overtimeHud')} +${Math.ceil(run.overtime)}` : ''), W / 2, by + 10);

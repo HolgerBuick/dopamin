@@ -31,7 +31,9 @@ export function createUpdater(onTitle) {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
-      navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ keep: [...APP_FILES, ...EXTRA] })).catch(() => {});
+      const keep = () => navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ keep: [...APP_FILES, ...EXTRA] })).catch(() => {});
+      keep();
+      navigator.serviceWorker.addEventListener('controllerchange', keep); // a new worker starts with an empty cache
     }
   }
   return reloadIfIdle;

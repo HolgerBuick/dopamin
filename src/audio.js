@@ -11,7 +11,7 @@ export function createAudio() {
   const mus = { mode: 'off', intensity: 1, od: false, step: 0, next: 0, kicks: [] };
 
   function init() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    if (ac) { if (ac.state !== 'running') ac.resume(); return; } // (iPhones also 'interrupt', e.g. for a call)
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ac = new AC();
@@ -177,6 +177,8 @@ export function createAudio() {
   const bpm = () => (mus.mode === 'menu' ? 96 : Math.min(170, 118 + (mus.intensity - 1) * 22) + (mus.od ? 8 : 0));
   const stepLen = () => 60 / bpm() / 4;
   function schedule() {
+    // after a stall (a busy or sleeping phone) go on from now, instead of playing the missed beats all at once
+    if (mus.next < ac.currentTime - 0.2) mus.next = ac.currentTime;
     while (mus.next < ac.currentTime + 0.12) { playStep(mus.step, mus.next); mus.next += stepLen(); mus.step++; }
   }
   function kick(t) {

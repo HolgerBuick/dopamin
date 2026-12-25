@@ -1,7 +1,8 @@
 :root { color-scheme: dark; --ink: #f5f0ff; --dim: #a99bd6; --pink: #ff3d8b; --gold: #ffd23f; --cyan: #7df9ff; --mint: #50ffc8; --card: #1d1238; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
 html, body { margin: 0; height: 100%; background: #0b0716; color: var(--ink); font: 16px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; overscroll-behavior: none; }
-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+canvas { display: block; }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; } /* the game field; other canvases sit in the page */
 #sa { position: fixed; top: 0; padding-top: env(safe-area-inset-top, 0px); visibility: hidden; pointer-events: none; }
 .hidden { display: none !important; }
 
@@ -167,7 +168,7 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 .sharebtn { background: linear-gradient(135deg, #3d7bff, #7df9ff); color: #041226; border: none; }
 .row2 { display: flex; gap: 10px; }
 .qrbox { background: #fff; padding: 12px; border-radius: 20px; box-shadow: 0 0 40px #7df9ff55; line-height: 0; }
-#qrCanvas { position: static; display: block; inset: auto; z-index: auto; width: min(220px, 56vw); height: min(220px, 56vw); image-rendering: pixelated; touch-action: auto; }
+#qrCanvas { width: min(220px, 56vw); height: min(220px, 56vw); image-rendering: pixelated; }
 .sharelink { font-size: 13px; color: var(--dim); word-break: break-all; max-width: 320px; text-align: center; }
 .sharegrid { width: min(360px, 100%); }
 .sharegrid button { font-size: 13px; }
@@ -213,7 +214,7 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 .weekly.done button { display: none; }
 /* the score curve after a run */
 .ocurve { width: min(300px, 80vw); display: flex; flex-direction: column; gap: 2px; }
-#oCurve { position: static; inset: auto; width: 100%; height: auto; aspect-ratio: 4 / 1; touch-action: auto; background: rgba(29, 18, 56, 0.6); border-radius: 10px; }
+#oCurve { width: 100%; height: auto; aspect-ratio: 4 / 1; background: rgba(29, 18, 56, 0.6); border-radius: 10px; }
 .ocurve .legend { display: flex; justify-content: center; gap: 14px; font-size: 11px; font-weight: 700; }
 .ocurve .you { color: #ff3d8b; } .ocurve .rec { color: #7df9ff; }
 .ocurve .you::before { content: '━ '; } .ocurve .rec::before { content: '┅ '; }
@@ -228,7 +229,7 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 .coach .cbar i { background: linear-gradient(90deg, #7df9ff, #50ffc8); transition: width 0.2s; }
 /* the last runs on the trophy screen */
 .history { width: min(420px, 100%); display: flex; flex-direction: column; gap: 4px; }
-#histCanvas { position: static; inset: auto; width: 100%; height: auto; aspect-ratio: 680 / 220; touch-action: auto; background: rgba(29, 18, 56, 0.6); border-radius: 12px; }
+#histCanvas { width: 100%; height: auto; aspect-ratio: 680 / 220; background: rgba(29, 18, 56, 0.6); border-radius: 12px; }
 /* the daily reward's week calendar */
 .gift .gtop { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
 .gcal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding-right: 6px; }
@@ -257,7 +258,7 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 /* the style preview: your figure with skin and trail, flying a figure eight */
 .pvlabel { font-size: 12px; color: #b9addf; margin-top: -4px; }
 .mrow.tried { outline: 2px solid var(--cyan); box-shadow: 0 0 12px rgba(125, 249, 255, 0.3); }
-.spreview { width: min(360px, 100%); height: 120px; border-radius: 16px; border: 1px solid #ffffff22; flex-shrink: 0; }
+.spreview { width: min(360px, 100%); height: 120px; border-radius: 16px; border: 1px solid #ffffff22; flex-shrink: 0; position: sticky; top: 0; z-index: 3; background: #0b0716; box-shadow: 0 10px 24px #000c; }
 /* the first time something shows up in a run: what it is and how to deal with it */
 .meet { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom)); width: min(360px, 92vw);
   z-index: 6; pointer-events: none; display: flex; gap: 10px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 14px;

@@ -166,6 +166,15 @@ try {
   await page.locator('#metaList .mrow').nth(6).locator('.t').click(); // the ice skin's row, not its button
   ok((await page.textContent('#pvLabel')).includes('Eis') && (await page.evaluate(() => window.__dopamin.save.skin)) !== 'ice', 'tapping a look tries it on without buying');
   await page.waitForTimeout(400); await shot('7a-tryon');
+  ok(await page.evaluate(() => {
+    const shop = document.getElementById('shop'), view = () => document.getElementById('stylePreview').getBoundingClientRect(), was = shop.scrollTop;
+    shop.scrollTop = 0;
+    const clear = view().bottom <= document.getElementById('metaList').getBoundingClientRect().top;
+    shop.scrollTop = 1e4;
+    const stays = view().top >= 0 && view().top < 80;
+    shop.scrollTop = was;
+    return clear && stays;
+  }), 'the preview covers nothing at the top and stays in sight while scrolling');
   ok((await page.locator('#metaList .mrow').count()) === 26, 'twelve skins, eight trails, six death effects');
   ok((await page.locator('#metaList .mrow').nth(11).textContent()).includes('Stufe 30'), 'level skin locked with its level');
   await page.locator('#metaList .mrow').nth(5).locator('button').click();

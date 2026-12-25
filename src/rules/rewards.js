@@ -2,7 +2,7 @@
 // power-ups and bounties.
 import { TUNE } from '../config.js';
 import { POWERUPS, POWER_BY_ID } from '../content/powerups.js';
-import { burst, text, ring as fxRing, flash } from '../fx.js';
+import { burst, text, points, ring as fxRing, flash } from '../fx.js';
 import { clamp } from '../util.js';
 import { MILESTONES, xpFor, multiplier, perksLeft } from './score.js';
 import { emit } from './core.js';
@@ -85,7 +85,7 @@ function nearMiss(run, h) {
   gainAdren(run, 0.13 * m.adren * (m.chain ? 2 : 1) * (m.phantom && h?.dashed ? 2 : 1));
   run.slow = TUNE.nearSlowmo * (m.warp ? 2.2 : 1);
   text(run.fx, p.x, p.y - 30, { key: 'near' }, '#7df9ff', 22);
-  text(run.fx, p.x, p.y - 8, '+' + pts, '#ffffff', 15);
+  points(run.fx, p.x, p.y - 8, pts, '#ffffff', 15);
   burst(run.fx, p.x, p.y, '125,249,255', 10, 200, 3);
   fxRing(run.fx, p.x, p.y, '125,249,255', 55, 0.35, 3);
   emit(run, 'near', { combo: run.combo });
@@ -171,7 +171,7 @@ function collect(run, s) {
   run.score += pts;
   run.xp += (s.gold ? 5 : 1) * m.xp;
   gainAdren(run, 0.012 * m.adren * (s.gold ? 4 : 1));
-  text(fx, s.x, s.y - 10, '+' + pts, s.gold ? '#ffd23f' : '#ffffff', s.gold ? 26 : 15 + Math.min(run.combo / 5, 10));
+  points(fx, s.x, s.y - 10, pts, s.gold ? '#ffd23f' : '#ffffff', s.gold ? 26 : 15 + Math.min(run.combo / 5, 10));
   burst(fx, s.x, s.y, s.gold ? '255,210,63' : '80,255,200', s.gold ? 24 : 8, s.gold ? 320 : 160, 3);
   if (s.gold) { fxRing(fx, s.x, s.y, '255,210,63', 70, 0.4, 5); flash(fx, '255,210,63', 0.2); fx.shake = Math.max(fx.shake, 5); }
   emit(run, 'spark', { combo: run.combo, gold: s.gold });

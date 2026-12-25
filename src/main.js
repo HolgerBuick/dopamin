@@ -52,7 +52,7 @@ let dying = 0, time = 0, mode = 'normal';
 const keys = { x: 0, y: 0 };
 let slow = { t: 0, dur: 1, k: 1 }; // a moment of slow motion (slowMo): seconds left, its length, the speed at its start
 
-const banners = createBanner(() => screen === 'play'), { banner } = banners;
+const banners = createBanner(() => screen === 'play' || screen === 'dying'), { banner } = banners;
 
 // What the screens in src/ui/ (and input.js, feedback.js) need from here.
 const ui = {

@@ -44,7 +44,7 @@ screen, a button, a reward or a pop-up: most ideas fit one of the places below, 
 | Shop | upgrades, looks with try-on, the ascent | `src/ui/shop.js` |
 | Trophies | trophies, codex, encounters, last runs, statistics | `src/ui/records.js` |
 | Settings (⚙️) | sound, music, vibration, calm effects, control speed, language, training, back up / restore progress, install, share | `home.js` `renderSettings` |
-| The run | HUD, ⚡ button, banners (queued, so none is cut off), first-meeting cards | `src/ui/levelup.js`, `src/ui/banner.js`, `src/render.js` |
+| The run | HUD, ⚡ button, banners (queued, so none is cut off; away from a run only a small note at the top), first-meeting cards | `src/ui/levelup.js`, `src/ui/banner.js`, `src/render.js` |
 | Pause | the stage goal, today's open missions with this run's progress, the powers taken (tap for what they do), resume, end run | `ui/pause.js` |
 | Over screen | headline, score, story, rewards, one thing to learn, details, again | `src/ui/over.js` |
 
