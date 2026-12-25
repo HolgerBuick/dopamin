@@ -1,17 +1,37 @@
 // The pause screen: the stage goal, the mutators, today's open missions and every power taken in this run (tap one
-// for what it does).
+// for what it does), and switches for sound, music and vibration: muting must not cost the run.
 import { PERK_BY_ID } from '../content/perks.js';
 import { MUTATOR_BY_ID } from '../content/mutators.js';
 import { MISSION_BY_ID } from '../content/missions.js';
+import { writeSave } from '../save.js';
 import { fmt } from '../util.js';
 import { $, el, show } from './dom.js';
 
-// ui: tr, audio, journey; run (getter)
+// ui: save, tr, audio, vib, journey; run (getter)
 export function createPause(ui) {
-  const { tr, audio } = ui;
+  const { save, tr, audio, vib } = ui;
+  const SWITCHES = [['pSnd', 'sound', '🔊', '🔇', 'sound'], ['pMus', 'music', '🎵', '🎵', 'music'], ['pVib', 'vibrate', '📳', '📴', 'vibrate']];
+  function switches() {
+    for (const [id, key, on, off, name] of SWITCHES) {
+      const b = $(id);
+      b.textContent = save[key] ? on : off;
+      b.classList.toggle('off', !save[key]);
+      b.setAttribute('aria-label', tr(name));
+      b.setAttribute('aria-pressed', String(!!save[key]));
+    }
+  }
+  for (const [id, key] of SWITCHES) {
+    $(id).onclick = () => {
+      save[key] = !save[key]; writeSave(save);
+      audio.init(); audio.set({ sound: save.sound, music: save.music }); audio.sfx.ui();
+      if (key === 'vibrate') vib(40);
+      switches();
+    };
+  }
   function render() {
     const run = ui.run;
     if (!run) return;
+    switches();
     const sg = run.stage, { goalText, starStr } = ui.journey;
     show('pGoal', !!sg);
     if (sg) $('pGoal').textContent = `${tr('stageN', { n: sg.id })} · ${starStr(run.stars)} · ${goalText(sg, Math.min(2, run.stars))}`;

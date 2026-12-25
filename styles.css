@@ -272,6 +272,9 @@ h2 { margin: 8px 0 0; font-size: 22px; }
 .meet b { color: #7df9ff; font-size: 14px; }
 .meet b em { font-style: normal; color: var(--gold); margin-right: 6px; }
 /* the pause screen: mutators and the powers of this run */
+.ptoggles { display: flex; gap: 10px; }
+.ptoggles button { width: 52px; height: 44px; padding: 0; font-size: 20px; border-radius: 12px; }
+.ptoggles button.off { opacity: 0.45; }
 .pmuts { font-size: 22px; letter-spacing: 4px; }
 .pperks { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: min(360px, 100%); }
 .pperks button { font-size: 20px; padding: 6px 10px; border-radius: 12px; }

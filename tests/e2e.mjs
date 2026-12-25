@@ -121,6 +121,10 @@ try {
   await page.locator('#pPerks button').first().click();
   ok((await page.textContent('#pDesc')).includes(':'), 'tapping a power explains it');
   ok(await visible('pMissions') && (await page.locator('#pMissions li').count()) >= 1 && /\d+\/\d+/.test(await page.textContent('#pMissions')), 'pause shows the open missions and this run\'s progress');
+  await page.click('#pSnd');
+  ok(await page.evaluate(() => window.__dopamin.save.sound === false) && (await page.textContent('#pSnd')) === '🔇', 'sound off from the pause screen');
+  await page.click('#pSnd');
+  ok(await page.evaluate(() => window.__dopamin.save.sound), 'and on again');
   await shot('5b-pause');
   await page.click('#resumeBtn');
   ok(await page.evaluate(() => window.__dopamin.save.met.includes('warden') && window.__dopamin.save.met.includes('bullet')), 'boss and its bullets are met');
