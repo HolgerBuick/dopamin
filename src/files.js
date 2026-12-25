@@ -4,6 +4,7 @@ const src = (dir, names) => names.map((n) => `src/${dir}${n}.js`);
 export const APP_FILES = [
   'index.html', 'styles.css',
   ...src('', ['audio', 'config', 'files', 'fx', 'game', 'i18n', 'main', 'qr', 'render', 'rng', 'save', 'share', 'util']),
+  ...src('rules/', ['boss', 'core', 'damage', 'end', 'hazards', 'powers', 'rewards', 'score']),
   ...src('content/', ['achievements', 'bosses', 'chest', 'deaths', 'events', 'hazards', 'journey', 'lexicon', 'meta', 'missions',
     'modes', 'mutators', 'perks', 'powerups', 'ranks', 'skins', 'streak', 'trails', 'tutorial', 'weekly', 'zones']),
   ...src('ui/', ['chest', 'dom', 'home', 'journey', 'over', 'records', 'sharing', 'shop']),

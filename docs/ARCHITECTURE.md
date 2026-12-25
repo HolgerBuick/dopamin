@@ -11,7 +11,8 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 | `src/ui/*.js` | Screens with their own state, each made by `createX(ui)` with what it needs from main.js (`ui`: save, tr, audio, vib, setScreen, banner, getters for run/demo/screen …): `home.js` (the hub: play screen, today tab, settings, tab bar and its dots, the unlock steps, the gift, missions, weekly challenge, challenge links, install), `over.js` (`settle(run)` writes a run into the save, `show()` the over screen with its story), `shop.js` (upgrades, looks, try-on preview), `records.js` (trophies, codex, encounters, last runs, statistics), `journey.js` (chapters, stages, stars on the over screen), `chest.js`, `sharing.js` (share screen); `dom.js` has `$`, `el`, `show` |
 | `src/files.js` | `APP_FILES`: every file of the game, for the update check |
 | `tools/playtest.js` | Play test with a human-like bot (reaction time, misses): run length, hits and their warning, banners, rewards – see docs/PLAYTEST.md |
-| `src/game.js` | **The rules.** `createRun`, `step(run, dt)`, close calls, hits, overdrive, sparks, XP, level-up choices. Pure – no DOM |
+| `src/game.js` | **The rules**, the entry: `createRun`, `step(run, dt)`, the player's movement and dash; exports all the rules. Pure – no DOM |
+| `src/rules/*.js` | `rewards` (close calls, combo, overdrive, sparks, level-ups, power-ups, bounties), `damage` (hits, shields, smashing, death), `hazards` (spawning, movement, events, zones), `boss`, `powers` (perks), `score` (multiplier, crystals, missions, result), `end` (won, time up, ended), `core` |
 | `src/config.js` | `BASE` numbers of a run (changed by perks/upgrades into `run.mods`) and `TUNE` (pace) |
 | `src/content/perks.js` | Powers offered on level-up (rarity, max level, `mod`, `gain`; legendary ones have `needs`) |
 | `src/content/meta.js` | Permanent upgrades bought with crystals |

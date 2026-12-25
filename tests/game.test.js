@@ -211,7 +211,7 @@ test('English and German have the same texts, and every perk, upgrade, event, bo
 });
 
 test('all source files parse', () => {
-  const files = ['src', 'src/content'].flatMap((d) => readdirSync(new URL('../' + d, import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => d + '/' + f));
+  const files = ['src', 'src/content', 'src/rules', 'src/ui'].flatMap((d) => readdirSync(new URL('../' + d, import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => d + '/' + f));
   for (const f of files) {
     const r = spawnSync(process.execPath, ['--check', f], { cwd: new URL('..', import.meta.url) });
     assert.equal(r.status, 0, f + ': ' + r.stderr);
