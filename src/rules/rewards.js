@@ -10,8 +10,8 @@ import { nova } from './damage.js';
 import { addHazard } from './hazards.js';
 
 // ---------- power-ups ----------
-export function spawnPickup(run, id) {
-  const rng = run.rng, p = run.player;
+export function spawnPickup(run, id, rng = run.rng) {
+  const p = run.player;
   const def = id ? POWER_BY_ID[id] : rng.weighted(POWERUPS, (x) => x.weight);
   let x, y, tries = 0;
   do { x = rng.range(40, run.W - 40); y = rng.range(150, run.H - 70); } while (Math.hypot(x - p.x, y - p.y) < 130 && ++tries < 10);

@@ -1,6 +1,7 @@
 // Small helpers the other rule files share: events, the pick pause, replays (pace and ghost).
 import { TUNE } from '../config.js';
-import { clamp } from '../util.js';
+import { clamp, fmt } from '../util.js';
+import { streamRng } from '../rng.js';
 
 // Replays: `pace` is the score every TUNE.paceStep seconds, `track` the path as x,y pairs (0..1000 of the screen)
 // every TUNE.trackStep seconds. These read them at any time t, in between by straight lines.
@@ -17,6 +18,13 @@ export function ghostAt(track, t, W, H) {
   return { x: (lerpAt(track, i, 2, 0) / 1000) * W, y: (lerpAt(track, i, 2, 1) / 1000) * H };
 }
 
+// What belongs to the world draws from these (run.rng is for what the player causes: sparks, cards, loot).
+export const WORLD = { hazard: 1, event: 2, boss: 3, asked: 4, spark: 5, pickup: 6 };
+export function draw(run, kind) {
+  const n = (run.drawn[kind] = (run.drawn[kind] || 0) + 1);
+  return streamRng(run.seed, WORLD[kind], n);
+}
+
 export const emit = (run, type, data = {}) => run.out.push({ type, ...data });
 
 // Does the run stand still for a choice of powers? A level-up never stops it by itself: the power waits until the
@@ -24,7 +32,7 @@ export const emit = (run, type, data = {}) => run.out.push({ type, ...data });
 // still, and so it does for the free start power and a boss rush reward, which are chosen at once.
 export const waitsForPick = (run) => run.pendingLevels > 0 && (run.choosing || run.startPicks > 0 || run.bossPerks > 0);
 
-export const fmtPts = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+export const fmtPts = (n) => fmt(n);
 
 export function segDist(px, py, x1, y1, x2, y2) {
   const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy || 1;

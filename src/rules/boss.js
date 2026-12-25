@@ -5,7 +5,7 @@ import { modeOf } from '../content/modes.js';
 import { burst, text, ring as fxRing, flash } from '../fx.js';
 import { clamp } from '../util.js';
 import { multiplier, perksLeft } from './score.js';
-import { emit } from './core.js';
+import { emit, draw } from './core.js';
 import { bumpCombo, maxedBonus, addSpark } from './rewards.js';
 import { hurtPlayer } from './damage.js';
 import { eventApi } from './hazards.js';
@@ -75,7 +75,7 @@ export function updateBoss(run, b, dt) {
   }
   b.patT -= dt;
   if (b.patT <= 0) {
-    PATTERNS[b.def.patterns[b.pi % b.def.patterns.length]](run, b, run.rng, eventApi(run));
+    PATTERNS[b.def.patterns[b.pi % b.def.patterns.length]](run, b, draw(run, 'boss'), eventApi(run, { boss: b }));
     b.pi++;
     b.patT = Math.max(1.4, 2.4 - b.pi * 0.05);
   }

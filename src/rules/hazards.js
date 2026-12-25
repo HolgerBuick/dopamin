@@ -7,7 +7,7 @@ import { modeOf } from '../content/modes.js';
 import { burst, text, ring as fxRing, flash } from '../fx.js';
 import { clamp } from '../util.js';
 import { multiplier } from './score.js';
-import { emit, segDist, fmtPts } from './core.js';
+import { emit, segDist, fmtPts, draw } from './core.js';
 import { finishClose, addSpark } from './rewards.js';
 import { contact, smash } from './damage.js';
 
@@ -47,10 +47,11 @@ export function updateOrbs(run, dt) {
 }
 
 // The zone changes how often each hazard comes (zones.js weights). A builder may return several hazards.
-export function spawnHazard(run, id) {
+export function spawnHazard(run, id, rng = draw(run, 'hazard')) {
   const pool = HAZARDS.filter((h) => (run.only ? run.only.includes(h.id) : run.t >= h.from) && (!run.demo || h.demo)), zw = zoneOf(run.zone).weights;
-  const def = id ? HAZARD_BY_ID[id] : run.rng.weighted(pool, (h) => h.weight * (zw[h.id] ?? 1));
-  const made = [].concat(def.spawn(run, run.rng)).map((h) => ({ ...h, type: def.id }));
+  const def = id ? HAZARD_BY_ID[id] : rng.weighted(pool, (h) => h.weight * (zw[h.id] ?? 1));
+  const made = [].concat(def.spawn(run, rng)).map((h) => ({ ...h, type: def.id }));
+  if (made.length > 1) for (const h of made) if (h.snake || h.orbit) h.group = made; // slowed as one (game.js)
   for (const h of made) addHazard(run, h);
   return made[0];
 }
@@ -67,6 +68,7 @@ export function nextZone(run) {
     h.dead = true; h.nearDone = true;
   }
   run.hazards = [];
+  run.queue = run.queue.filter((q) => !q.wave); // the rest of an event's waves too: a moment to breathe
   const pts = Math.round((300 * run.zone + n * 20) * run.mods.value * multiplier(run));
   run.score += pts;
   run.hzT = 1.6; // a moment to breathe
@@ -85,20 +87,24 @@ export function addHazard(run, h) {
   if (h.kind !== 'body' && !run.demo) emit(run, 'warn');
 }
 
-export const eventApi = (run) => ({
+// wave: what an event adds later (swept away with a zone); boss: what a boss is still firing (ends with it)
+export const eventApi = (run, { boss, wave } = {}) => ({
   bullet: (x, y, a, speed, extra) => addHazard(run, { kind: 'body', type: 'bullet', x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 7, ttl: 9, entered: true, ...extra }),
   add: (h) => addHazard(run, h),
   spark: (x, y, gold) => addSpark(run, x, y, gold),
-  later: (s, fn) => run.queue.push({ at: run.t + s, fn }),
+  later: (s, fn) => run.queue.push({ at: run.t + s, fn, boss, wave }),
 });
 
 // `id` starts a certain event; without it one is chosen at random.
 export function startEvent(run, id) {
-  const pool = EVENTS.filter((e) => run.t >= e.from);
-  const ev = id ? EVENTS.find((e) => e.id === id) : pool.length && run.rng.weighted(pool, (e) => e.weight);
+  // a journey stage with certain hazards only gets events made of those
+  const pool = EVENTS.filter((e) => run.t >= e.from && (!run.only || e.types.every((t) => run.only.includes(t))));
+  // asked for by name (bounties of a stage or perk): a stream of its own, so it does not shift the others
+  const rng = draw(run, id ? 'asked' : 'event');
+  const ev = id ? EVENTS.find((e) => e.id === id) : pool.length && rng.weighted(pool, (e) => e.weight);
   if (!ev || run.over) return;
   emit(run, 'event', { id: ev.id });
-  ev.run(run, run.rng, eventApi(run));
+  ev.run(run, rng, eventApi(run, { wave: ev.types.length > 0 }));
 }
 
 // The splitter bursts: six shards fly outwards from where it was – step between two of them

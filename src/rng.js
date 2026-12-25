@@ -1,4 +1,9 @@
 // Small seeded random generator (mulberry32): runs can be replayed in tests with the same seed.
+// The stream for the n-th thing of a kind in a run with this seed (the n-th spawn, the n-th event ...). A world
+// drawn like this does not depend on what the player does or how fast the phone draws: the daily run, the weekly
+// challenge and the journey stages are the same for everybody.
+export const streamRng = (seed, kind, n) => makeRng(Math.imul((seed >>> 0) ^ Math.imul(kind, 0x9e3779b1), 0x85ebca6b) ^ Math.imul(n, 0xc2b2ae35));
+
 export function makeRng(seed = Date.now()) {
   let a = seed >>> 0;
   const r = () => {

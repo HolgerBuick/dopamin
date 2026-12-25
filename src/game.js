@@ -11,7 +11,7 @@ import { makeRng } from './rng.js';
 import { newFx, updateFx, burst, ring as fxRing } from './fx.js';
 import { clamp } from './util.js';
 import { xpFor, checkMissions } from './rules/score.js';
-import { emit, waitsForPick } from './rules/core.js';
+import { emit, waitsForPick, draw } from './rules/core.js';
 import { addSpark, updateSpark, spawnPickup, updatePickup } from './rules/rewards.js';
 import { spawnHazard, startEvent, updateHazard, updateOrbs, isQuiet, nextZone } from './rules/hazards.js';
 import { spawnBoss, updateBoss } from './rules/boss.js';
@@ -33,7 +33,7 @@ export { MILESTONES, crystalParts, crystalsFor, multiplier, perksLeft, scoreLog,
 // prestige: how often the player ascended (content/meta.js ascend): more crystals per run
 export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo = false, missions = [], mutators = [], mode = 'normal', stage = null, prestige = 0 } = {}) {
   const run = {
-    W, H, demo, meta, rng: makeRng(seed), t: 0,
+    W, H, demo, meta, seed, rng: makeRng(seed), drawn: {}, t: 0,
     score: 0, combo: 0, comboT: 0, maxCombo: 0, lastMs: 0, near: 0, smashed: 0, sparksGot: 0,
     goldGot: 0, bounties: 0, odCount: 0, dashNear: 0, bossKills: 0, bossN: 0, boss: null, bossT: TUNE.bossFirst,
     prestige, missions: missions.map((m) => ({ ...m, done: false })), mutators: mutators.filter((id) => MUTATOR_BY_ID[id]), legendTaken: 0,
@@ -76,7 +76,7 @@ export function step(run, dt) {
   updateFx(run.fx, dt);
   if (run.over || waitsForPick(run)) return;
   if (run.hitstop > 0) { run.hitstop -= dt; return; }
-  const p = run.player, m = run.mods, rng = run.rng;
+  const p = run.player, m = run.mods;
 
   // Close calls slow the world for a moment; overdrive slows it too. The player always moves at full speed.
   if (run.slow > 0) run.slow -= dt;
@@ -114,20 +114,22 @@ export function step(run, dt) {
     if (run.shieldT >= m.shieldRegen * (1 + 0.5 * run.overtime)) { run.shieldT = 0; p.shield++; emit(run, 'shieldUp'); fxRing(run.fx, p.x, p.y, '125,249,255', 40, 0.4, 3); }
   } else run.shieldT = 0;
 
-  // spawning
+  // spawning (the timers carry their overshoot: fast and slow phones keep the same timetable)
   run.hzT -= wdt;
   if (run.hzT <= 0) {
-    run.hzT = (Math.max(TUNE.minHazardEvery, TUNE.hazardEvery / Math.pow(run.intensity, 0.9)) * rng.range(0.7, 1.3)) / m.hazardRate / (1 + 0.2 * run.overtime) * (2 - openRamp(run)); // the calm start: half as often
-    if (run.hazards.length < 60 + Math.min(60, 15 * run.overtime) && (!run.boss || rng() < 0.3)) spawnHazard(run); // calmer during a boss
+    const r = draw(run, 'hazard');
+    run.hzT += (Math.max(TUNE.minHazardEvery, TUNE.hazardEvery / Math.pow(run.intensity, 0.9)) * r.range(0.7, 1.3)) / m.hazardRate / (1 + 0.2 * run.overtime) * (2 - openRamp(run)); // the calm start: half as often
+    if (run.hazards.length < 60 + Math.min(60, 15 * run.overtime) && (!run.boss || r() < 0.3)) spawnHazard(run, undefined, r); // calmer during a boss
   }
   run.spT -= wdt;
   if (run.spT <= 0) {
-    run.spT = TUNE.sparkEvery * rng.range(0.6, 1.4) * modeOf(run).sparkEvery;
-    if (run.sparks.length < TUNE.maxSparks) addSpark(run, rng.range(30, run.W - 30), rng.range(110, run.H - 60));
+    const r = draw(run, 'spark');
+    run.spT += TUNE.sparkEvery * r.range(0.6, 1.4) * modeOf(run).sparkEvery;
+    if (run.sparks.length < TUNE.maxSparks) addSpark(run, r.range(30, run.W - 30), r.range(110, run.H - 60));
   }
   if (!run.demo && !run.boss) {
     run.evT -= wdt;
-    if (run.evT <= 0) { run.evT = TUNE.eventEvery; startEvent(run); }
+    if (run.evT <= 0) { run.evT += TUNE.eventEvery; startEvent(run); }
     run.bossT -= wdt;
     if (run.bossT <= 0) spawnBoss(run);
   }
@@ -135,7 +137,11 @@ export function step(run, dt) {
     run.zoneT -= wdt;
     if (run.zoneT <= 0 && !run.boss) nextZone(run); // a boss fight is finished first
     run.powT -= wdt;
-    if (run.powT <= 0) { run.powT = (TUNE.powerEvery * rng.range(0.75, 1.25) * modeOf(run).powerEvery) / m.powerRate; spawnPickup(run); }
+    if (run.powT <= 0) {
+      const r = draw(run, 'pickup');
+      run.powT += (TUNE.powerEvery * r.range(0.75, 1.25) * modeOf(run).powerEvery) / m.powerRate;
+      spawnPickup(run, undefined, r);
+    }
     // journey stages with bounties: one every few seconds
     // ... and with the perk 'hunter'
     const huntEvery = run.stage?.bountyEvery || modeOf(run).bountyEvery || (m.hunter ? TUNE.huntEvery : 0);
@@ -144,14 +150,18 @@ export function step(run, dt) {
     run.pickups = run.pickups.filter((q) => !q.dead);
   }
   for (let i = run.queue.length - 1; i >= 0; i--) {
-    if (run.queue[i].at <= run.t) run.queue.splice(i, 1)[0].fn(run);
+    if (run.queue[i].at > run.t) continue;
+    const q = run.queue.splice(i, 1)[0];
+    // a wave a boss was still firing ends with it
+    if (!q.boss || (run.boss === q.boss && q.boss.phase !== 'leave')) q.fn(run);
   }
 
   // perk 'slowfield': moving things near the player are slowed down
   for (const h of run.hazards) {
     if (h.dead) continue; // destroyed a moment ago (a blast earlier in this step)
     if (run.over) break; // the last hit: nothing happens after it
-    const slowed = m.fieldSlow && h.kind === 'body' && Math.hypot(h.x - p.x, h.y - p.y) < m.fieldR;
+    // a snake or a pair of orbiters is slowed as one, so it does not come apart
+    const slowed = m.fieldSlow && h.kind === 'body' && (h.group || [h]).some((g) => !g.dead && Math.hypot(g.x - p.x, g.y - p.y) < m.fieldR);
     updateHazard(run, h, slowed ? wdt * (1 - m.fieldSlow) : wdt);
   }
   if (m.orbits && !run.over) updateOrbs(run, dt);

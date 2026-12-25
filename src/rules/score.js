@@ -1,4 +1,5 @@
 // Score, crystals, XP thresholds, missions and the result of a run.
+import { usable } from './powers.js';
 import { TUNE } from '../config.js';
 import { emit } from './core.js';
 import { MISSION_BY_ID } from '../content/missions.js';
@@ -38,7 +39,7 @@ export function makeResult(run) {
 }
 
 // Is there still a power to choose? (rollChoices would offer nothing when every power is at its maximum)
-export const perksLeft = (run) => PERKS.some((p) => (run.perks[p.id] || 0) < p.max && (p.rarity !== 'legendary' || p.needs.every((id) => run.perks[id])));
+export const perksLeft = (run) => PERKS.some((p) => (run.perks[p.id] || 0) < p.max && usable(run, p) && (p.rarity !== 'legendary' || p.needs.every((id) => run.perks[id])));
 
 export function checkMissions(run) {
   for (const m of run.missions) {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { createRun, step, rollChoices, pickPerk, reroll, xpFor, multiplier, recompute } from '../src/game.js';
+import { createRun, step, rollChoices, pickPerk, reroll, xpFor, multiplier, recompute, spawnBoss } from '../src/game.js';
 import { PERKS } from '../src/content/perks.js';
 import { META, metaCost, buyMeta } from '../src/content/meta.js';
 import { EVENTS } from '../src/content/events.js';
@@ -1532,4 +1532,55 @@ test('every mode has its icon in the history, and odd links are harmless', async
   const { parseChallenge } = await import('../src/share.js');
   for (const lang of ['de', 'en']) for (const id of Object.keys(MODES)) if (id !== 'tutorial') assert.ok(!makeTr(lang)('modeIcons.' + id).startsWith('modeIcons'), `${lang} ${id}`);
   for (const m of ['constructor', '__proto__', 'toString']) assert.equal(parseChallenge(`?c=5&m=${m}`).mode, 'normal');
+});
+
+test('the daily world is the same for everybody: whatever the player does and however fast the phone is', () => {
+  const world = (hz, move) => {
+    const run = createRun({ W: 390, H: 800, seed: 20261225, mode: 'daily' });
+    const seen = [], known = new Set();
+    for (let i = 0; i < 90 * hz; i++) {
+      run.player.inv = 1e9;
+      move(run, i / hz);
+      step(run, 1 / hz);
+      for (const h of run.hazards) if (!known.has(h)) { known.add(h); if (!h.of && h.type !== 'bullet' && h.type !== 'seeker' && !h.fromBoss && !h.shard) seen.push(h.type); }
+    }
+    return seen;
+  };
+  const still = world(60, () => {}), busy = world(120, (run, t) => { run.player.tx = 195 + Math.sin(t) * 150; run.player.ty = 500 + Math.cos(t * 1.3) * 200; });
+  const n = Math.min(still.length, busy.length);
+  let same = 0;
+  for (let i = 0; i < n; i++) if (still[i] === busy[i]) same++;
+  assert.ok(n > 40 && same / n > 0.9, `${same} of ${n} the same`);
+});
+
+test('what a boss is still firing ends with the boss', async () => {
+  const { PATTERNS } = await import('../src/content/bosses.js');
+  const { eventApi } = await import('../src/rules/hazards.js');
+  const run = quietRun();
+  run.player.inv = 1e9;
+  const b = spawnBoss(run);
+  b.patT = 1e9;
+  PATTERNS.spiral(run, b, run.rng, eventApi(run, { boss: b }));
+  run.boss = null;
+  for (let i = 0; i < 180; i++) step(run, 1 / 60);
+  assert.equal(run.hazards.filter((h) => h.type === 'bullet').length, 0);
+});
+
+test('no card that would do nothing under a mutator', () => {
+  const run = createRun({ W: 390, H: 800, seed: 3, mutators: ['nomagnet', 'nodash'] });
+  for (let i = 0; i < 300; i++) for (const id of rollChoices(run)) assert.ok(id !== 'magnet' && id !== 'dash', id);
+});
+
+test('a stage with certain hazards gets no other ones from events', async () => {
+  const { STAGES } = await import('../src/content/journey.js');
+  for (const stage of (STAGES || []).filter((s) => s.only)) {
+    const run = createRun({ W: 390, H: 800, seed: stage.seed, stage, mode: 'journey' });
+    const extra = new Set();
+    for (let i = 0; i < 60 * 60 && !run.over; i++) {
+      run.player.inv = 1e9; run.stars = 0; run.score = 0;
+      step(run, 1 / 60);
+      for (const h of run.hazards) if (!stage.only.includes(h.type) && !['bullet', 'seeker', 'bounty', 'ring', 'splitter'].includes(h.type) && !h.fromBoss) extra.add(h.type);
+    }
+    assert.deepEqual([...extra], [], stage.id);
+  }
 });

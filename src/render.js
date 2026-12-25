@@ -283,7 +283,8 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
 
   function skinColor(skin, time, i = 0) {
     if (!skin.rainbow) return skin.glow;
-    const h = ((((time * 120 + i * 25) % 360) + 360) % 360) / 60, x = Math.round(255 * (1 - Math.abs((h % 2) - 1)));
+    // (in 48 steps: every colour gets a glow sprite of its own, which is kept)
+    const h = Math.round(((((time * 120 + i * 25) % 360) + 360) % 360) / 7.5) / 8, x = Math.round(255 * (1 - Math.abs((h % 2) - 1)));
     const rgb = [[255, x, 0], [x, 255, 0], [0, 255, x], [0, x, 255], [x, 0, 255], [255, 0, x]][Math.floor(h) % 6];
     return rgb.join(',');
   }

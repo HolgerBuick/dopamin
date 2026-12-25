@@ -14,11 +14,14 @@ export function recompute(run) {
   run.mods = m;
 }
 
+// 'no magnet' and 'no dash' leave nothing for the powers that build on them
+export const usable = (run, p) => !(p.id === 'magnet' && run.mods.magnet === 0) && !(p.id === 'dash' && run.mods.noDash);
+
 // Three different perks for a level-up; rarer ones get likelier with the meta upgrade 'luck'.
 export function rollChoices(run, n = 3) {
   const luck = run.meta.luck || 0;
   const w = { common: RARITY_WEIGHT.common, rare: RARITY_WEIGHT.rare + luck * 3, epic: RARITY_WEIGHT.epic + luck * 3 };
-  const open = (p) => (run.perks[p.id] || 0) < p.max;
+  const open = (p) => (run.perks[p.id] || 0) < p.max && usable(run, p);
   const pool = PERKS.filter((p) => open(p) && p.rarity !== 'legendary');
   // a legendary perk whose two parts are taken is always offered
   const out = PERKS.filter((p) => p.rarity === 'legendary' && open(p) && p.needs.every((id) => run.perks[id])).slice(0, 1).map((p) => p.id);

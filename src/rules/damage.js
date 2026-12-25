@@ -13,7 +13,7 @@ export function contact(run, h) {
   if (run.buffs.ghost > 0 && run.od <= 0) { h.close = true; return; } // power-up 'ghost': through everything
   h.hit = true; h.close = false;
   if (run.od > 0) { if (h.kind === 'body') smash(run, h); return; }
-  if (p.inv > 0) return;
+  if (p.inv > 0) { if (h.pivot) h.hit = false; return; }
   if (h.kind === 'body') { h.dead = true; burst(fx, h.x, h.y, '255,55,85', 20, 300, 3); }
   run.lastHit = lexOf(h); // shown on the over screen when it was the last hit
   hurtPlayer(run);
@@ -63,7 +63,7 @@ export function smash(run, h) {
   // legendary 'meltdown': in overdrive a smashed hazard blows up its neighbours (one step, no endless chain)
   if (run.mods.odBlast && run.od > 0 && !h.blasted) {
     fxRing(run.fx, h.x, h.y, '255,120,40', 90, 0.35, 6);
-    for (const o of run.hazards) if (!o.dead && o.kind === 'body' && !o.bounty && Math.hypot(o.x - h.x, o.y - h.y) < 90) { o.blasted = true; smash(run, o); }
+    for (const o of run.hazards) if (!o.dead && o.kind === 'body' && !o.bounty && !(o.safe > 0) && Math.hypot(o.x - h.x, o.y - h.y) < 90) { o.blasted = true; smash(run, o); }
   }
 }
 
@@ -71,7 +71,7 @@ export function smash(run, h) {
 export function nova(run) {
   const p = run.player;
   for (const h of run.hazards) {
-    if (h.dead) continue;
+    if (h.dead || h.safe > 0) continue; // a small bounty just flying off
     if (h.kind === 'body') { if (Math.hypot(h.x - p.x, h.y - p.y) < 240) smash(run, h); }
     else h.dead = true;
   }
