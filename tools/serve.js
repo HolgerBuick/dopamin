@@ -12,11 +12,13 @@ const isPublic = (p) => FILES.has(p) || /^src\/[\w/-]+\.js$/.test(p) || /^icons\
 
 export function serve(port = 3000) {
   return http.createServer(async (req, res) => {
-    const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html');
+    let p;
+    try { p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html'); }
+    catch { res.writeHead(400).end('bad request'); return; }
     if (!isPublic(p)) { res.writeHead(404).end('not found'); return; }
     try { res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream', 'cache-control': 'no-cache' }).end(await readFile(join(ROOT, p))); }
     catch { res.writeHead(404).end('not found'); }
-  }).listen(port, () => console.log('Dopamin on http://localhost:' + port));
+  }).listen(port, process.env.HOST || '127.0.0.1', () => console.log('Dopamin on http://localhost:' + port)); // HOST=0.0.0.0: reachable from a phone in the same network
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) serve(+process.env.PORT || 3000);

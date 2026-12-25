@@ -107,7 +107,8 @@ today is played in the same world). The address bar is cleaned so a reload start
 `sw.js` is network-first with `cache: 'no-store'`, so every load gets the newest files. For an app that stays
 open, update.js fingerprints all game files (`APP_FILES` in src/files.js; a test checks the list is complete) when it returns to
 the foreground and reloads on the title screen if they changed - never during a run. A new file in `src/` must be
-added to `APP_FILES`.
+added to `APP_FILES`. If the page itself gets no answer within 4 s,
+the whole load comes from the cache (old and new files are not mixed).
 
 ## Legendary perks
 
@@ -161,3 +162,12 @@ after the daily reward and buying a skin). "Calm effects" (`save.calm`) tones do
 
 Tests: `tests/game.test.js` (rules in node, deterministic via seed) and `tests/e2e.mjs` (browser). The browser
 test reaches into the game through `window.__dopamin` to set up situations quickly.
+
+## Randomness
+
+`run.rng` is for what the player causes (cards, loot, scattered sparks). What makes the world – hazard spawns,
+events, spark and power-up timing, boss patterns – draws from a seeded stream of its own for every single spawn
+(`draw(run, kind)` in `rules/core.js`). So the daily run, the weekly challenge and the stages are the same for
+everybody, whatever they do and however fast the phone is. New world randomness must use `draw`, never `run.rng`;
+timers add their interval (`+=`) so frame rates keep one timetable. A test compares 60 and 120 Hz.
+

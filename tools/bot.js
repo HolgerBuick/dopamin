@@ -1,6 +1,7 @@
 // A simple computer player for balance checks (node only, not part of the game): it steers away from what is
 // coming, collects sparks, dashes through things that are about to hit it, rams in overdrive and fights bosses.
 // `playStage(stage)` plays one journey stage and returns its result; `node tools/bot.js` prints a table.
+import { fileURLToPath } from 'node:url';
 import { createRun, step, rollChoices, pickPerk, dash } from '../src/game.js';
 
 const segDist = (px, py, x1, y1, x2, y2) => {
@@ -89,7 +90,7 @@ export function playStage(stage, { seed = stage.seed, maxTime = 240, meta = {} }
 }
 
 // node tools/bot.js – stars the bot gets on every stage (seed: the stage's own and two more)
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { STAGES, metricOf } = await import('../src/content/journey.js');
   for (const s of STAGES) {
     const res = [s.seed, s.seed + 1, s.seed + 2].map((seed) => playStage(s, { seed }));

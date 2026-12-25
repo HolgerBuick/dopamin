@@ -464,7 +464,7 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
     // right side, below the pause button: level, shields, lives
     ctx.textAlign = 'right';
     let rx = W - 14;
-    const hearts = p.lives > 5 ? `♥×${p.lives}` : '♥'.repeat(Math.max(0, p.lives));
+    const hearts = run.mode === 'tutorial' ? '' : p.lives > 5 ? `♥×${p.lives}` : '♥'.repeat(Math.max(0, p.lives));
     ctx.font = `900 18px ${font}`; ctx.fillStyle = '#ff4f7b'; ctx.fillText(hearts, rx, y + 70);
     rx -= ctx.measureText(hearts).width + 8;
     if (p.shield > 0) { const sh = p.shield > 4 ? `◆×${p.shield}` : '◆'.repeat(p.shield); ctx.fillStyle = `rgb(${COL.player})`; ctx.fillText(sh, rx, y + 70); rx -= ctx.measureText(sh).width + 8; }

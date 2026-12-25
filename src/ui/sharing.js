@@ -18,8 +18,10 @@ export function createSharing(ui) {
   function openShare(from) {
     audio.init(); audio.sfx.ui();
     const r = from === 'over' && ui.run?.result ? ui.run.result : null, best = save.best.score;
-    const link = r ? challengeLink(BASE, { score: r.score, mode: ui.run.mode, day: ui.run.day, week: ui.run.weekly?.week }) : challengeLink(BASE, { score: best });
-    const text = r ? tr(modeOf(ui.run).share, { n: fmt(r.score), b: r.bossKills }) : best ? tr('shareTextBest', { n: fmt(best) }) : tr('shareText');
+    // a journey stage has its own start and powers, which a link cannot carry: an invitation, not a challenge
+    const stage = r && ui.run.stage;
+    const link = stage ? BASE : r ? challengeLink(BASE, { score: r.score, mode: ui.run.mode, day: ui.run.day, week: ui.run.weekly?.week }) : challengeLink(BASE, { score: best });
+    const text = stage ? tr('shareTextStage', { id: stage.id, n: fmt(r.score) }) : r ? tr(modeOf(ui.run).share, { n: fmt(r.score), b: r.bossKills }) : best ? tr('shareTextBest', { n: fmt(best) }) : tr('shareText');
     shareData = { from, r, link, text, card: null };
     setScreen('share');
     $('shareSub').textContent = r ? tr('shareSubRun', { n: fmt(r.score) }) : tr('shareSubGame');

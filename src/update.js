@@ -11,14 +11,18 @@ export function createUpdater(onTitle) {
   const here = location.protocol === 'https:' || location.hostname === 'localhost';
   let baseline = null, pending = false, last = 0;
   async function fingerprint() {
-    const parts = await Promise.all(APP_FILES.map((f) => fetch(f, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''))));
+    const parts = await Promise.all(APP_FILES.map((f) => fetch(f, { cache: 'no-store' }).then((r) => {
+      if (!r.ok) throw new Error(f + ' ' + r.status); // a server hiccup is not a new version
+      return r.text();
+    })));
     let h = 0;
     for (const c of parts.join('\u0000')) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
     return h;
   }
   const reloadIfIdle = () => { if (pending && onTitle()) location.reload(); };
   async function check() {
-    if (Date.now() - last < 300000 || !navigator.onLine) return;
+    // (the first time also offline: the service worker then answers with what was just loaded)
+    if (Date.now() - last < 300000 || (baseline !== null && !navigator.onLine)) return;
     last = Date.now();
     try {
       const fp = await fingerprint();

@@ -3,6 +3,7 @@
 // It prints what a run feels like: how long runs last, what hits the player and how much warning there was,
 // how often something rewarding happens and how often a banner or card interrupts.
 // Run: node tools/playtest.js [runs=30] [skill=normal|novice|good]
+import { fileURLToPath } from 'node:url';
 import { createRun, step } from '../src/game.js';
 import { lexOf } from '../src/content/lexicon.js';
 import { botStep } from './bot.js';
@@ -68,7 +69,7 @@ export function playtest({ seed = 1, skill = 'normal', meta = {}, mode = 'normal
   return out;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const N = +process.argv[2] || 30, skill = process.argv[3] || 'normal';
   const res = Array.from({ length: N }, (_, i) => playtest({ seed: 100 + i, skill }));
   const q = (arr, k) => { const s = [...arr].sort((a, b) => a - b); return s[Math.floor((s.length - 1) * k)]; };
