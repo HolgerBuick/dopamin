@@ -7,8 +7,12 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 | File | What it is |
 |---|---|
 | `index.html`, `styles.css` | Page and the DOM screens (title, level-up cards, pause, game over, shop, trophies) |
-| `src/main.js` | Glue: screens, input (relative drag, double-tap/second finger = dash, mouse, keys), frame loop, game events → sound/vibration/banners, runs (start, power cards, missions done, live record), the training, the update check |
-| `src/ui/*.js` | Screens with their own state, each made by `createX(ui)` with what it needs from main.js (`ui`: save, tr, audio, vib, setScreen, banner, getters for run/demo/screen …): `home.js` (the hub: play screen, today tab, settings, tab bar and its dots, the unlock steps, the gift, missions, weekly challenge, challenge links, install), `over.js` (`settle(run)` writes a run into the save, `show()` the over screen with its story), `shop.js` (upgrades, looks, try-on preview), `records.js` (trophies, codex, encounters, last runs, statistics), `journey.js` (chapters, stages, stars on the over screen), `chest.js`, `sharing.js` (share screen); `dom.js` has `$`, `el`, `show` |
+| `src/main.js` | Glue: holds the screen and the run; frame loop, starting and ending runs, missions done, live record, the training |
+| `src/input.js` | Relative drag, double-tap / second finger = dash, mouse, keys, the phone's back button |
+| `src/feedback.js` | What the rules report (`run.out`) → sound, vibration, banners (one handler per event) |
+| `src/banners.js` | The banner queue (pure, also used by the play test); `ui/banner.js` shows it: big in a run, a note at the top elsewhere |
+| `src/update.js` | The update check and the service worker (which is told every file, for offline play) |
+| `src/ui/*.js` | Screens with their own state, each made by `createX(ui)` with what it needs from main.js (`ui`: save, tr, audio, vib, setScreen, banner, getters for run/demo/screen …): `home.js` (the hub: play screen, today tab, settings, tab bar and its dots, the unlock steps, the gift, missions, weekly challenge, challenge links, install), `over.js` (`settle(run)` writes a run into the save, `show()` the over screen with its story), `shop.js` (upgrades, looks, try-on preview), `records.js` (trophies, codex, encounters, last runs, statistics), `journey.js` (chapters, stages, stars on the over screen), `chest.js`, `sharing.js` (share screen), `levelup.js` (power cards, ⚡ button), `pause.js`, `meet.js` (first meetings), `banner.js`; `dom.js` has `$`, `el`, `show` |
 | `src/files.js` | `APP_FILES`: every file of the game, for the update check |
 | `tools/playtest.js` | Play test with a human-like bot (reaction time, misses): run length, hits and their warning, banners, rewards – see docs/PLAYTEST.md |
 | `src/game.js` | **The rules**, the entry: `createRun`, `step(run, dt)`, the player's movement and dash; exports all the rules. Pure – no DOM |
@@ -52,10 +56,10 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 `step()` moves the world with `wdt` (world time: slowed during close-call bullet-time and overdrive) and the
 player with real `dt`. Hazards report a *gap* to the player each frame: below 0 is a hit, below `mods.near` marks
 the hazard as *close*; when a close hazard leaves (or ends) without hitting, it's a close call. Everything that
-happens is pushed to `run.out` (`spark`, `near`, `od`, `levelup`, `death` …) for `main.js` to react to.
+happens is pushed to `run.out` (`spark`, `near`, `od`, `levelup`, `death` …) for `feedback.js` to react to.
 
 A level-up adds to `run.pendingLevels`. The run stands still for the choice only when `waitsForPick(run)` (the
-cards are open, or a start power / boss rush reward waits); otherwise it goes on, and `pickTime()` in main.js shows
+cards are open, or a start power / boss rush reward waits); otherwise it goes on, and ui/levelup.js shows
 the ⚡ button and opens the cards at a natural break. game.js keeps `run.quiet` (seconds with nothing dangerous
 near the player); in a quiet moment the ⚡ button lights up, and in a player's first runs the cards open there. The start power and boss rush rewards always stop the run.
 Cards that may wait have a "later" button (and the back button) that returns to the run. `slowMo(dur, k)` in
@@ -101,7 +105,7 @@ today is played in the same world). The address bar is cleaned so a reload start
 ## Automatic updates
 
 `sw.js` is network-first with `cache: 'no-store'`, so every load gets the newest files. For an app that stays
-open, `main.js` fingerprints all game files (`APP_FILES` in src/files.js; a test checks the list is complete) when it returns to
+open, update.js fingerprints all game files (`APP_FILES` in src/files.js; a test checks the list is complete) when it returns to
 the foreground and reloads on the title screen if they changed - never during a run. A new file in `src/` must be
 added to `APP_FILES`.
 
@@ -150,7 +154,7 @@ after the daily reward and buying a skin). "Calm effects" (`save.calm`) tones do
   `limit` seconds, `bountyEvery`); check the targets with
   `node tools/bot.js` – a person needs more slack than the bot. A new metric needs a function in `METRICS`, an icon and `goals.<metric>` texts.
 - **a rank:** a row in `RANKS` (+ `ranks.<id>`).
-- **a sound:** a function in `fx` in `audio.js`, called from `handleEvents` in `main.js`.
+- **a sound:** a function in `fx` in `audio.js`, called from `feedback.js`.
 - **a text:** both dictionaries in `i18n.js`.
 - **new hazards, bosses and power-ups** also get a row in `LEXICON` (lexicon.js) and `lex.<id>: [name, tip]` texts; a
   hazard's entry is its `type` (`lexOf`).

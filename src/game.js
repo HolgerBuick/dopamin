@@ -1,4 +1,4 @@
-// One run of the game: pure simulation, no DOM or audio. main.js feeds input and reads `run.out`
+// One run of the game: pure simulation, no DOM or audio. input.js feeds input, feedback.js reads `run.out`
 // (events for sound, banners and vibration); render.js draws the run.
 // This file creates a run and drives one step of it; the rules it calls live in src/rules/. Everything the rest
 // of the game needs is exported here, so only this file has to be imported.

@@ -8,7 +8,7 @@ import { totalStars } from '../content/journey.js';
 import { fmt, fmtTime } from '../util.js';
 import { $, el } from './dom.js';
 
-// ui: save, tr, lang, audio and met (the ids of everything met so far)
+// ui: save, tr, lang, audio
 export function createRecords(ui) {
   const { save, tr, lang, audio } = ui;
 
@@ -41,9 +41,9 @@ export function createRecords(ui) {
     // the encounters: hazards, bosses and power-ups met so far
     const lg = $('lexGrid');
     lg.textContent = '';
-    $('lexCount').textContent = tr('lexCount', { n: LEXICON.filter((x) => ui.met.has(x.id)).length, m: LEXICON.length });
+    $('lexCount').textContent = tr('lexCount', { n: LEXICON.filter((x) => save.met.includes(x.id)).length, m: LEXICON.length });
     for (const x of LEXICON) {
-      const known = ui.met.has(x.id), t = el('div', `ctile ${x.kind}${known ? '' : ' unseen'}`);
+      const known = save.met.includes(x.id), t = el('div', `ctile ${x.kind}${known ? '' : ' unseen'}`);
       t.append(el('span', 'i', known ? x.icon : '❔'), el('span', null, known ? tr(`lex.${x.id}.0`) : '???'));
       t.onclick = () => { $('lexDesc').textContent = known ? `${x.icon} ${tr(`lex.${x.id}.0`)}: ${tr(`lex.${x.id}.1`)}` : tr('lexHint'); audio.sfx.ui(); };
       lg.append(t);

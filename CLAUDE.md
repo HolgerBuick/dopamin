@@ -32,7 +32,7 @@ within a minute or two. Run `npm test` (and the e2e test for gameplay or UI chan
 - **Saves must keep working.** Progress is in localStorage (`src/save.js`). New fields go into `newSave()`;
   `loadSave()` keeps only the fields `newSave()` has and fills in missing ones. Removing a field drops it from
   saves; renaming or changing its meaning needs a conversion. Change `v`/the key only with a conversion.
-- `src/game.js` stays pure (no DOM, no audio): it reports what happened via `run.out` events; `main.js` turns them
+- `src/game.js` stays pure (no DOM, no audio): it reports what happened via `run.out` events; `feedback.js` turns them
   into sound, vibration and banners. This keeps the rules testable in node with a seeded RNG.
 - Content is data: perks, upgrades, hazards, events, bosses, missions and skins are tables in `src/content/`.
 - Every text in both languages in `src/i18n.js` (a test checks that both have the same keys).

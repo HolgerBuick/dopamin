@@ -36,7 +36,7 @@ export function createOver(ui) {
 
   // ---------- settle: the run goes into the save ----------
   function settle(run) {
-    const r = run.result, M = modeOf(run), own = M.record && M.record !== 'score'; // a mode with a record of its own
+    const r = run.result, M = modeOf(run);
     const prev = save.best[M.record || 'score'];
     r.record = !!M.record && r.score > prev;
     // "so close": at least three quarters of the record (not in the journey, whose stages have their own goals)

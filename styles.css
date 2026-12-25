@@ -40,6 +40,11 @@ button.big { font-size: 24px; padding: 18px 48px; min-width: 230px; background: 
 
 #banner { position: fixed; left: 0; right: 0; top: 36%; padding: 0 10px; text-align: center; font-size: clamp(34px, 10vw, 64px); font-weight: 900;
   pointer-events: none; opacity: 0; color: #fff; letter-spacing: -1px; text-shadow: 0 0 20px var(--pink), 0 0 40px var(--pink); z-index: 7; }
+/* away from the run (menus, over screen) a small note at the top: it must not cover what is written there */
+#banner.toast { top: calc(10px + env(safe-area-inset-top)); left: 16px; right: 16px; padding: 10px 14px; border-radius: 14px; font-size: 17px;
+  letter-spacing: 0; text-shadow: none; background: #1d1238f2; box-shadow: 0 8px 24px #000a; border: 1px solid #ffffff33; }
+#banner.toast.show { animation: toast 1.15s ease-out forwards; }
+@keyframes toast { 0% { opacity: 0; transform: translateY(-20px); } 12%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 #banner.show { animation: ban 1.15s ease-out forwards; }
 #banner.gold { color: var(--gold); text-shadow: 0 0 24px #ff9d00, 0 0 48px #ff9d00; }
 #banner.cyan { color: var(--cyan); text-shadow: 0 0 24px #00c8ff; }
