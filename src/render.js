@@ -65,6 +65,7 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
     const hue = (time * 90) % 360, zc = zoneColors(run);
     ctx.fillStyle = od ? `hsl(${hue},55%,9%)` : `rgb(${zc.bg})`;
     ctx.fillRect(0, 0, W, H);
+    sky(run, time, od ? null : zc.grid);
 
     ctx.save();
     const shake = fx.shake * (calm ? 0.25 : 1);
@@ -107,6 +108,24 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
     return { bg: mix(a.bg, z.bg), grid: mix(a.grid, z.grid) };
   }
 
+  // Behind the grid: two soft clouds of the zone's colour and a few stars drifting at different depths.
+  // (Positions come from the index, so there is nothing to keep or update.)
+  function sky(run, time, color) {
+    const R = Math.max(W, H) * 0.6;
+    if (color) {
+      const c = zoneOf(run.zone || 0).grid; // the zone's own colour: blended ones would make a new sprite every frame
+      g(c, W * (0.2 + 0.08 * Math.sin(time * 0.11)), H * 0.24, R, 0.16);
+      g(c, W * (0.85 + 0.07 * Math.cos(time * 0.09)), H * 0.78, R * 0.85, 0.12);
+    }
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 46; i++) {
+      const depth = 1 + (i % 3), x = (i * 97.31) % W, y = ((i * 211.7 + time * 9 * depth * (run.od > 0 ? 6 : 1)) % (H + 20)) - 10;
+      ctx.globalAlpha = (0.1 + 0.07 * depth) * (0.75 + 0.25 * Math.sin(time * 2 + i));
+      ctx.fillRect(x, y, depth * 0.9, depth * (run.od > 0 ? 5 : 0.9));
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function grid(time, pulse, od, hue, gc = ZONES[0].grid) {
     const s = 44, off = (time * 26) % s;
     ctx.strokeStyle = od ? `hsla(${hue},90%,60%,${0.1 + pulse * 0.15})` : `rgba(${gc},${0.07 + pulse * 0.1})`;
@@ -122,6 +141,9 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot);
     ctx.fillStyle = s.gold ? '#ffe680' : '#b9ffe9';
     ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r * 0.7, 0); ctx.lineTo(0, r); ctx.lineTo(-r * 0.7, 0); ctx.closePath(); ctx.fill();
+    // a lit facet: it glitters as it turns
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(0, 0); ctx.lineTo(-r * 0.7, 0); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
 
@@ -141,6 +163,9 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
     }
   }
 
+  // the light rim of an enemy: sharp edges against glow and background
+  function rim() { ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+
   function hazardShape(h, od, time) {
     if (h.kind === 'body') {
       ctx.fillStyle = `rgb(${bodyColor(h, od)})`;
@@ -156,16 +181,16 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
       } else if (h.type === 'wall') {
         // a block of a wall
         ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(Math.PI / 4);
-        roundRect(-h.r * 0.85, -h.r * 0.85, h.r * 1.7, h.r * 1.7, 3); ctx.fill();
+        roundRect(-h.r * 0.85, -h.r * 0.85, h.r * 1.7, h.r * 1.7, 3); ctx.fill(); rim();
         ctx.restore();
       } else if (h.type === 'chaser') {
         ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(Math.atan2(h.vy, h.vx));
-        ctx.beginPath(); ctx.moveTo(h.r * 1.6, 0); ctx.lineTo(-h.r, h.r); ctx.lineTo(-h.r * 0.4, 0); ctx.lineTo(-h.r, -h.r); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(h.r * 1.6, 0); ctx.lineTo(-h.r, h.r); ctx.lineTo(-h.r * 0.4, 0); ctx.lineTo(-h.r, -h.r); ctx.closePath(); ctx.fill(); rim();
         ctx.restore();
       } else if (h.type === 'bouncer') {
         // a turning square with a dot per bounce left
         ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.spin || 0);
-        roundRect(-h.r, -h.r, h.r * 2, h.r * 2, 4); ctx.fill();
+        roundRect(-h.r, -h.r, h.r * 2, h.r * 2, 4); ctx.fill(); rim();
         ctx.fillStyle = 'rgba(25,0,12,0.6)';
         for (let i = 0; i < (h.bounces || 0); i++) { ctx.beginPath(); ctx.arc((i - 1) * 6, 0, 2.2, 0, TAU); ctx.fill(); }
         ctx.restore();
@@ -183,7 +208,7 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
         g2.addColorStop(0, `rgba(${COL.meteor},0)`); g2.addColorStop(1, `rgba(${COL.meteor},0.7)`);
         ctx.fillStyle = g2; ctx.beginPath(); ctx.moveTo(h.x - h.r * 0.7, h.y); ctx.lineTo(h.x, h.y - 70); ctx.lineTo(h.x + h.r * 0.7, h.y); ctx.fill();
         ctx.fillStyle = `rgb(${bodyColor(h, od)})`;
-        spiky(h.x, h.y, h.r, h.spin || 0); ctx.fill();
+        spiky(h.x, h.y, h.r, h.spin || 0); ctx.fill(); rim();
       } else if (h.type === 'splitter') {
         if (h.shard) {
           // a shard: a small arrow head flying outwards
@@ -197,7 +222,7 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
           ctx.fillStyle = on ? '#ffffff' : `rgb(${bodyColor(h, od)})`;
           ctx.beginPath();
           for (let i = 0; i < 12; i++) { const a = (h.spin || 0) * 0.5 + (i * TAU) / 12, q = i % 2 ? 0.72 : 1; ctx[i ? 'lineTo' : 'moveTo'](h.x + Math.cos(a) * rr * q, h.y + Math.sin(a) * rr * q); }
-          ctx.closePath(); ctx.fill();
+          ctx.closePath(); ctx.fill(); rim();
           ctx.fillStyle = 'rgba(40,0,14,0.6)'; ctx.beginPath(); ctx.arc(h.x, h.y, rr * 0.35, 0, TAU); ctx.fill();
         }
       } else if (h.type === 'mine') {
@@ -207,7 +232,7 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
         circle(h.x, h.y, h.blast, `rgba(${COL.mine},${0.2 + 0.5 * k})`, 2);
         ctx.setLineDash([]);
         ctx.fillStyle = on ? '#ffffff' : `rgb(${bodyColor(h, od)})`;
-        spiky(h.x, h.y, h.r * (1 + 0.15 * k), h.spin || 0); ctx.fill();
+        spiky(h.x, h.y, h.r * (1 + 0.15 * k), h.spin || 0); ctx.fill(); rim();
       } else if (h.type === 'zigzag') {
         // where it will be: a dotted line of its next half second
         const s = h.snake;
@@ -219,14 +244,14 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
         ctx.globalAlpha = 1;
         // a double arrow head pointing the way it travels
         ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(Math.atan2(s.vy, s.vx));
-        for (const x of [0, -h.r]) { ctx.beginPath(); ctx.moveTo(x + h.r * 1.2, 0); ctx.lineTo(x - h.r * 0.4, h.r); ctx.lineTo(x + h.r * 0.1, 0); ctx.lineTo(x - h.r * 0.4, -h.r); ctx.closePath(); ctx.fill(); }
+        for (const x of [0, -h.r]) { ctx.beginPath(); ctx.moveTo(x + h.r * 1.2, 0); ctx.lineTo(x - h.r * 0.4, h.r); ctx.lineTo(x + h.r * 0.1, 0); ctx.lineTo(x - h.r * 0.4, -h.r); ctx.closePath(); ctx.fill(); rim(); }
         ctx.restore();
       } else if (h.snake) {
-        ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.fill(); rim();
         if (h.head) { ctx.fillStyle = '#10200c'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(h.x + Math.sign(h.snake.vx) * 4, h.y + s * 4, 2.2, 0, TAU); ctx.fill(); } }
       } else {
         if (h.orbit) circle(h.orbit.cx, h.orbit.cy, h.orbit.R, `rgba(${COL.orbiter},0.12)`, 2);
-        spiky(h.x, h.y, h.r, h.spin || 0); ctx.fill();
+        spiky(h.x, h.y, h.r, h.spin || 0); ctx.fill(); rim();
         ctx.fillStyle = 'rgba(25,0,12,0.55)'; ctx.beginPath(); ctx.arc(h.x, h.y, h.r * 0.45, 0, TAU); ctx.fill();
       }
     } else if (h.kind === 'laser' && h.t < h.warn) {
@@ -354,6 +379,9 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
     ctx.globalAlpha = flicker(p, time) ? 0.35 : run.buffs?.ghost > 0 ? 0.4 + 0.15 * Math.sin(time * 10) : 1; // power-up 'ghost': see-through
     ctx.fillStyle = (run.skin || DEFAULT_SKIN).core;
     ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (run.od > 0 ? 1.25 : 1), 0, TAU); ctx.fill();
+    // a slow ring breathing around the figure: it is found at a glance in a full field
+    const br = (time * 0.9) % 1;
+    circle(p.x, p.y, p.r + 3 + br * 14, `rgba(${COL.player},${0.35 * (1 - br)})`, 1.5);
     for (let i = 0; i < p.shield; i++) circle(p.x, p.y, p.r + 7 + i * 5, `rgba(${COL.player},0.85)`, 2);
     // dash recharging: a thin arc that closes when the dash is ready again
     if (run.dashCd > 0) {

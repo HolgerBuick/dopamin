@@ -70,3 +70,11 @@ play, and from play it may close the app.
 First launch: logo and play button only → the training (five steps, skippable) → straight into the first real
 run, with the calm first half minute, the shield and the power cards opening in quiet moments → the over screen
 (the first run is always a record) → the hub opens with a banner, the gift chip and dots on the tabs.
+
+## Look
+
+- Depth without cost: behind the grid two soft clouds in the zone's colour and drifting stars (`sky` in
+  `render.js`), a light rim on every enemy, a breathing ring around the figure. Sprites and plain shapes only.
+- Panels are lit from above and cast a soft shadow; screens fade in; a sweep of light runs over the big button.
+  `prefers-reduced-motion` stops the fade and the sweep.
+- A banner longer than a few words is set smaller, so it does not hide half the field.

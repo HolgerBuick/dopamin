@@ -10,7 +10,8 @@ export function createBanner(inRun) {
     b.textContent = txt;
     b.className = '';
     void b.offsetWidth; // restart the CSS animation
-    b.className = `show ${tone}${inRun() ? '' : ' toast'}`;
+    // a whole sentence is written smaller: two huge lines would hide half the field
+    b.className = `show ${tone}${inRun() ? (txt.length > 16 ? ' long' : '') : ' toast'}`;
     clearTimeout(hideT);
     hideT = setTimeout(() => { b.className = ''; }, 1200);
   });

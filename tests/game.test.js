@@ -1492,3 +1492,14 @@ test('the satellites stop with the last hit', () => {
   assert.equal(run.score, run.result.score);
   assert.equal(run.smashed, run.result.smashed);
 });
+
+test('words at the same spot stack instead of covering each other', async () => {
+  const { newFx, text } = await import('../src/fx.js');
+  const fx = newFx();
+  text(fx, 100, 300, 'Close!', '#fff', 20);
+  text(fx, 110, 300, 'Hot!', '#fff', 20);
+  text(fx, 300, 300, 'Far', '#fff', 20);
+  const [a, b, c] = fx.texts;
+  assert.ok(a.y - b.y >= 20, 'the second sits above the first');
+  assert.equal(c.y, 300);
+});

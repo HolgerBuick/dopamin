@@ -17,6 +17,12 @@ export function text(fx, x, y, str, color = '#fff', size = 18) {
   // the same word again while it still shows ("Close!"): the new one takes its place instead of piling up
   if (typeof str === 'object') fx.texts = fx.texts.filter((t) => t.str?.key !== str.key);
   if (fx.texts.length > 40) fx.texts.shift();
+  // words at the same spot ("Close!", "Hot!") stack upwards instead of being printed over each other
+  for (let i = 0; i < 3; i++) {
+    const o = fx.texts.find((t) => Math.abs(t.x - x) < 70 && Math.abs(t.y - y) < (t.size + size) / 2);
+    if (!o) break;
+    y = o.y - (o.size + size) / 2;
+  }
   fx.texts.push({ x, y, str, color, size, life: 0.9, max: 0.9 });
 }
 
