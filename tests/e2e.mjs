@@ -72,7 +72,8 @@ try {
 
   // a mission done during the run pays at once
   const before = await crystals();
-  await page.evaluate(() => { window.__dopamin.run.missions[0].target = 0; });
+  // (which missions are open depends on the date, and the overdrive above may have done one: take an open one)
+  await page.evaluate(() => { window.__dopamin.run.missions.find((m) => !m.done).target = 0; });
   await page.waitForTimeout(200);
   ok((await crystals()) > before, 'mission reward paid');
   ok(await page.evaluate(() => window.__dopamin.save.missions.list.some((m) => m.done)), 'mission marked done');
