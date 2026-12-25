@@ -383,4 +383,4 @@ button.big::after { content: ''; position: absolute; inset: 0; pointer-events: n
   background: linear-gradient(105deg, transparent 35%, #ffffff55 50%, transparent 65%); animation: sweep 3.2s ease-in-out infinite; }
 @keyframes sweep { 55%, 100% { transform: translateX(120%); } }
 @media (prefers-reduced-motion: reduce) { .screen:not(.hidden), button.big::after { animation: none; } }
-
+#backupCode { width: min(340px, 100%); border-radius: 12px; padding: 8px; font: 12px monospace; background: #1d1238; color: var(--ink); border: 1px solid #ffffff33; user-select: all; -webkit-user-select: all; }

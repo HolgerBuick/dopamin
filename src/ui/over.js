@@ -32,10 +32,13 @@ const TIP_KEYS = ['dash', 'near', 'od', 'still', 'shield', 'powers'];
 // ui: save, tr, audio, vib, sz, setScreen, banner, chest, journey; run and screen (getters)
 export function createOver(ui) {
   const { save, tr, audio, vib, sz } = ui;
-  const alive = (r) => ui.screen === 'over' && ui.run?.result === r; // still on this run's over screen
+  // still on this run's over screen (or on the share screen or chest opened from it: coming back finds it finished)
+  const alive = (r) => ['over', 'share', 'chest'].includes(ui.screen) && ui.run?.result === r;
 
   // ---------- settle: the run goes into the save ----------
   function settle(run) {
+    if (run.settled) return; // once per run: what it earned must not be paid twice
+    run.settled = true;
     const r = run.result, M = modeOf(run);
     const prev = save.best[M.record || 'score'];
     r.record = !!M.record && r.score > prev;
@@ -76,7 +79,7 @@ export function createOver(ui) {
     save.crystals += r.crystals;
     const b = save.best, st = save.stats;
     b.combo = Math.max(b.combo, r.maxCombo); b.time = Math.max(b.time, r.time); b.level = Math.max(b.level, r.level);
-    b.bosses = Math.max(b.bosses, r.bossKills); b.zone = Math.max(b.zone, r.zone); b.overtime = Math.max(b.overtime, r.overtime || 0);
+    b.bosses = Math.max(b.bosses, r.bossKills); b.zone = Math.max(b.zone, r.zones); b.overtime = Math.max(b.overtime, r.overtime || 0);
     st.near += r.near; st.sparks += r.sparks; st.gold += r.gold; st.smashed += r.smashed; st.bosses += r.bossKills;
     st.dashNear += r.dashNear; st.od += r.od; st.time += r.time; st.legend += r.legend;
     st.mutantBest = Math.max(st.mutantBest, r.mutators);
@@ -96,7 +99,7 @@ export function createOver(ui) {
     if (r.maxCombo > b.combo && b.combo > 0) out.push(['combo', r.maxCombo]);
     if (long && r.time > b.time && b.time > 0) out.push(['time', fmtTime(r.time)]);
     if (long && r.level > b.level && b.level > 0) out.push(['level', r.level]);
-    if (long && r.zone > b.zone && b.zone > 0) out.push(['zone', r.zone]);
+    if (long && r.zones > b.zone && b.zone > 0) out.push(['zone', r.zones]);
     if (r.bossKills > b.bosses && b.bosses > 0) out.push(['bosses', r.bossKills]);
     return out;
   }
@@ -120,7 +123,7 @@ export function createOver(ui) {
   function story(run) {
     const r = run.result, ch = run.challenge, lines = [];
     if (r.weeklyWon) lines.push([9, tr('weeklyWon', { c: WEEKLY_REWARD })]);
-    if (ch) lines.push([8, ch.beaten ? tr('chalOverWon') : tr('chalOverLost', { n: fmt(ch.score - r.score) })]);
+    if (ch) lines.push([8, ch.beaten ? tr('chalOverWon') : tr('chalOverLost', { n: fmt(Math.max(1, ch.score - r.score)) })]);
     if (r.nearBy) lines.push([7, tr('nearRecord', { n: fmt(r.nearBy) })]);
     if (run.weekly && !ch && !r.weeklyWon && !save.weekly.done) lines.push([6, tr('weeklyMiss', { n: fmt(run.weekly.target - r.score) })]);
     if (r.highs.length) lines.push([5, `🏅 ${tr('bestNew')}: ${r.highs.map(([k, v]) => `${tr('bests.' + k)} ${v}`).join(' · ')}`]);
@@ -244,6 +247,7 @@ export function createOver(ui) {
       if (!up) { left = 0; return; }
       left -= need;
       setTimeout(() => {
+        if (!alive(r)) return; // a new run has started: no banner or burst in it
         const rw = r.lv.ups[k++];
         lvl++; xp = 0;
         label();
@@ -257,7 +261,7 @@ export function createOver(ui) {
         ui.banner(tr('plevelUp', { n: lvl }), 'gold');
         audio.sfx.levelUp(); vib([30, 40, 30, 40, 80]);
         const rc = bar.getBoundingClientRect();
-        burst(ui.run.fx, rc.x + rc.width / 2, rc.y, '125,249,255', 40, 380, 4);
+        if (rc.width) burst(ui.run.fx, rc.x + rc.width / 2, rc.y, '125,249,255', 40, 380, 4);
         if (rw.chest) ui.chest.row(save.chest, true);
         setTimeout(next, 450);
       }, 650);

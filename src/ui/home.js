@@ -6,7 +6,7 @@
 // the day (gift calendar, missions, daily run, weekly challenge) lives on its own tab, and the settings behind a
 // button. A dot on a tab says that something is waiting there. A new player sees only the play button: the rest
 // opens step by step after the first runs, each step announced once.
-import { writeSave, exportSave, importSave } from '../save.js';
+import { writeSave, loadSave, exportSave, importSave, KEY } from '../save.js';
 import { META, metaCost, canAscend } from '../content/meta.js';
 import { dailyMissions, swapMission } from '../content/missions.js';
 import { SKINS } from '../content/skins.js';
@@ -222,15 +222,23 @@ export function createHome(ui) {
   function announceUnlocks() {
     for (const u of UNLOCKS) {
       if (save.runs < u.runs || save.unlockSeen >= u.runs) continue;
-      save.unlockSeen = u.runs;
-      writeSave(save);
       setTimeout(() => {
-        if (ui.screen !== 'title') return;
+        if (ui.screen !== 'title' || save.unlockSeen >= u.runs) return; // left too quickly: told next time
+        save.unlockSeen = u.runs;
+        writeSave(save);
         banner(tr(u.key), 'gold'); audio.sfx.levelUp(); vib([30, 40, 30, 40, 80]);
         for (const id of u.ids) { const e = $(id); e.classList.remove('fresh'); void e.offsetWidth; e.classList.add('fresh'); }
       }, 400);
     }
   }
+
+  // the game open twice (a tab and the installed app): take over what the other one wrote, so neither
+  // overwrites the other's progress with its old copy
+  addEventListener('storage', (e) => {
+    if (e.key !== KEY) return;
+    Object.assign(save, loadSave());
+    render();
+  });
 
   // ---------- settings ----------
   function renderSettings() {
@@ -240,7 +248,7 @@ export function createHome(ui) {
     t('vibBtn', save.vibrate, '📳', 'vibrate');
     t('calmBtn', save.calm, '🧘', 'calm');
     $('sensBtn').textContent = `🎮 ${tr('sens')}: ${tr('sensLv.' + (SENS_LEVELS.find((x) => x.v === save.sens)?.id || 'normal'))}`;
-    $('langBtn').textContent = lang === 'de' ? '🌐 Sprache: Deutsch → English' : '🌐 Language: English → Deutsch';
+    $('langBtn').textContent = tr('langBtn');
     $('tutBtn').textContent = `🎓 ${tr('training')}`;
     show('installBtn', !standalone() && (installEvent || isIOS));
   }
@@ -267,7 +275,12 @@ export function createHome(ui) {
     try {
       if (navigator.share) { await navigator.share({ text: `${tr('backupText')}\n${code}` }); return; }
     } catch (e) { if (e?.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(code); banner(tr('backupDone'), 'cyan'); } catch { prompt(tr('backupText'), code); }
+    try { await navigator.clipboard.writeText(code); banner(tr('backupDone'), 'cyan'); }
+    catch {
+      // last resort: the code in a field to copy by hand (a prompt() would cut long codes short)
+      const box = $('backupCode');
+      box.value = code; show('backupCode', true); box.select();
+    }
   };
   $('restoreBtn').onclick = () => {
     tap();
@@ -301,7 +314,12 @@ export function createHome(ui) {
     if (challenge.mode === 'weekly') return challenge.week === weekKey() ? 'weekly' : 'normal';
     return challenge.mode;
   }
-  $('chalGo').onclick = () => ui.startRun(chalMode(), { challenge });
+  // a link does not skip what is not open yet: the training first, the boss rush only at its level
+  $('chalGo').onclick = () => {
+    const m = chalMode();
+    if (!save.tutorial) ui.startRun('tutorial');
+    else ui.startRun(m === 'rush' && save.plevel < RUSH_LEVEL ? 'normal' : m, { challenge: m === 'rush' && save.plevel < RUSH_LEVEL ? null : challenge });
+  };
   $('chalNo').onclick = () => { challenge = null; audio.sfx.ui(); renderPlay(); };
 
   // draws the screen that is shown (and the tab bar)

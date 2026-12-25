@@ -7,13 +7,15 @@ import { $, el, show } from './dom.js';
 export function createMeet(ui) {
   const { save, tr, sz } = ui;
   const met = new Set(save.met), queue = [];
+  // a card counts as met once it was shown: what was still waiting when a run ended comes again
+  const note = (id) => { met.add(id); save.met.push(id); writeSave(save); };
   let left = 0;
 
   function meet(id) {
     const run = ui.run;
-    if (!id || !LEX_BY_ID[id] || met.has(id) || !run || run.mode === 'tutorial') return;
-    met.add(id); save.met.push(id); writeSave(save);
-    if (!NO_HINT.includes(id)) queue.push(id);
+    if (!id || !LEX_BY_ID[id] || met.has(id) || queue.includes(id) || !run || run.mode === 'tutorial') return;
+    if (NO_HINT.includes(id)) note(id);
+    else queue.push(id);
   }
 
   // once a frame: note what is on the field, show the next card, see through it when the player is under it
@@ -25,6 +27,7 @@ export function createMeet(ui) {
       if (!queue.length) show('meet', false);
       else {
         const id = queue.shift(), lx = LEX_BY_ID[id];
+        note(id);
         $('meetIcon').textContent = lx.icon;
         $('meetName').textContent = '';
         $('meetName').append(el('em', null, tr('newThing')), tr(`lex.${id}.0`));
@@ -39,5 +42,8 @@ export function createMeet(ui) {
     card.classList.toggle('faded', p.x > r.left - m && p.x < r.right + m && p.y > r.top - m && p.y < r.bottom + m);
   }
 
-  return { meet, frame };
+  // a new run: nothing from the last one
+  function reset() { queue.length = 0; left = 0; show('meet', false); }
+
+  return { meet, frame, reset };
 }

@@ -38,7 +38,7 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
     goldGot: 0, bounties: 0, odCount: 0, dashNear: 0, bossKills: 0, bossN: 0, boss: null, bossT: TUNE.bossFirst,
     prestige, missions: missions.map((m) => ({ ...m, done: false })), mutators: mutators.filter((id) => MUTATOR_BY_ID[id]), legendTaken: 0,
     pace: [0], paceT: TUNE.paceStep, track: [], trackT: 0,
-    zone: 0, zoneT: TUNE.zoneEvery, zoneStart: -10, pickups: [], powT: TUNE.powerFirst, buffs: {}, powerGot: 0,
+    zone: 0, zone0: 0, zoneT: TUNE.zoneEvery, zoneStart: -10, pickups: [], powT: TUNE.powerFirst, buffs: {}, powerGot: 0,
     xp: 0, level: 1, xpNext: xpFor(1), pendingLevels: 0, rerolls: meta.reroll || 0,
     // meta 'starter': a free power right at the start; meta 'phoenix': one revival
     startPicks: demo ? 0 : meta.starter || 0, revives: demo ? 0 : meta.phoenix || 0, revived: 0,
@@ -57,7 +57,7 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
     // a journey stage: its own pace, zone, hazards and bosses; it stays in its zone
     run.stage = stage; run.stars = 0;
     run.t = run.t0 = stage.t0 || 0; run.paceT = run.t + TUNE.paceStep; run.trackT = run.t;
-    run.zone = stage.zone || 0; run.zoneT = Infinity; run.zoneStart = -10;
+    run.zone = run.zone0 = stage.zone || 0; run.zoneT = Infinity; run.zoneStart = -10;
     run.only = stage.only || null;
     run.limit = stage.limit || 0;
     run.bossT = stage.bossAt ?? Infinity;

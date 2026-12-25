@@ -568,6 +568,8 @@ try {
   const runs0 = await page.evaluate(() => window.__dopamin.save.runs);
   await page.click('#pauseBtn');
   await page.click('#quitBtn');
+  ok(!(await visible('pause')), 'the pause screen is gone at once');
+  await page.evaluate(() => { document.getElementById('quitBtn').click(); document.getElementById('quitBtn').click(); }); // more taps book nothing
   await page.waitForTimeout(1000);
   ok((await screen()) === 'over' && (await page.textContent('#oTitle')).includes('BEENDET') && (await page.evaluate(() => window.__dopamin.save.runs)) === runs0 + 1, 'an ended run counts, with its rewards');
   await page.click('#menuBtn');

@@ -25,7 +25,8 @@ export function parseChallenge(search) {
   const daily = p.get('m') === 'd' && DAY.test(p.get('d') || '');
   const weekly = p.get('m') === 'w' && WEEK.test(p.get('w') || '');
   if (weekly) return { score, mode: 'weekly', day: null, week: p.get('w') };
-  return { score, mode: daily ? 'daily' : { r: 'rush', b: 'blitz' }[p.get('m')] || 'normal', day: daily ? p.get('d') : null };
+  const m = p.get('m'), other = { r: 'rush', b: 'blitz' };
+  return { score, mode: daily ? 'daily' : Object.hasOwn(other, m) ? other[m] : 'normal', day: daily ? p.get('d') : null };
 }
 
 // The picture for sharing (1080×1350, portrait like a phone post): logo, score, a few numbers, QR code of the link.

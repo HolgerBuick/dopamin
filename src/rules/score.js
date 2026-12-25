@@ -31,7 +31,7 @@ export function makeResult(run) {
     score: run.score, time: run.t - (run.t0 || 0), level: run.level, maxCombo: run.maxCombo, near: run.near, smashed: run.smashed, bossKills: run.bossKills,
     sparks: run.sparksGot, gold: run.goldGot, dashNear: run.dashNear, od: run.odCount, legend: run.legendTaken,
     mutators: run.mutators.length, bonus: mutatorBonus(run.mutators), prestige: run.prestige, crystals: crystalsFor(run), why: crystalParts(run), overtime: Math.ceil(run.overtime), mode: run.mode, revived: run.revived,
-    pace: [...run.pace, Math.round(run.score)], track: run.track, zone: run.zone + 1, powerups: run.powerGot,
+    pace: [...run.pace, Math.round(run.score)], track: run.track, zone: run.zone + 1, zones: run.zone - run.zone0 + 1, powerups: run.powerGot,
     stars: run.stars || 0, won: !!run.won, bounties: run.bounties, timeUp: !!run.timeUp, gaveUp: !!run.gaveUp,
     killer: run.won || run.timeUp || run.gaveUp ? null : run.lastHit || null,
   };

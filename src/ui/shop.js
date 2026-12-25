@@ -120,7 +120,11 @@ export function createShop(ui) {
     const row = shopRow(el('div', 'icon', '🌟'), tr('ascentTitle'), lines, tr(armed ? 'ascentSure' : 'ascentBtn'), {
       disabled: !ready, on: armed,
       onClick: () => {
-        if (performance.now() >= ascentArmed) { ascentArmed = performance.now() + 3000; audio.sfx.ui(); vib(20); renderShop(); return; }
+        if (performance.now() >= ascentArmed) {
+          ascentArmed = performance.now() + 3000; audio.sfx.ui(); vib(20); renderShop();
+          setTimeout(() => { if (ui.screen === 'shop' && performance.now() >= ascentArmed) renderShop(); }, 3050); // the question is withdrawn
+          return;
+        }
         ascentArmed = 0;
         if (!ascend(save)) return;
         writeSave(save);

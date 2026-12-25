@@ -41,7 +41,8 @@ document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = tr(e.data
 
 const audio = createAudio();
 audio.set({ sound: save.sound, music: save.music });
-const vib = (pattern) => { if (save.vibrate) try { navigator.vibrate?.(pattern); } catch {} };
+// (before the first tap the browser refuses to vibrate and logs an error)
+const vib = (pattern) => { if (save.vibrate && navigator.userActivation?.hasBeenActive !== false) try { navigator.vibrate?.(pattern); } catch {} };
 
 const renderer = createRenderer($('c'), tr, $('sa'));
 renderer.resize();
@@ -91,7 +92,11 @@ function setScreen(name) {
   show('pauseBtn', name === 'play');
   if (!['play', 'pause'].includes(name)) show('coach', false);
   else if (tut && !tut.done) show('coach', true);
-  if (name !== 'play') { show('hint', false); show('meet', false); levelUp.hide(); banners.clear(); }
+  if (name !== 'play') {
+    show('hint', false); show('meet', false); levelUp.hide();
+    // the power cards open at the big moments (a new zone, a boss beaten): their banner steps aside, not away
+    if (name === 'levelup') banners.aside(); else banners.clear();
+  }
   if (name === 'pause') pause.render();
   if (name !== 'shop') shop.closed();
   if (name === 'shop') shop.render();
@@ -107,6 +112,7 @@ let stage = null; // the journey stage being played (content/journey.js)
 function startRun(m = 'normal', { challenge: ch = null, stage: st = null } = {}) {
   if (m === 'journey') stage = st || stage;
   slow.t = 0;
+  meet.reset();
   audio.init();
   audio.sfx.ui();
   mode = m;
@@ -156,7 +162,9 @@ function resume() { setScreen('play'); slowMo(0.8, 0.25); }
 function startDying(t = 1.3) {
   over.settle(run);
   screen = 'dying';
-  show('pauseBtn', false);
+  // nothing to tap while the end plays (ending from the pause screen: its buttons go at once)
+  for (const s of OVERLAYS) show(s, false);
+  show('pauseBtn', false); levelUp.hide(); show('meet', false);
   dying = t;
 }
 
@@ -207,6 +215,7 @@ $('menuBtn').onclick = () => { audio.sfx.ui(); setScreen(modeOf(run).menu); };
 // Ending a run from the pause screen: the training is left (as if skipped); a run of a few seconds is dropped
 // (a mode tapped by mistake should not count); any other run ends normally, with all it earned.
 $('quitBtn').onclick = () => {
+  if (!run || run.over) return;
   audio.sfx.ui();
   if (tut) { endTutorial(false); return; }
   if (run.t - (run.t0 || 0) < QUIT_FREE) { run = null; setScreen('title'); return; }
@@ -258,7 +267,12 @@ function endTutorial(finished) {
   banner(tr(first ? 'tutDoneFirst' : 'tutDone'), 'gold');
   const p = run.player;
   burst(run.fx, p.x, p.y, '255,210,63', 60, 420, 4); burst(run.fx, p.x, p.y, '255,61,139', 40, 300, 3);
-  setTimeout(() => { if (run?.mode === 'tutorial') after(); }, 1800);
+  const r = run, go = () => {
+    if (run !== r) return;
+    if (screen !== 'play') { setTimeout(go, 300); return; } // paused: wait for the player
+    after();
+  };
+  setTimeout(go, 1800);
 }
 $('coachSkip').onclick = () => { audio.sfx.ui(); endTutorial(false); };
 

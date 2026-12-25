@@ -3,7 +3,7 @@
 // fields need no conversion and nothing old piles up.
 import { META, metaCost } from './content/meta.js';
 
-const KEY = 'dopamin.v2';
+export const KEY = 'dopamin.v2';
 
 export const HISTORY = 30; // runs kept in save.history
 export const newSave = () => ({
@@ -19,6 +19,7 @@ export const newSave = () => ({
   death: 'classic', deaths: ['classic'],       // how the core bursts at the end (content/deaths.js)
   weekly: { week: '', best: 0, done: false },  // this week's challenge (content/weekly.js)
   chest: 0,                               // crystals towards the next chest (content/chest.js)
+  chestDry: 0,                            // chests in a row without a look (the guarantee)
   plevel: 1, pxp: 0,                      // player level and XP towards the next (content/ranks.js)
   seen: [],                               // perks ever taken (the codex)
   met: [],                                // hazards, bosses and power-ups met (content/lexicon.js)
@@ -46,9 +47,10 @@ export function exportSave(s) {
 // the save in a code, read like a stored one (unknown fields dropped, missing ones filled in) – or null
 export function importSave(code) {
   try {
-    const raw = String(code).trim().replace(/\s+/g, '');
-    if (!raw.startsWith(CODE)) return null;
-    const bin = atob(raw.slice(CODE.length));
+    // the code may come with the note it was shared with, and broken over lines
+    const text = String(code), at = text.indexOf(CODE);
+    if (at < 0) return null;
+    const bin = atob(text.slice(at + CODE.length).replace(/\s+/g, '').match(/^[A-Za-z0-9+/]*=*/)[0]);
     const json = new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
     const s = JSON.parse(json);
     return s && s.v === 2 ? loadSave({ getItem: () => json }) : null;

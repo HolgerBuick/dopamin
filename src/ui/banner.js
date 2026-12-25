@@ -22,6 +22,8 @@ export function createBanner(inRun) {
       queue.push({ txt, tone, minor }, now());
       tickT ??= setInterval(tick, 100);
     },
+    // a banner showing now moves to the top of the page as a note (the power cards open under it)
+    aside() { const b = $('banner'); if (b.classList.contains('show')) { b.classList.remove('long'); b.classList.add('toast'); } },
     // a banner of the run ("Mission done!", "Nice!") must not stay over a card or menu
     clear() { queue.clear(); clearTimeout(hideT); clearInterval(tickT); tickT = undefined; $('banner').className = ''; },
   };

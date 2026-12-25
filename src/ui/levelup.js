@@ -18,7 +18,8 @@ export function createLevelUp(ui) {
 
   function open() {
     const run = ui.run;
-    choices = rollChoices(run);
+    // the same cards until one is taken: putting them off and opening again is not a free reroll
+    choices = run.offer ||= rollChoices(run);
     // the run stands still while the cards are open (game.js waitsForPick); several waiting powers count 1/2, 2/2 …
     if (!run.choosing) run.batch = run.pendingLevels;
     run.choosing = true;
@@ -76,13 +77,14 @@ export function createLevelUp(ui) {
     show('rerollBtn', run.rerolls > 0);
     $('rerollBtn').textContent = tr('reroll', { n: run.rerolls });
   }
-  $('rerollBtn').onclick = () => { const c = reroll(ui.run); if (c) { choices = c; audio.sfx.ui(); render(); } };
+  $('rerollBtn').onclick = () => { const c = reroll(ui.run); if (c) { choices = ui.run.offer = c; audio.sfx.ui(); render(); } };
 
   // a power taken: noted for the codex, with sound and vibration by its rarity
   function take(id) {
     const run = ui.run, def = PERK_BY_ID[id];
     const legend = legendOpenedBy(id);
     if (!pickPerk(run, id)) return false;
+    run.offer = null;
     // a legendary is now waiting for the next level-up: say so, so the next level is something to look forward to
     if (legend) setTimeout(() => { if (ui.run && ui.screen === 'play') { banner(tr('legendReady'), 'gold'); audio.sfx.pick('epic'); vib([20, 30, 20, 30, 60]); } }, 900);
     if (!save.seen.includes(id)) { save.seen.push(id); writeSave(save); }

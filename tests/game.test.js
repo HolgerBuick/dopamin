@@ -1503,3 +1503,33 @@ test('words at the same spot stack instead of covering each other', async () => 
   assert.ok(a.y - b.y >= 20, 'the second sits above the first');
   assert.equal(c.y, 300);
 });
+
+test('a backup code pasted with the note it was shared with is read', async () => {
+  const { newSave, exportSave, importSave } = await import('../src/save.js');
+  const s = newSave(); s.crystals = 77;
+  const code = exportSave(s);
+  assert.equal(importSave(`My Dopamin progress:\n${code}`).crystals, 77);
+  assert.equal(importSave(code.slice(0, 30) + '\n' + code.slice(30) + '\n').crystals, 77);
+  assert.equal(importSave('nothing here'), null);
+});
+
+test('the chest keeps count of its dry chests across reloads', async () => {
+  const { newSave, loadSave } = await import('../src/save.js');
+  const s = { ...newSave(), chestDry: 3 };
+  assert.equal(loadSave({ getItem: () => JSON.stringify(s) }).chestDry, 3);
+});
+
+test('a mode that starts further on does not count its head start', async () => {
+  const { MISSION_BY_ID } = await import('../src/content/missions.js');
+  const run = createRun({ W: 390, H: 800, seed: 1, stage: { id: '5-1', zone: 4, t0: 130, goals: [1, 2, 3], metric: 'time', seed: 1 }, mode: 'journey' });
+  assert.equal(MISSION_BY_ID.time.stat(run), 0);
+  assert.equal(MISSION_BY_ID.zone.stat(run), 1);
+});
+
+test('every mode has its icon in the history, and odd links are harmless', async () => {
+  const { makeTr } = await import('../src/i18n.js');
+  const { MODES } = await import('../src/content/modes.js');
+  const { parseChallenge } = await import('../src/share.js');
+  for (const lang of ['de', 'en']) for (const id of Object.keys(MODES)) if (id !== 'tutorial') assert.ok(!makeTr(lang)('modeIcons.' + id).startsWith('modeIcons'), `${lang} ${id}`);
+  for (const m of ['constructor', '__proto__', 'toString']) assert.equal(parseChallenge(`?c=5&m=${m}`).mode, 'normal');
+});
