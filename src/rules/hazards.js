@@ -155,8 +155,10 @@ export function updateHazard(run, h, dt) {
       s.bx += s.vx * dt; s.by += s.vy * dt; s.t += dt;
       const w = Math.sin(s.t * s.f - s.ph) * s.amp;
       h.x = s.bx + s.px * w; h.y = s.by + s.py * w;
-      inside = h.x > -h.r && h.x < run.W + h.r && h.y > -h.r && h.y < run.H + h.r;
-      if (inside) h.entered = true;
+      if (h.x > -h.r && h.x < run.W + h.r && h.y > -h.r && h.y < run.H + h.r) h.entered = true;
+      // gone when its path has left: the swing alone may carry it over the edge and back
+      const m = h.r + s.amp;
+      inside = s.bx > -m && s.bx < run.W + m && s.by > -m && s.by < run.H + m;
     } else {
       if (h.bounty) flee(run, h, dt);
       h.x += h.vx * dt; h.y += h.vy * dt;

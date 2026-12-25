@@ -1463,3 +1463,32 @@ test('banners: a read one is not cut off, minor ones are left out, important one
   q.push({ txt: 'e' }, 9); q.push({ txt: 'f' }, 9.1); q.clear(); q.tick(20);
   assert.deepEqual(shown.slice(-1), ['e']);
 });
+
+test('a swinging hazard is not lost by swinging over the edge: it is gone when its path has left', async () => {
+  const { zigzag } = await import('../src/content/hazards.js');
+  for (let seed = 1; seed <= 200; seed++) {
+    const run = quietRun({ seed });
+    run.player.inv = 1e9; // nothing touches: only the path decides
+    const h = { ...zigzag(run, run.rng), type: 'zigzag' };
+    run.hazards.push(h);
+    for (let i = 0; i < 60 * 20 && !h.dead; i++) step(run, 1 / 60);
+    const s = h.snake, deep = s.bx > 20 && s.bx < run.W - 20 && s.by > 20 && s.by < run.H - 20;
+    assert.ok(!(h.dead && h.ttl > 0 && deep), `seed ${seed}: removed while its path was on the screen`);
+  }
+});
+
+test('the satellites stop with the last hit', () => {
+  const run = quietRun();
+  const p = run.player;
+  run.perks.orbit = 1; recompute(run); run.mods.shieldMax = 0;
+  step(run, 1 / 60);
+  // one hazard on the player (the last hit), another where a satellite will be
+  run.hazards.push({ kind: 'body', type: 'drifter', x: p.x, y: p.y, vx: 0, vy: 0, r: 20, ttl: 5 });
+  const a = run.orbA + (1 / 60) * 3.4;
+  run.orbs[0].cd = 0;
+  run.hazards.push({ kind: 'body', type: 'drifter', x: p.x + Math.cos(a) * 48, y: p.y + Math.sin(a) * 48, vx: 0, vy: 0, r: 6, ttl: 5 });
+  step(run, 1 / 60);
+  assert.ok(run.over);
+  assert.equal(run.score, run.result.score);
+  assert.equal(run.smashed, run.result.smashed);
+});

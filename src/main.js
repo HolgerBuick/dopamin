@@ -283,6 +283,8 @@ function tickFrame(now) {
     if (tut) tutorialFrame(dt);
     else meet.frame(dt);
     countdown();
+    // the run is over: banners still waiting are stale – only what is said about the end counts
+    if (run.over) banners.clear();
     feedback(run);
     if (run.over) startDying();
     else { checkLiveRecord(); levelUp.frame(); }

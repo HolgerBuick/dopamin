@@ -7,7 +7,10 @@ self.addEventListener('activate', (e) => e.waitUntil(
 ));
 // the page names every file of the game once: kept for offline play, even those loaded before this worker was there
 self.addEventListener('message', (e) => {
-  if (e.data?.keep) e.waitUntil(caches.open(C).then((c) => Promise.all(e.data.keep.map((f) => c.add(new Request(f, { cache: 'no-store' })).catch(() => {})))));
+  if (e.data?.keep) e.waitUntil(caches.open(C).then((c) => Promise.all(e.data.keep.map(async (f) => {
+    // only what is missing: every fetch through this worker keeps the cache fresh anyway
+    if (!(await c.match(f))) await c.add(new Request(f, { cache: 'no-store' })).catch(() => {});
+  }))));
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);

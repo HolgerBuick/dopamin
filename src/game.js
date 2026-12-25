@@ -154,7 +154,7 @@ export function step(run, dt) {
     const slowed = m.fieldSlow && h.kind === 'body' && Math.hypot(h.x - p.x, h.y - p.y) < m.fieldR;
     updateHazard(run, h, slowed ? wdt * (1 - m.fieldSlow) : wdt);
   }
-  if (m.orbits) updateOrbs(run, dt);
+  if (m.orbits && !run.over) updateOrbs(run, dt);
   run.hazards = run.hazards.filter((h) => !h.dead);
   if (run.over) return;
   if (run.boss) updateBoss(run, run.boss, wdt);
