@@ -4,13 +4,14 @@
 import { qrMatrix, drawQR } from './qr.js';
 import { fmt, fmtTime } from './util.js';
 import { WEEK } from './content/weekly.js';
+import { MODES } from './content/modes.js';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 // base: the game's address without query (location.origin + location.pathname in the browser)
 export function challengeLink(base, { score, mode = 'normal', day, week } = {}) {
   if (!score) return base;
-  const p = new URLSearchParams({ c: String(Math.round(score)), m: { daily: 'd', rush: 'r', blitz: 'b', weekly: 'w' }[mode] || 'n' });
+  const p = new URLSearchParams({ c: String(Math.round(score)), m: (MODES[mode] || MODES.normal).link });
   if (mode === 'daily' && day) p.set('d', day);
   if (mode === 'weekly' && week) p.set('w', week);
   return `${base}?${p}`;

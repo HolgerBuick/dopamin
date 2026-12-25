@@ -5,11 +5,11 @@
 // `from` is the run time (seconds) from which a hazard appears, `weight` how often.
 
 import { TUNE } from '../config.js';
+import { modeOf } from './modes.js';
 
-// The calm start: 0 at the start of a run, 1 after TUNE.openTime seconds (normal, daily and weekly runs; the
-// blitz, the boss rush and the journey set their own pace). Hazards come less often and aim at the player less.
-const OPEN_MODES = ['normal', 'daily', 'weekly'];
-export const openRamp = (run) => (OPEN_MODES.includes(run.mode) && !run.demo && run.t < TUNE.openTime ? Math.max(0, run.t) / TUNE.openTime : 1);
+// The calm start: 0 at the start of a run, 1 after TUNE.openTime seconds (in the modes with `calmStart`; the
+// others set their own pace). Hazards come less often and aim at the player less.
+export const openRamp = (run) => (modeOf(run).calmStart && !run.demo && run.t < TUNE.openTime ? Math.max(0, run.t) / TUNE.openTime : 1);
 
 export function body(x, y, vx, vy, r, extra = {}) {
   return { kind: 'body', x, y, vx, vy, r, ttl: 20, ...extra };

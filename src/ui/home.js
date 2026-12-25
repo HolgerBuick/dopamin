@@ -19,6 +19,7 @@ import { rankOf, levelXp, RUSH_LEVEL } from '../content/ranks.js';
 import { STREAK, streakDay, giftFor, streakAfter } from '../content/streak.js';
 import { MAX_STARS, totalStars } from '../content/journey.js';
 import { parseChallenge } from '../share.js';
+import { MODES } from '../content/modes.js';
 import { burst } from '../fx.js';
 import { fmt, dayKey } from '../util.js';
 import { $, el, show } from './dom.js';
@@ -108,7 +109,7 @@ export function createHome(ui) {
     $('tRankBar').style.width = `${(save.pxp / levelXp(save.plevel)) * 100}%`;
     // a challenge from a friend's link
     show('challenge', !!challenge && !challenge.beaten);
-    if (challenge) $('chalText').textContent = tr(chalDaily() ? 'chalTextDaily' : chalWeekly() ? 'chalTextWeekly' : challenge.mode === 'rush' ? 'chalTextRush' : challenge.mode === 'blitz' ? 'chalTextBlitz' : 'chalText', { n: fmt(challenge.score) });
+    if (challenge) $('chalText').textContent = tr(MODES[chalMode()].chal, { n: fmt(challenge.score) });
     // the modes
     show('modes', !fresh);
     $('tJourney').textContent = `★ ${totalStars(save)}/${MAX_STARS}`;
@@ -294,9 +295,13 @@ export function createHome(ui) {
   // ---------- a friend's challenge link (?c=score&m=n|d&d=day); the address bar is cleaned so a reload starts normally
   let challenge = parseChallenge(location.search);
   if (challenge) history.replaceState(null, '', location.pathname);
-  const chalDaily = () => challenge?.mode === 'daily' && challenge.day === dayKey(); // an old daily run is played as a normal run
-  const chalWeekly = () => challenge?.mode === 'weekly' && challenge.week === weekKey(); // so is last week's challenge
-  $('chalGo').onclick = () => ui.startRun(chalDaily() ? 'daily' : chalWeekly() ? 'weekly' : ['rush', 'blitz'].includes(challenge.mode) ? challenge.mode : 'normal', { challenge });
+  // the mode a challenge is played in: an old daily run or last week's challenge is played as a normal run
+  function chalMode() {
+    if (challenge.mode === 'daily') return challenge.day === dayKey() ? 'daily' : 'normal';
+    if (challenge.mode === 'weekly') return challenge.week === weekKey() ? 'weekly' : 'normal';
+    return challenge.mode;
+  }
+  $('chalGo').onclick = () => ui.startRun(chalMode(), { challenge });
   $('chalNo').onclick = () => { challenge = null; audio.sfx.ui(); renderPlay(); };
 
   // draws the screen that is shown (and the tab bar)

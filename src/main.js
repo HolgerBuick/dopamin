@@ -24,6 +24,7 @@ import { nextStage } from './content/journey.js';
 import { MISSION_BY_ID } from './content/missions.js';
 import { APP_FILES } from './files.js';
 import { TUNE } from './config.js';
+import { MODES, modeOf } from './content/modes.js';
 import { makeTr } from './i18n.js';
 import { fmt, dayKey, daySeed } from './util.js';
 import { burst, text as fxText } from './fx.js';
@@ -125,10 +126,11 @@ function startRun(m = 'normal', { challenge: ch = null, stage: st = null } = {})
   audio.init();
   audio.sfx.ui();
   mode = m;
+  const M = MODES[m];
   const day = dayKey();
   const missions = home.todaysMissions().map((x, i) => ({ ...x, index: i })).filter((x) => !x.done);
   const wk = m === 'weekly' ? home.weekly() : null, sg = m === 'journey' ? stage : null;
-  const mutators = wk ? wk.mutators : sg ? sg.mutators || [] : m !== 'normal' || save.runs < UNLOCK_RUNS ? [] : save.mutators;
+  const mutators = wk ? wk.mutators : sg ? sg.mutators || [] : !M.mutators || save.runs < UNLOCK_RUNS ? [] : save.mutators;
   const seed = m === 'daily' ? daySeed(day) : wk ? wk.seed : sg ? sg.seed : (Date.now() ^ (Math.random() * 1e9)) >>> 0;
   run = createRun({ ...sz(), mode: m, meta: save.meta, missions, mutators, seed, stage: sg, prestige: save.prestige });
   run.weekly = wk;
@@ -140,10 +142,8 @@ function startRun(m = 'normal', { challenge: ch = null, stage: st = null } = {})
   run.trailStyle = save.trail;
   // Record chase: compare with the record run (normal) or today's best daily run, which also shows as a ghost.
   const today = save.daily.day === day;
-  run.ghost = m === 'daily' ? (today ? save.daily.ghost : null) : save.best.pace.length > 1 ? { pace: save.best.pace } : null;
-  run.recordTarget = m === 'daily' ? (today ? save.daily.best : 0) : m === 'rush' ? save.best.rush : m === 'blitz' ? save.best.blitz : save.best.score;
-  if (m === 'rush' || m === 'blitz' || sg) run.ghost = null;
-  if (sg) run.recordTarget = 0;
+  run.ghost = m === 'daily' ? (today ? save.daily.ghost : null) : M.record === 'score' && save.best.pace.length > 1 ? { pace: save.best.pace } : null;
+  run.recordTarget = m === 'daily' ? (today ? save.daily.best : 0) : M.record ? save.best[M.record] : 0;
   if (wk && !save.weekly.done) run.recordTarget = wk.target; // the HUD's 🎯 shows the weekly target
   if (ch) { run.challenge = ch; run.recordTarget = ch.score; }
   if (m === 'rush' && !save.best.rushBosses) setTimeout(() => { if (run?.mode === 'rush' && screen === 'play') banner(tr('rushHint'), 'cyan'); }, 1300);
@@ -156,7 +156,7 @@ function startRun(m = 'normal', { challenge: ch = null, stage: st = null } = {})
   setScreen('play');
   if (tut) { show('hint', false); return; }
   if (sg) { banner(`${tr('stageN', { n: sg.id })} · ${goalText(sg, 0)}`, 'cyan'); return; }
-  banner(tr(m === 'daily' ? 'daily' : m === 'rush' ? 'rushGo' : m === 'blitz' ? 'blitzGo' : m === 'weekly' ? 'weeklyTitle' : 'go'), m === 'rush' ? 'red' : m === 'blitz' ? 'gold' : 'cyan');
+  if (M.banner) banner(tr(M.banner[0]), M.banner[1]);
 }
 
 function togglePause() {
@@ -316,7 +316,7 @@ $('rushBtn').onclick = () => {
 $('blitzBtn').onclick = () => startRun('blitz');
 $('againBtn').onclick = () => startRun(mode, { challenge: run?.challenge && !run.challenge.beaten ? run.challenge : null });
 // back to where the run was started from: the journey, the today tab (daily run, weekly challenge) or play
-$('menuBtn').onclick = () => { audio.sfx.ui(); setScreen({ journey: 'journey', daily: 'today', weekly: 'today' }[run?.mode] || 'title'); };
+$('menuBtn').onclick = () => { audio.sfx.ui(); setScreen(modeOf(run).menu); };
 // Ending a run from the pause screen: the training is left (as if skipped); a run of a few seconds is dropped
 // (a mode tapped by mistake should not count); any other run ends normally, with all it earned.
 $('quitBtn').onclick = () => {
@@ -510,7 +510,7 @@ function handleEvents(r) {
       case 'split': audio.sfx.split(); break;
       case 'dashRefund': audio.sfx.refund(); break;
       case 'bossDown': run.breakNow = true; slowMo(1, 0.15); audio.sfx.bossDown(); vib([60, 40, 60, 40, 60, 40, 250]); banner(tr('bossDown'), 'gold'); break;
-      case 'bossGone': audio.sfx.comboLost(); banner(tr(run.mode === 'rush' ? 'bossGoneRush' : 'bossGone'), run.mode === 'rush' ? 'red' : ''); break;
+      case 'bossGone': audio.sfx.comboLost(); banner(tr(modeOf(run).bossRush ? 'bossGoneRush' : 'bossGone'), modeOf(run).bossRush ? 'red' : ''); break;
       case 'bossPerk': audio.sfx.levelUp(); break;
       case 'star': audio.sfx.pick(e.n === 3 ? 'legendary' : 'epic'); vib([20, 30, 20, 30, 60]); banner(e.n < 3 ? `${starStr(e.n)} · ${goalText(run.stage, e.n)}` : starStr(3), 'gold'); break;
       case 'win': audio.sfx.record(); vib([40, 40, 40, 40, 160]); setTimeout(() => banner(tr('stageWon'), 'gold'), 500); break;

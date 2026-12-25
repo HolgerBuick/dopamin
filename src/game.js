@@ -12,6 +12,7 @@ import { zoneOf } from './content/zones.js';
 import { DEATH_BY_ID } from './content/deaths.js';
 import { lexOf } from './content/lexicon.js';
 import { starsOf } from './content/journey.js';
+import { MODES, modeOf } from './content/modes.js';
 import { POWERUPS, POWER_BY_ID } from './content/powerups.js';
 import { makeRng } from './rng.js';
 import { newFx, updateFx, burst, text, ring as fxRing, flash } from './fx.js';
@@ -46,7 +47,6 @@ export const crystalsFor = (run) => {
 };
 
 const emit = (run, type, data = {}) => run.out.push({ type, ...data });
-const OVERTIME_MODES = ['normal', 'daily', 'weekly', 'rush'];
 // Does the run stand still for a choice of powers? A level-up never stops it by itself: the power waits until the
 // player opens the cards (main.js: the ⚡ button, a natural break). While the cards are open (run.choosing) it stands
 // still, and so it does for the free start power and a boss rush reward, which are chosen at once.
@@ -54,10 +54,8 @@ export const waitsForPick = (run) => run.pendingLevels > 0 && (run.choosing || r
 
 // missions: today's missions not yet done ({ id, target, ... }); they are checked during the run.
 // mutators: ids from content/mutators.js chosen for this run.
-// mode: 'normal', 'daily' (same as normal, the seed makes it the same for everybody) or 'rush' (boss rush: one boss
-// after another, a free power after each one, no zones or events; a boss that escapes hurts), 'weekly', 'tutorial'
-// 'blitz' (60 s score attack: more sparks and power-ups, a zone every 20 s, bounties; it ends when the time is up)
-// or 'journey' with `stage` (content/journey.js: a goal with three stars; reaching the third ends the run as won).
+// mode: a row of content/modes.js; 'journey' comes with `stage` (content/journey.js: a goal with three stars;
+// reaching the third ends the run as won).
 // prestige: how often the player ascended (content/meta.js ascend): more crystals per run
 export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo = false, missions = [], mutators = [], mode = 'normal', stage = null, prestige = 0 } = {}) {
   const run = {
@@ -79,12 +77,8 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
   };
   recompute(run);
   run.pendingLevels = run.startPicks;
-  run.bossT = mode === 'rush' ? TUNE.rushFirst : TUNE.bossFirst / run.mods.bossRate;
-  if (mode === 'rush') { run.evT = Infinity; run.zoneT = Infinity; }
-  if (mode === 'blitz') {
-    run.limit = TUNE.blitzTime; run.t = run.t0 = TUNE.blitzT0; run.paceT = run.t + TUNE.paceStep; run.trackT = run.t;
-    run.zoneT = TUNE.blitzZone; run.bossT = Infinity; run.powT = 2; run.evT = 8; run.bountyT = 5;
-  }
+  run.bossT = TUNE.bossFirst / run.mods.bossRate;
+  (MODES[mode] || MODES.normal).setup(run);
   if (stage) {
     // a journey stage: its own pace, zone, hazards and bosses; it stays in its zone
     run.stage = stage; run.stars = 0;
@@ -98,8 +92,6 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
     for (const id of stage.perks || []) run.perks[id] = (run.perks[id] || 0) + 1; // powers the stage gives
     if (stage.perks) recompute(run);
   }
-  // the training (content/tutorial.js) sends everything itself: nothing comes on its own, no levels
-  if (mode === 'tutorial') { run.pendingLevels = run.startPicks = run.revives = 0; run.evT = run.zoneT = run.bossT = run.powT = run.hzT = Infinity; run.xpNext = Infinity; run.missions = []; }
   run.player.shield = run.mods.shieldMax;
   run.player.lives = run.mods.lives;
   if (!demo) for (let i = 0; i < 6; i++) addSpark(run, run.rng.range(40, W - 40), run.rng.range(H * 0.3, H * 0.85), false);
@@ -129,7 +121,7 @@ export function step(run, dt) {
   run.intensity = 1 + run.t * TUNE.intensityPerSec;
   run.speedF = Math.min(2.3, 0.85 + run.t / 80);
   // overtime: 0 until TUNE.overtimeAt, then +1 per minute (see config.js)
-  if (OVERTIME_MODES.includes(run.mode) && !run.demo && run.t >= TUNE.overtimeAt) {
+  if (modeOf(run).overtime && !run.demo && run.t >= TUNE.overtimeAt) {
     if (!run.overtime) emit(run, 'overtime');
     run.overtime = Math.max(0.001, (run.t - TUNE.overtimeAt) / 60);
     run.speedF = Math.min(2.7, run.speedF + 0.1 * run.overtime);
@@ -165,7 +157,7 @@ export function step(run, dt) {
   }
   run.spT -= wdt;
   if (run.spT <= 0) {
-    run.spT = TUNE.sparkEvery * rng.range(0.6, 1.4) * (run.mode === 'blitz' ? 0.55 : 1);
+    run.spT = TUNE.sparkEvery * rng.range(0.6, 1.4) * modeOf(run).sparkEvery;
     if (run.sparks.length < TUNE.maxSparks) addSpark(run, rng.range(30, run.W - 30), rng.range(110, run.H - 60));
   }
   if (!run.demo && !run.boss) {
@@ -178,10 +170,10 @@ export function step(run, dt) {
     run.zoneT -= wdt;
     if (run.zoneT <= 0 && !run.boss) nextZone(run); // a boss fight is finished first
     run.powT -= wdt;
-    if (run.powT <= 0) { run.powT = (TUNE.powerEvery * rng.range(0.75, 1.25) * (run.mode === 'blitz' ? 0.4 : 1)) / m.powerRate; spawnPickup(run); }
+    if (run.powT <= 0) { run.powT = (TUNE.powerEvery * rng.range(0.75, 1.25) * modeOf(run).powerEvery) / m.powerRate; spawnPickup(run); }
     // journey stages with bounties: one every few seconds
     // ... and with the perk 'hunter'
-    const huntEvery = run.stage?.bountyEvery || (run.mode === 'blitz' ? TUNE.blitzBounty : 0) || (m.hunter ? TUNE.huntEvery : 0);
+    const huntEvery = run.stage?.bountyEvery || modeOf(run).bountyEvery || (m.hunter ? TUNE.huntEvery : 0);
     if (huntEvery) { run.bountyT ??= 6; if ((run.bountyT -= wdt) <= 0) { run.bountyT = huntEvery; startEvent(run, 'bounty'); } }
     for (const q of run.pickups) updatePickup(run, q, dt, wdt);
     run.pickups = run.pickups.filter((q) => !q.dead);
@@ -307,7 +299,7 @@ export function spawnHazard(run, id) {
 // The next zone: everything on the screen bursts into points, then new colours, music and hazard mix.
 export function nextZone(run) {
   run.zone++;
-  run.zoneT = run.mode === 'blitz' ? TUNE.blitzZone : TUNE.zoneEvery;
+  run.zoneT = modeOf(run).zoneEvery;
   run.zoneStart = run.t;
   let n = 0;
   for (const h of run.hazards) {
@@ -775,7 +767,7 @@ function die(run) {
 }
 
 // ---------- bosses ----------
-const nextBossIn = (run) => (run.mode === 'rush' ? TUNE.rushBreak : run.stage ? run.stage.bossEvery ?? Infinity : TUNE.bossEvery / run.mods.bossRate);
+const nextBossIn = (run) => (modeOf(run).bossRush ? TUNE.rushBreak : run.stage ? run.stage.bossEvery ?? Infinity : TUNE.bossEvery / run.mods.bossRate);
 
 export function spawnBoss(run) {
   const def = BOSSES[run.bossN % BOSSES.length], n = run.bossN++;
@@ -834,7 +826,7 @@ function updateBoss(run, b, dt) {
   if (b.life <= 0) {
     b.phase = 'leave';
     emit(run, 'bossGone');
-    if (run.mode === 'rush' && !run.over) { p.inv = 0; run.lastHit = 'escape'; hurtPlayer(run); } // in the rush an escape costs a shield or a life
+    if (modeOf(run).bossRush && !run.over) { p.inv = 0; run.lastHit = 'escape'; hurtPlayer(run); } // in the rush an escape costs a shield or a life
     return;
   }
   b.patT -= dt;
@@ -886,7 +878,7 @@ function bossDown(run, b) {
   run.bossT = nextBossIn(run);
   emit(run, 'bossDown', { pts });
   // boss rush: every beaten boss gives a free power
-  if (run.mode === 'rush') { if (perksLeft(run)) { run.bossPerks++; run.pendingLevels++; } else maxedBonus(run); emit(run, 'bossPerk'); }
+  if (modeOf(run).bossRush) { if (perksLeft(run)) { run.bossPerks++; run.pendingLevels++; } else maxedBonus(run); emit(run, 'bossPerk'); }
 }
 
 export function addSpark(run, x, y, gold) {

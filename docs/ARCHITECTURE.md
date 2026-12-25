@@ -24,6 +24,7 @@ Plain ES modules in the browser, no build step, no dependencies, no server.
 | `src/content/powerups.js` | Power-ups on the field (timed ones live in `run.buffs`) |
 | `src/content/trails.js` | Trails behind the player (drawn by `style` in render.js `playerGlow`) |
 | `src/content/chest.js` | The chest: filled by earned crystals (at most one chest per run), `openChest(save)` picks the reward |
+| `src/content/modes.js` | The game modes: what differs between them (overtime, calm start, record field, banner, share text, run setup …) |
 | `src/content/mutators.js` | Optional challenges before a run: `mod` + crystal `bonus` |
 | `src/content/ranks.js` | Player level: `levelXp`, `runXp(result)`, ranks, `LEVEL_ITEMS`, `addXp(save, xp)` pays rewards |
 | `src/content/deaths.js` | Final bursts (death effects): `play(fx, x, y, color)` per look |
@@ -141,9 +142,8 @@ after the daily reward and buying a skin). "Calm effects" (`save.calm`) tones do
   into `save.stats` (newSave + it is merged on load) and is added up in `startDying` in main.js.
 - **a level reward look:** a row in `SKINS`/`TRAILS` with `level` instead of `cost` (the shop shows it locked, the
   chest never gives it) and an entry in `LEVEL_ITEMS` (ranks.js).
-- **a game mode:** `createRun({ mode })` in game.js decides the rules (see `'blitz'`: `run.limit` ends the run with
-  `timeUp`; `'rush'`: `bossT`, `nextBossIn`,
-  `bossPerks`); home.js gives it a button, main.js its record target, over.js its record in `save.best` and a letter in challenge links (share.js).
+- **a game mode:** a row in `MODES` (content/modes.js) with its texts; home.js gives it a button (a new record field goes
+  into `save.best` in newSave).
 - **a journey stage:** a row in a chapter's `stages` in journey.js (`S(metric, [3 targets], options)`; options: `only`,
   `mutators`, `perks` given at the start, `t0`, `bossAt`/`bossEvery`, `events: false`,
   `limit` seconds, `bountyEvery`); check the targets with

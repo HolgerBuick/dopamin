@@ -1,4 +1,5 @@
 // The share screen: a challenge link with its QR code, a picture card, and the ways to send it.
+import { modeOf } from '../content/modes.js';
 import { writeSave } from '../save.js';
 import { challengeLink, drawCard } from '../share.js';
 import { qrMatrix, drawQR } from '../qr.js';
@@ -18,7 +19,7 @@ export function createSharing(ui) {
     audio.init(); audio.sfx.ui();
     const r = from === 'over' && ui.run?.result ? ui.run.result : null, best = save.best.score;
     const link = r ? challengeLink(BASE, { score: r.score, mode: ui.run.mode, day: ui.run.day, week: ui.run.weekly?.week }) : challengeLink(BASE, { score: best });
-    const text = r ? tr(ui.run.mode === 'daily' ? 'shareTextDaily' : ui.run.mode === 'rush' ? 'shareTextRush' : ui.run.mode === 'blitz' ? 'shareTextBlitz' : ui.run.mode === 'weekly' ? 'shareTextWeekly' : 'shareTextRun', { n: fmt(r.score), b: r.bossKills }) : best ? tr('shareTextBest', { n: fmt(best) }) : tr('shareText');
+    const text = r ? tr(modeOf(ui.run).share, { n: fmt(r.score), b: r.bossKills }) : best ? tr('shareTextBest', { n: fmt(best) }) : tr('shareText');
     shareData = { from, r, link, text, card: null };
     setScreen('share');
     $('shareSub').textContent = r ? tr('shareSubRun', { n: fmt(r.score) }) : tr('shareSubGame');

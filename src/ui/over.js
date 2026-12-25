@@ -20,6 +20,7 @@ import { ACHIEVEMENTS, unlockAchievements } from '../content/achievements.js';
 import { UNLOCK_RUNS } from '../content/mutators.js';
 import { RUSH_LEVEL } from '../content/ranks.js';
 import { UNLOCK_MODES } from './home.js';
+import { MODES, modeOf } from '../content/modes.js';
 import { burst } from '../fx.js';
 import { fmt, fmtTime } from '../util.js';
 import { $, el, show } from './dom.js';
@@ -35,17 +36,16 @@ export function createOver(ui) {
 
   // ---------- settle: the run goes into the save ----------
   function settle(run) {
-    const r = run.result, rush = run.mode === 'rush', blitz = run.mode === 'blitz', journey = run.mode === 'journey';
-    const prev = rush ? save.best.rush : blitz ? save.best.blitz : save.best.score;
-    r.record = !journey && r.score > prev;
+    const r = run.result, M = modeOf(run), own = M.record && M.record !== 'score'; // a mode with a record of its own
+    const prev = save.best[M.record || 'score'];
+    r.record = !!M.record && r.score > prev;
     // "so close": at least three quarters of the record (not in the journey, whose stages have their own goals)
-    r.nearBy = !journey && !r.record && prev > 0 && r.score >= prev * 0.75 ? Math.ceil(prev - r.score) : 0;
+    r.nearBy = M.record && !r.record && prev > 0 && r.score >= prev * 0.75 ? Math.ceil(prev - r.score) : 0;
     r.highs = personalBests(r, run.mode);
-    if (journey) r.stage = recordStage(save, run.stage, r.stars); // stars and their crystals
-    // the boss rush and the blitz have records of their own
-    if (rush) { save.best.rush = Math.max(prev, r.score); save.best.rushBosses = Math.max(save.best.rushBosses, r.bossKills); }
-    else if (blitz) save.best.blitz = Math.max(prev, r.score);
-    else if (r.record) save.best.pace = r.pace;
+    if (run.stage) r.stage = recordStage(save, run.stage, r.stars); // stars and their crystals
+    if (M.record === 'score' && r.record) save.best.pace = r.pace;
+    if (M.record) save.best[M.record] = Math.max(prev, r.score);
+    if (M.bossRush) save.best.rushBosses = Math.max(save.best.rushBosses, r.bossKills);
     if (run.mode === 'daily') {
       if (save.daily.day !== run.day) save.daily = { day: run.day, best: 0, ghost: null };
       if (r.score > save.daily.best) {
@@ -74,7 +74,6 @@ export function createOver(ui) {
     save.chest += Math.min(r.crystals, RUN_CHEST_MAX);
     save.runs++;
     save.crystals += r.crystals;
-    if (!rush && !blitz && !journey) save.best.score = Math.max(prev, r.score);
     const b = save.best, st = save.stats;
     b.combo = Math.max(b.combo, r.maxCombo); b.time = Math.max(b.time, r.time); b.level = Math.max(b.level, r.level);
     b.bosses = Math.max(b.bosses, r.bossKills); b.zone = Math.max(b.zone, r.zone); b.overtime = Math.max(b.overtime, r.overtime || 0);
@@ -91,8 +90,9 @@ export function createOver(ui) {
   // what this run did better than ever before (looked at before save.best takes it in) – not in the first runs,
   // where everything would be a best, and only for what the mode makes comparable
   function personalBests(r, mode) {
-    if (save.runs < 3 || mode === 'journey' || mode === 'tutorial') return [];
-    const b = save.best, long = !['rush', 'blitz'].includes(mode), out = [];
+    const M = MODES[mode];
+    if (save.runs < 3 || !M.record) return [];
+    const b = save.best, long = M.record === 'score', out = [];
     if (r.maxCombo > b.combo && b.combo > 0) out.push(['combo', r.maxCombo]);
     if (long && r.time > b.time && b.time > 0) out.push(['time', fmtTime(r.time)]);
     if (long && r.level > b.level && b.level > 0) out.push(['level', r.level]);
@@ -113,7 +113,7 @@ export function createOver(ui) {
   }
   function struggling(mode) {
     const h = save.history.filter((x) => x.m === mode).slice(-3);
-    return mode !== 'blitz' && h.length === 3 && h.every((x) => x.t < 25);
+    return MODES[mode].trend && h.length === 3 && h.every((x) => x.t < 25);
   }
 
   // The story of the run: every line that applies with its weight; the two heaviest are shown.
@@ -159,7 +159,7 @@ export function createOver(ui) {
     // the numbers, folded away
     const dl = $('oStats');
     dl.textContent = '';
-    const rows = [...(r.mode === 'rush' || r.mode === 'blitz' ? [['mode', tr(r.mode)]] : []), ['time', fmtTime(r.time)], ['level', r.level], ['maxCombo', r.maxCombo], ['nearMisses', r.near], ['smashed', r.smashed]];
+    const rows = [...(['rush', 'blitz'].includes(MODES[r.mode].record) ? [['mode', tr(r.mode)]] : []), ['time', fmtTime(r.time)], ['level', r.level], ['maxCombo', r.maxCombo], ['nearMisses', r.near], ['smashed', r.smashed]];
     if (r.zone > 1) rows.push(['zone', `${r.zone} · ${tr('zones.' + zoneOf(r.zone - 1).id)}`]);
     if (r.bossKills) rows.push(['bossKills', r.bossKills]);
     if (r.bounties) rows.push(['bounties', r.bounties]);
