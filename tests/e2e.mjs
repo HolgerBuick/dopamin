@@ -3,6 +3,7 @@
 // Run: npm run test:e2e   (SHOTS=<folder> also saves screenshots)
 import { createRequire } from 'node:module';
 import { serve } from '../tools/serve.js';
+import { APP_FILES } from '../src/files.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const PORT = 3123, shots = process.env.SHOTS;
@@ -597,6 +598,7 @@ try {
     const { PERKS } = await import('./src/content/perks.js');
     const r = window.__dopamin.run, p = r.player;
     for (const k of PERKS) if (k.id !== 'value' && k.id !== 'cascade') r.perks[k.id] = k.max; // only 'value' is left to offer
+    delete r.perks.value; // (an earlier random card may have been it: then it would open nothing)
     r.xp = r.xpNext - 0.5; r.sparks.push({ x: p.x, y: p.y, vx: 0, vy: 0, gold: true, life: 5, rot: 0, born: 1 });
   });
   await page.waitForTimeout(300);
@@ -640,6 +642,22 @@ try {
   await page.waitForTimeout(800);
   ok((await page.textContent('#playBtn')) === 'SPIELEN', 'and back to German');
   ok(errors.length === 0, 'no browser errors ' + JSON.stringify(errors));
+
+  // offline play after a single visit: the service worker was told every file of the game
+  const fresh = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  const once = await fresh.newPage(), offErrors = [];
+  once.on('pageerror', (e) => offErrors.push(e.message));
+  once.on('requestfailed', (r) => offErrors.push('failed ' + r.url()));
+  await once.goto(`http://localhost:${PORT}/`);
+  const cached = () => once.evaluate(async (files) => (await Promise.all(files.map((f) => caches.match(f)))).filter(Boolean).length, APP_FILES);
+  for (let i = 0; i < 80 && (await cached()) < APP_FILES.length; i++) await once.waitForTimeout(100);
+  ok((await cached()) === APP_FILES.length, 'every file of the game is kept after the first visit');
+  await fresh.setOffline(true);
+  await once.reload();
+  await once.waitForTimeout(1500);
+  ok(await once.evaluate(() => window.__dopamin?.screen === 'title'), 'starts offline');
+  ok(offErrors.length === 0, 'works offline after the first visit');
+  await fresh.close();
   console.log('e2e passed');
 } finally {
   await browser.close();

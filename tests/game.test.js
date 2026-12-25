@@ -1446,3 +1446,20 @@ test('a hazard already destroyed cannot hit any more', () => {
   step(run, 1 / 60);
   assert.ok(!run.over);
 });
+
+test('banners: a read one is not cut off, minor ones are left out, important ones wait in order', async () => {
+  const { createBannerQueue } = await import('../src/banners.js');
+  const shown = [], q = createBannerQueue((b) => shown.push(b.txt));
+  q.push({ txt: 'a' }, 0);
+  q.push({ txt: 'minor', minor: true }, 0.1);
+  q.push({ txt: 'b' }, 0.2);
+  q.push({ txt: 'c' }, 0.3);
+  assert.deepEqual(shown, ['a']);
+  q.tick(1); assert.deepEqual(shown, ['a', 'b']);
+  q.tick(1.5); assert.deepEqual(shown, ['a', 'b']);
+  q.tick(2); assert.deepEqual(shown, ['a', 'b', 'c']);
+  q.push({ txt: 'd' }, 2.1);
+  q.tick(9); assert.ok(!shown.includes('d'), 'too late to mean anything');
+  q.push({ txt: 'e' }, 9); q.push({ txt: 'f' }, 9.1); q.clear(); q.tick(20);
+  assert.deepEqual(shown.slice(-1), ['e']);
+});
