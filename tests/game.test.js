@@ -1425,3 +1425,24 @@ test('a save as a backup code: back and forth, umlauts and all; broken codes are
   assert.equal(importSave('DOPAMIN1:@@@'), null);
   assert.equal(importSave('DOPAMIN1:' + btoa('{"v":1}')), null);
 });
+
+test('after the last hit nothing else happens: one death, no more points', () => {
+  const run = quietRun();
+  const p = run.player;
+  const onTop = () => ({ kind: 'body', type: 'drifter', x: p.x, y: p.y, vx: 0, vy: 0, r: 20, ttl: 5 });
+  run.hazards.push(onTop(), onTop());
+  run.sparks.push({ x: p.x, y: p.y, vx: 0, vy: 0, gold: true, life: 5, rot: 0, born: 1 });
+  step(run, 1 / 60);
+  assert.ok(run.over);
+  assert.equal(run.out.filter((e) => e.type === 'death').length, 1);
+  assert.equal(p.lives, 0);
+  assert.equal(run.score, run.result.score);
+});
+
+test('a hazard already destroyed cannot hit any more', () => {
+  const run = quietRun();
+  const p = run.player;
+  run.hazards.push({ kind: 'body', type: 'drifter', x: p.x, y: p.y, vx: 0, vy: 0, r: 20, ttl: 5, dead: true });
+  step(run, 1 / 60);
+  assert.ok(!run.over);
+});

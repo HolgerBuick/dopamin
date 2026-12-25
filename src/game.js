@@ -192,12 +192,16 @@ export function step(run, dt) {
 
   // perk 'slowfield': moving things near the player are slowed down
   for (const h of run.hazards) {
+    if (h.dead) continue; // destroyed a moment ago (a blast earlier in this step)
+    if (run.over) break; // the last hit: nothing happens after it
     const slowed = m.fieldSlow && h.kind === 'body' && Math.hypot(h.x - p.x, h.y - p.y) < m.fieldR;
     updateHazard(run, h, slowed ? wdt * (1 - m.fieldSlow) : wdt);
   }
   if (m.orbits) updateOrbs(run, dt);
   run.hazards = run.hazards.filter((h) => !h.dead);
+  if (run.over) return;
   if (run.boss) updateBoss(run, run.boss, wdt);
+  if (run.over) return; // the boss's touch, or its escape in the boss rush
   run.quiet = isQuiet(run) ? (run.quiet || 0) + dt : 0;
   for (const s of run.sparks) updateSpark(run, s, dt, wdt);
   run.sparks = run.sparks.filter((s) => !s.dead);
