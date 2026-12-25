@@ -12,7 +12,7 @@ const COL = {
   player: '125,249,255', od: '255,214,120', spark: '80,255,200', gold: '255,210,63',
   drifter: '255,55,85', swarm: '255,90,90', chaser: '255,140,40', giant: '190,70,255',
   laser: '255,50,80', ring: '255,60,140', fragile: '130,180,255', bullet: '255,90,200', seeker: '190,90,255', bouncer: '255,170,40', orbiter: '255,70,200', wall: '150,120,255',
-  mine: '255,120,60', snake: '120,255,110', meteor: '255,150,50', splitter: '255,70,110',
+  mine: '255,120,60', zigzag: '255,105,180', snake: '120,255,110', meteor: '255,150,50', splitter: '255,70,110',
 };
 const easeOut = (k) => 1 - (1 - k) * (1 - k);
 const DEFAULT_SKIN = SKINS[0];
@@ -208,6 +208,19 @@ export function createRenderer(canvas, tr, probe, { box = false } = {}) {
         ctx.setLineDash([]);
         ctx.fillStyle = on ? '#ffffff' : `rgb(${bodyColor(h, od)})`;
         spiky(h.x, h.y, h.r * (1 + 0.15 * k), h.spin || 0); ctx.fill();
+      } else if (h.type === 'zigzag') {
+        // where it will be: a dotted line of its next half second
+        const s = h.snake;
+        ctx.globalAlpha = 0.45;
+        for (let k = 1; k <= 5; k++) {
+          const t = k * 0.11, w = Math.sin((s.t + t) * s.f - s.ph) * s.amp;
+          ctx.beginPath(); ctx.arc(s.bx + s.vx * t + s.px * w, s.by + s.vy * t + s.py * w, 3, 0, TAU); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        // a double arrow head pointing the way it travels
+        ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(Math.atan2(s.vy, s.vx));
+        for (const x of [0, -h.r]) { ctx.beginPath(); ctx.moveTo(x + h.r * 1.2, 0); ctx.lineTo(x - h.r * 0.4, h.r); ctx.lineTo(x + h.r * 0.1, 0); ctx.lineTo(x - h.r * 0.4, -h.r); ctx.closePath(); ctx.fill(); }
+        ctx.restore();
       } else if (h.snake) {
         ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.fill();
         if (h.head) { ctx.fillStyle = '#10200c'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(h.x + Math.sign(h.snake.vx) * 4, h.y + s * 4, 2.2, 0, TAU); ctx.fill(); } }

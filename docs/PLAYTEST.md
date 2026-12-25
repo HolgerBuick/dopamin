@@ -99,3 +99,5 @@ run length unchanged (median 39 → 37 s), warning before a hit unchanged.
 - Mines come from 20 s on (were 55), bouncers from 32 s (were 50), chasers a little later (18 s): a new player's
   whole run had only drifters, chasers and lasers. Drifters and chasers are still most of the hits.
 - The play test counts a mine's blast from when the mine showed, and the bot leaves the circle it shows.
+- A new hazard from 12 s, the **zigzag** (swings from side to side, its next half second dotted): a fourth kind in the
+  first minute. Normal player, 200 runs: 63 of about 700 hits, run length and warning before a hit unchanged.

@@ -92,6 +92,13 @@ export function snake(run, rng, from) {
   }));
 }
 
+// A zigzag: one ball that swings from side to side on its way (it moves like a snake of one). Dotted ahead of it
+// is where it will go (render.js), so it asks to be read, not only fled.
+export function zigzag(run, rng) {
+  const h = fromEdge(run, rng, { r: 11, speed: 115 * run.speedF, aim: 0.6 }), d = Math.hypot(h.vx, h.vy) || 1;
+  return { ...h, snake: { bx: h.x, by: h.y, vx: h.vx, vy: h.vy, px: -h.vy / d, py: h.vx / d, t: 0, amp: 42, f: 4.2, ph: 0 } };
+}
+
 // A meteor: first a dashed line shows where it will fall (for `arm` seconds), then it drops fast from the top.
 export function meteor(run, rng, x) {
   return body(x ?? rng.range(30, run.W - 30), -30, 0, 520 * Math.min(1.4, run.speedF), 16, { arm: 0.9, ttl: 6 });
@@ -113,6 +120,7 @@ export function wall(run, rng) {
 export const HAZARDS = [
   { id: 'drifter', from: 0, weight: 3, demo: true,
     spawn: (run, rng) => fromEdge(run, rng, { r: rng.range(11, 18), speed: rng.range(110, 180) * run.speedF, aim: 0.55 }) },
+  { id: 'zigzag', from: 12, weight: 0.9, spawn: zigzag },
   { id: 'chaser', from: 18, weight: 1.2,
     spawn: (run, rng) => ({ ...fromEdge(run, rng, { r: 10, speed: 160 * run.speedF, aim: 1 }), steer: 2.4, life: 5 }) },
   { id: 'laser', from: 25, weight: 1, spawn: (run, rng) => laser(run, rng) },

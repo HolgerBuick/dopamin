@@ -1,8 +1,8 @@
 // Everything a player meets in runs: hazards, boss bullets, bosses and power-ups. The first time one shows up, a
-// small card says what it is and how to deal with it (meet in main.js); the trophy screen lists them all, and the
+// small card says what it is and how to deal with it (ui/meet.js); the trophy screen lists them all, and the
 // over screen names what got you. Text: lex.<id> = [name, tip] in i18n.js.
 export const LEXICON = [
-  { id: 'drifter', icon: '🔴', kind: 'hazard' }, { id: 'chaser', icon: '🔺', kind: 'hazard' },
+  { id: 'drifter', icon: '🔴', kind: 'hazard' }, { id: 'chaser', icon: '🔺', kind: 'hazard' }, { id: 'zigzag', icon: '🪀', kind: 'hazard' },
   { id: 'laser', icon: '📏', kind: 'hazard' }, { id: 'ring', icon: '⭕', kind: 'hazard' },
   { id: 'bouncer', icon: '🟧', kind: 'hazard' }, { id: 'swarm', icon: '🐝', kind: 'hazard' },
   { id: 'meteor', icon: '☄️', kind: 'hazard' }, { id: 'mine', icon: '💣', kind: 'hazard' },
