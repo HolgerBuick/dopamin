@@ -26,6 +26,9 @@ node tools/make-icons.mjs   # redraw the app icons (PNG) after changing their de
 GitHub Pages serves the `main` branch root directly (plain ES modules, no build). Every push to `main` is live
 within a minute or two. Run `npm test` (and the e2e test for gameplay or UI changes) before pushing.
 
+The owner decided: **work directly on `main` and push there** – no feature branches, no pull requests. So every
+push goes to players: only push what is tested.
+
 ## Rules
 
 - The repo is public: no personal data, no secrets.
