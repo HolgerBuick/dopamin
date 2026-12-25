@@ -33,7 +33,8 @@ export function playtest({ seed = 1, skill = 'normal', meta = {}, mode = 'normal
     for (const h of run.hazards) {
       if (seen.has(h)) continue;
       const on = h.kind !== 'body' || (h.x > -h.r && h.x < run.W + h.r && h.y > -h.r && h.y < run.H + h.r);
-      if (on) seen.set(h, wall);
+      // a mine's blast was announced by the mine itself (fuse and dashed circle)
+      if (on) seen.set(h, seen.get(h.of) ?? wall);
     }
     if ((decideT -= dt) <= 0) {
       decideT = sk.decide;
@@ -50,7 +51,7 @@ export function playtest({ seed = 1, skill = 'normal', meta = {}, mode = 'normal
     wall += dt;
     banners.tick(wall);
     for (const e of run.out) {
-      if (BANNER.includes(e.type) && !(e.type === 'milestone' && !e.first)) { out.asked++; banners.push({ txt: e.type }, wall); }
+      if (BANNER.includes(e.type) && !(e.type === 'milestone' && !e.big)) { out.asked++; banners.push({ txt: e.type }, wall); }
       if (REWARD.includes(e.type) || (e.type === 'spark' && e.gold)) out.rewards.push({ t: wall, type: e.type });
       if (e.type === 'levelup') { out.levelups++; out.levelTimes.push(wall); }
     }

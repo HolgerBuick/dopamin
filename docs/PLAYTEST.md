@@ -88,3 +88,14 @@ everybody. The reasons are in docs/UX.md.
 - **Waiting banners**: only the newest one waited, so "Mission done!" could be lost to a zone banner; now two wait
   in order.
 
+
+### Calmer, and more variety early (December 2026)
+
+200 runs per skill, before → after (normal player): big banners 10.4 → 7.6 a minute, level-ups 6.4 → 5.4 a minute,
+run length unchanged (median 39 → 37 s), warning before a hit unchanged.
+
+- Combo marks are a big banner only from 50 on (`TUNE.bigMilestone`); the first two are words at the figure.
+- A level needs more sparks (`xpBase` 14, `xpStep` 9): a choice every 10 s left no time to feel a power.
+- Mines come from 20 s on (were 55), bouncers from 32 s (were 50), chasers a little later (18 s): a new player's
+  whole run had only drifters, chasers and lasers. Drifters and chasers are still most of the hits.
+- The play test counts a mine's blast from when the mine showed, and the bot leaves the circle it shows.

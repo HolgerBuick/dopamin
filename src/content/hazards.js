@@ -113,16 +113,16 @@ export function wall(run, rng) {
 export const HAZARDS = [
   { id: 'drifter', from: 0, weight: 3, demo: true,
     spawn: (run, rng) => fromEdge(run, rng, { r: rng.range(11, 18), speed: rng.range(110, 180) * run.speedF, aim: 0.55 }) },
-  { id: 'chaser', from: 15, weight: 1.2,
+  { id: 'chaser', from: 18, weight: 1.2,
     spawn: (run, rng) => ({ ...fromEdge(run, rng, { r: 10, speed: 160 * run.speedF, aim: 1 }), steer: 2.4, life: 5 }) },
   { id: 'laser', from: 25, weight: 1, spawn: (run, rng) => laser(run, rng) },
   { id: 'ring', from: 40, weight: 0.7, spawn: (run, rng) => ring(run, rng) },
   // bounces off the screen edges a few times before it leaves
-  { id: 'bouncer', from: 50, weight: 0.8,
+  { id: 'bouncer', from: 32, weight: 0.8,
     spawn: (run, rng) => ({ ...fromEdge(run, rng, { r: 13, speed: rng.range(170, 220) * run.speedF, aim: 0.6 }), bounces: 3, ttl: 14 }) },
   // two balls circling a centre that drifts across the screen (a builder may return several hazards)
   { id: 'orbiter', from: 80, weight: 0.6, spawn: orbiter },
-  { id: 'mine', from: 55, weight: 0.6, spawn: mine },
+  { id: 'mine', from: 20, weight: 0.6, spawn: mine },
   { id: 'snake', from: 95, weight: 0.45, spawn: snake },
   { id: 'wall', from: 70, weight: 0.45, spawn: wall },
   // a core that blinks once it is on the screen and then bursts into six shards flying outwards (game.js)

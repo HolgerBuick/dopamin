@@ -69,7 +69,8 @@ export function bumpCombo(run, n) {
       // the first time in a run a combo reaches this mark is a big moment; the same mark again is a small one
       const first = ms > (run.msTop || 0);
       if (first) run.msTop = ms;
-      emit(run, 'milestone', { n: ms, first });
+      // only the rare marks get a big banner: the small ones come several times a minute
+      emit(run, 'milestone', { n: ms, first, big: first && ms >= TUNE.bigMilestone });
       flash(run.fx, '255,210,63', first ? 0.35 : 0.1);
       run.fx.shake = Math.max(run.fx.shake, first ? 10 : 3);
     }

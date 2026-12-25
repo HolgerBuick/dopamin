@@ -21,6 +21,11 @@ export function botStep(run) {
     }
     if (h.kind === 'body') {
       if (h.arm > 0) { if (Math.abs(p.x - h.x) < 70) fx += Math.sign(p.x - h.x || 1) * 3; continue; }
+      // a mine about to burst: get out of the circle it shows
+      if (h.fuse != null && h.fuse < 1.2 && !ram) {
+        const d = Math.hypot(p.x - h.x, p.y - h.y) || 1;
+        if (d < h.blast + 25) { fx += ((p.x - h.x) / d) * 4; fy += ((p.y - h.y) / d) * 4; }
+      }
       // where it will be in a moment
       for (const t of [0, 0.15, 0.3, 0.5]) {
         const x = h.x + h.vx * t, y = h.y + h.vy * t, d = Math.hypot(p.x - x, p.y - y) - h.r - p.r;

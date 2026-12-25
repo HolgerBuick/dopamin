@@ -59,7 +59,8 @@ export const TUNE = {
   nearSlowmo: 0.14,          // bullet-time after a close call (seconds)
   slowScale: 0.3,
   odScale: 0.6,              // world speed during overdrive
-  xpBase: 10, xpStep: 7,
+  xpBase: 14, xpStep: 9,     // XP for the next level: about a level every 12 s at first
+  bigMilestone: 50,          // combo marks from here on get a big banner (the first time in a run)
   dashTime: 0.13,            // a dash moves fast for this long ...
   dashSpeed: 1100,           // ... at this speed (≈ 140 px)
   dashGrace: 0.1,            // after the dash, hazards still pass through for this long

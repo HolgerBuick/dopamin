@@ -127,7 +127,7 @@ export function updateHazard(run, h, dt) {
       if (h.fuse <= 0) {
         h.dead = true;
         finishClose(run, h);
-        addHazard(run, { kind: 'ring', type: 'ring', x: h.x, y: h.y, t: 0, warn: 0, R: 8, maxR: h.blast, speed: 420, w: 14 });
+        addHazard(run, { kind: 'ring', type: 'ring', x: h.x, y: h.y, t: 0, warn: 0, R: 8, maxR: h.blast, speed: 420, w: 14, of: h }); // of: the mine it comes from
         burst(run.fx, h.x, h.y, '255,120,60', 18, 260, 3);
         return;
       }

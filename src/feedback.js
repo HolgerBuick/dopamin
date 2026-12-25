@@ -26,8 +26,8 @@ export function createFeedback(ui) {
     levelup: () => { audio.sfx.levelUp(); vib(40); },
     milestone: (e, run) => {
       audio.sfx.milestone(); vib(e.first ? 30 : 12);
-      if (e.first) banner(tr('milestones.' + e.n), 'gold');
-      else fxText(run.fx, run.player.x, run.player.y - 40, tr('milestones.' + e.n), '#ffd23f', 18); // seen before in this run: small, at the figure
+      if (e.big) banner(tr('milestones.' + e.n), 'gold');
+      else fxText(run.fx, run.player.x, run.player.y - 40, tr('milestones.' + e.n), '#ffd23f', e.first ? 24 : 18); // small, at the figure
     },
     event: (e) => { audio.sfx.alarm(); banner(tr('events.' + e.id), e.id === 'goldrush' || e.id === 'bounty' ? 'gold' : 'red'); },
     bountyCaught: (e) => { audio.sfx.bounty(); vib([20, 30, 20, 30, 80]); banner(tr('bountyCaught', { n: fmt(e.pts) }), 'gold'); },
