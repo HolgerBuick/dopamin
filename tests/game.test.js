@@ -1510,6 +1510,7 @@ test('a backup code pasted with the note it was shared with is read', async () =
   const code = exportSave(s);
   assert.equal(importSave(`My Dopamin progress:\n${code}`).crystals, 77);
   assert.equal(importSave(code.slice(0, 30) + '\n' + code.slice(30) + '\n').crystals, 77);
+  assert.equal(importSave(code + '\nSent from my phone').crystals, 77);
   assert.equal(importSave('nothing here'), null);
 });
 
@@ -1551,6 +1552,23 @@ test('the daily world is the same for everybody: whatever the player does and ho
   let same = 0;
   for (let i = 0; i < n; i++) if (still[i] === busy[i]) same++;
   assert.ok(n > 40 && same / n > 0.9, `${same} of ${n} the same`);
+});
+
+test('the golden sparks of the daily world do not depend on the player either', () => {
+  const sparks = (move) => {
+    const run = createRun({ W: 390, H: 800, seed: 20261225, mode: 'daily' });
+    const seen = new Map(); // a timed spark is known by its turn, drawn from the world's stream
+    for (let i = 0; i < 60 * 60; i++) {
+      run.player.inv = 1e9; move(run, i / 60);
+      step(run, 1 / 60);
+      for (const s of run.sparks) if (s.born < 0.1) seen.set((s.rot - s.born * 3).toFixed(6), s.gold);
+    }
+    return seen;
+  };
+  const a = sparks(() => {}), b = sparks((run, t) => { run.player.tx = 195 + Math.sin(t) * 150; });
+  const both = [...a.keys()].filter((k) => b.has(k));
+  assert.ok(both.length > 30, 'the same sparks come: ' + both.length);
+  for (const k of both) assert.equal(b.get(k), a.get(k));
 });
 
 test('what a boss is still firing ends with the boss', async () => {

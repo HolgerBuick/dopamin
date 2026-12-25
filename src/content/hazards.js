@@ -22,7 +22,7 @@ export function body(x, y, vx, vy, r, extra = {}) {
 export function bounty(run, rng) {
   const split = rng() < 0.25, h = fromEdge(run, rng, { r: split ? 17 : 13, speed: 260, aim: 0 });
   const stay = run.mods.hunter ? 12 : 8;
-  return { ...h, bounty: true, split, stay, stay0: stay, ttl: 20, nearDone: true };
+  return { ...h, bounty: true, split, stay, stay0: stay, ttl: 20, nearDone: true, off: rng() * Math.PI * 2 };
 }
 
 export function fromEdge(run, rng, { r, speed, aim = 0.5, edge }) {
@@ -135,7 +135,7 @@ export const HAZARDS = [
   { id: 'wall', from: 70, weight: 0.45, spawn: wall },
   // a core that blinks once it is on the screen and then bursts into six shards flying outwards (game.js)
   { id: 'splitter', from: 65, weight: 0.5,
-    spawn: (run, rng) => ({ ...fromEdge(run, rng, { r: 16, speed: 95 * run.speedF, aim: 0.7 }), burstIn: rng.range(1.1, 1.8), burst0: 1.5 }) },
+    spawn: (run, rng) => ({ ...fromEdge(run, rng, { r: 16, speed: 95 * run.speedF, aim: 0.7 }), burstIn: rng.range(1.1, 1.8), burst0: 1.5, off: rng() * Math.PI * 2 }) },
   { id: 'giant', from: 60, weight: 0.5,
     spawn: (run, rng) => fromEdge(run, rng, { r: 34, speed: 90 * run.speedF, aim: 0.8 }) },
 ];

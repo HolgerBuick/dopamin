@@ -135,12 +135,12 @@ export function catchBounty(run, h) {
   if (h.split) for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2 + run.rng() * 2;
     addHazard(run, { kind: 'body', type: 'bounty', x: h.x, y: h.y, vx: Math.cos(a) * 340, vy: Math.sin(a) * 340, r: 9, bounty: true, small: true,
-      stay: 5, stay0: 5, ttl: 12, entered: true, nearDone: true, safe: 0.35 });
+      off: (i + 1) * 2.1, stay: 5, stay0: 5, ttl: 12, entered: true, nearDone: true, safe: 0.35 });
   }
 }
 
-export function addSpark(run, x, y, gold) {
-  const rng = run.rng;
+// rng: the world's stream for sparks the world brings (timed ones, events); run.rng for what the player causes
+export function addSpark(run, x, y, gold, rng = run.rng) {
   run.sparks.push({
     x: clamp(x, 16, run.W - 16), y: clamp(y, 16, run.H - 16), vx: rng.range(-20, 20), vy: rng.range(-20, 20),
     gold: gold ?? rng() < run.mods.gold, life: TUNE.sparkLife * run.mods.sparkLife, rot: rng() * 6, born: 0,

@@ -79,7 +79,8 @@ export const PATTERNS = {
   // a snake crawls out of the boss towards the player
   serpent(run, b, rng, api) {
     const angle = Math.atan2(run.player.y - b.y, run.player.x - b.x);
-    for (const h of snake(run, rng, { x: b.x, y: b.y, angle })) api.add({ ...h, type: 'snake', fromBoss: true });
+    const made = snake(run, rng, { x: b.x, y: b.y, angle }).map((h) => ({ ...h, type: 'snake', fromBoss: true }));
+      for (const h of made) { h.group = made; api.add(h); }
   },
   // the boss marks where the player is, waits a moment and then rams that spot (updateBoss in game.js moves it)
   charge(run, b) {
@@ -103,7 +104,7 @@ export const PATTERNS = {
       tx = rng.range(60, run.W - 60); ty = rng.range(140, run.H * 0.7);
       if (Math.hypot(tx - p.x, ty - p.y) > 170) break;
     }
-    b.blink = { sx: b.x, sy: b.y, tx, ty, t: 0, warn: 0.75, stay: 1.5 };
+    b.blink = { sx: b.x, sy: b.y, tx, ty, t: 0, warn: 0.75, stay: 1.5, off: rng() * TAU };
   },
   // three rings, each turned half a step, so the gaps move: a flower opening
   bloom(run, b, rng, api) {

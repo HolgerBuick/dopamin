@@ -68,7 +68,7 @@ export function createRun({ W = 390, H = 800, seed = Date.now(), meta = {}, demo
   }
   run.player.shield = run.mods.shieldMax;
   run.player.lives = run.mods.lives;
-  if (!demo) for (let i = 0; i < 6; i++) addSpark(run, run.rng.range(40, W - 40), run.rng.range(H * 0.3, H * 0.85), false);
+  if (!demo) for (let i = 0; i < 6; i++) addSpark(run, run.rng.range(40, W - 40), run.rng.range(H * 0.3, H * 0.85), false); // before anything the player does
   return run;
 }
 
@@ -125,7 +125,7 @@ export function step(run, dt) {
   if (run.spT <= 0) {
     const r = draw(run, 'spark');
     run.spT += TUNE.sparkEvery * r.range(0.6, 1.4) * modeOf(run).sparkEvery;
-    if (run.sparks.length < TUNE.maxSparks) addSpark(run, r.range(30, run.W - 30), r.range(110, run.H - 60));
+    if (run.sparks.length < TUNE.maxSparks) addSpark(run, r.range(30, run.W - 30), r.range(110, run.H - 60), undefined, r);
   }
   if (!run.demo && !run.boss) {
     run.evT -= wdt;
@@ -135,7 +135,8 @@ export function step(run, dt) {
   }
   if (!run.demo) {
     run.zoneT -= wdt;
-    if (run.zoneT <= 0 && !run.boss) nextZone(run); // a boss fight is finished first
+    // a boss fight is finished first; no new zone in the last second of a timed run (it would only be rounding luck)
+    if (run.zoneT <= 0 && !run.boss && !(run.limit && run.limit - (run.t - run.t0) < 1)) nextZone(run);
     run.powT -= wdt;
     if (run.powT <= 0) {
       const r = draw(run, 'pickup');

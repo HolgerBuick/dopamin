@@ -13,7 +13,7 @@ export function contact(run, h) {
   if (run.buffs.ghost > 0 && run.od <= 0) { h.close = true; return; } // power-up 'ghost': through everything
   h.hit = true; h.close = false;
   if (run.od > 0) { if (h.kind === 'body') smash(run, h); return; }
-  if (p.inv > 0) { if (h.pivot) h.hit = false; return; }
+  if (p.inv > 0) { if (h.pivot) { h.hit = false; h.nearDone = true; } return; }
   if (h.kind === 'body') { h.dead = true; burst(fx, h.x, h.y, '255,55,85', 20, 300, 3); }
   run.lastHit = lexOf(h); // shown on the over screen when it was the last hit
   hurtPlayer(run);

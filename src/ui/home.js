@@ -237,6 +237,8 @@ export function createHome(ui) {
   addEventListener('storage', (e) => {
     if (e.key !== KEY) return;
     Object.assign(save, loadSave());
+    audio.set({ sound: save.sound, music: save.music });
+    ui.resync();
     render();
   });
 
@@ -279,7 +281,7 @@ export function createHome(ui) {
     catch {
       // last resort: the code in a field to copy by hand (a prompt() would cut long codes short)
       const box = $('backupCode');
-      box.value = code; show('backupCode', true); box.select();
+      box.value = code; box.ariaLabel = tr('backup'); show('backupCode', true); box.select();
     }
   };
   $('restoreBtn').onclick = () => {
@@ -317,14 +319,24 @@ export function createHome(ui) {
   // a link does not skip what is not open yet: the training first, the boss rush only at its level
   $('chalGo').onclick = () => {
     const m = chalMode();
-    if (!save.tutorial) ui.startRun('tutorial');
-    else ui.startRun(m === 'rush' && save.plevel < RUSH_LEVEL ? 'normal' : m, { challenge: m === 'rush' && save.plevel < RUSH_LEVEL ? null : challenge });
+    // 8: the boss rush says what it needs
+    if (m === 'rush' && save.plevel < RUSH_LEVEL) { tap(); banner(tr('rushLocked', { n: RUSH_LEVEL }), ''); return; }
+    if (!save.tutorial) { accepted = true; ui.startRun('tutorial'); }
+    else ui.startRun(m, { challenge });
   };
+  // the challenge accepted before the training, to be played right after it
+  let accepted = false;
+  function takeAccepted() {
+    if (!accepted || !challenge) return null;
+    accepted = false;
+    return { mode: chalMode(), challenge };
+  }
   $('chalNo').onclick = () => { challenge = null; audio.sfx.ui(); renderPlay(); };
 
   // draws the screen that is shown (and the tab bar)
   function render() {
     const s = ui.screen;
+    if (s !== 'settings') show('backupCode', false); // an old code must not be copied later
     if (s === 'title') { renderPlay(); announceUnlocks(); }
     if (s === 'today') renderToday();
     if (s === 'settings') renderSettings();
@@ -332,5 +344,5 @@ export function createHome(ui) {
     renderNav(s);
   }
 
-  return { render, todaysMissions, weekly };
+  return { render, todaysMissions, weekly, takeAccepted };
 }

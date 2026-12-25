@@ -50,7 +50,7 @@ export function updateBoss(run, b, dt) {
         bl.went = true;
         emit(run, 'bossBlink');
         fxRing(run.fx, b.x, b.y, b.def.color, 120, 0.4, 6);
-        const api = eventApi(run), off = run.rng() * Math.PI * 2;
+        const api = eventApi(run), off = bl.off ?? 0;
         for (let i = 0; i < 12; i++) if (i % 4) api.bullet(b.x, b.y, off + (i * Math.PI * 2) / 12, 140 * run.speedF); // three gaps
       }
     } else if (bl.t < bl.warn + bl.stay + 0.8) { const k = (bl.t - bl.warn - bl.stay) / 0.8; b.x = bl.tx + (px - bl.tx) * k; b.y = bl.ty + (py - bl.ty) * k; }

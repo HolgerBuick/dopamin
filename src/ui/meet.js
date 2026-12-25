@@ -45,5 +45,8 @@ export function createMeet(ui) {
   // a new run: nothing from the last one
   function reset() { queue.length = 0; left = 0; show('meet', false); }
 
-  return { meet, frame, reset };
+  // the save was changed elsewhere (another tab)
+  function resync() { for (const id of save.met) met.add(id); }
+
+  return { meet, frame, reset, resync };
 }

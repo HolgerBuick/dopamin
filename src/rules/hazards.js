@@ -37,7 +37,7 @@ export function updateOrbs(run, dt) {
     const a = run.orbA + (k * Math.PI * 2) / n;
     o.x = p.x + Math.cos(a) * 48; o.y = p.y + Math.sin(a) * 48;
     if (o.cd > 0) { o.cd -= dt; return; }
-    const h = run.hazards.find((x) => !x.dead && x.kind === 'body' && Math.hypot(x.x - o.x, x.y - o.y) < x.r + 7);
+    const h = run.hazards.find((x) => !x.dead && !(x.safe > 0) && x.kind === 'body' && Math.hypot(x.x - o.x, x.y - o.y) < x.r + 7);
     if (!h) return;
     h.nearDone = true;
     smash(run, h);
@@ -88,10 +88,10 @@ export function addHazard(run, h) {
 }
 
 // wave: what an event adds later (swept away with a zone); boss: what a boss is still firing (ends with it)
-export const eventApi = (run, { boss, wave } = {}) => ({
+export const eventApi = (run, { boss, wave, rng } = {}) => ({
   bullet: (x, y, a, speed, extra) => addHazard(run, { kind: 'body', type: 'bullet', x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 7, ttl: 9, entered: true, ...extra }),
   add: (h) => addHazard(run, h),
-  spark: (x, y, gold) => addSpark(run, x, y, gold),
+  spark: (x, y, gold) => addSpark(run, x, y, gold, rng),
   later: (s, fn) => run.queue.push({ at: run.t + s, fn, boss, wave }),
 });
 
@@ -104,14 +104,14 @@ export function startEvent(run, id) {
   const ev = id ? EVENTS.find((e) => e.id === id) : pool.length && rng.weighted(pool, (e) => e.weight);
   if (!ev || run.over) return;
   emit(run, 'event', { id: ev.id });
-  ev.run(run, rng, eventApi(run, { wave: ev.types.length > 0 }));
+  ev.run(run, rng, eventApi(run, { wave: ev.types.length > 0, rng }));
 }
 
 // The splitter bursts: six shards fly outwards from where it was – step between two of them
 function splitBurst(run, h) {
   h.dead = true;
   finishClose(run, h);
-  const off = run.rng() * Math.PI * 2, sp = 170 * run.speedF;
+  const off = h.off ?? 0, sp = 170 * run.speedF; // drawn when it came
   for (let i = 0; i < 6; i++) {
     const a = off + (i * Math.PI * 2) / 6;
     addHazard(run, body(h.x, h.y, Math.cos(a) * sp, Math.sin(a) * sp, 7, { type: 'splitter', shard: true, entered: true, ttl: 6 }));
@@ -222,7 +222,9 @@ function flee(run, h, dt) {
     if (h.stay <= 0) { emit(run, 'bountyGone'); return; }
     const dx = h.x - p.x, dy = h.y - p.y, d = Math.hypot(dx, dy) || 1;
     if (d < 230) { const k = (1 - d / 230) * 1400 * dt; h.vx += (dx / d) * k; h.vy += (dy / d) * k; }
-    h.vx += run.rng.range(-1, 1) * 400 * dt; h.vy += run.rng.range(-1, 1) * 400 * dt; // a little jinking
+    // a little jinking, by its own clock (the same at any frame rate)
+    h.age = (h.age || 0) + dt;
+    h.vx += Math.sin(h.age * 5.3 + (h.off || 0)) * 260 * dt; h.vy += Math.cos(h.age * 4.1 + (h.off || 0) * 2) * 260 * dt;
     const sp = Math.hypot(h.vx, h.vy) || 1, want = clamp(sp, h.small ? 280 : 200, h.small ? 420 : 330);
     h.vx *= want / sp; h.vy *= want / sp;
     if (h.entered) {

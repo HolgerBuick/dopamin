@@ -50,10 +50,17 @@ export function importSave(code) {
     // the code may come with the note it was shared with, and broken over lines
     const text = String(code), at = text.indexOf(CODE);
     if (at < 0) return null;
-    const bin = atob(text.slice(at + CODE.length).replace(/\s+/g, '').match(/^[A-Za-z0-9+/]*=*/)[0]);
-    const json = new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
-    const s = JSON.parse(json);
-    return s && s.v === 2 ? loadSave({ getItem: () => json }) : null;
+    // broken over lines, or with more text behind it: take on piece by piece until it reads
+    let b64 = '';
+    for (const piece of text.slice(at + CODE.length).trim().split(/\s+/)) {
+      b64 += piece;
+      try {
+        const json = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+        const s = JSON.parse(json);
+        return s && s.v === 2 ? loadSave({ getItem: () => json }) : null;
+      } catch { /* not the whole code yet */ }
+    }
+    return null;
   } catch { return null; }
 }
 

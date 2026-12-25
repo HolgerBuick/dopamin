@@ -63,7 +63,10 @@ const ui = {
 const shop = createShop(ui), records = createRecords(ui), journey = createJourney(ui), chest = createChest(ui);
 Object.assign(ui, { shop, chest, journey });
 const home = createHome(ui), over = createOver(ui), pause = createPause(ui), meet = createMeet(ui), levelUp = createLevelUp(ui);
-Object.assign(ui, { meet: meet.meet, later: levelUp.later });
+Object.assign(ui, {
+  meet: meet.meet, later: levelUp.later,
+  resync: () => { meet.resync(); if (screen === 'shop') shop.render(); },
+});
 createSharing(ui); // the share screen wires its own buttons
 const feedback = createFeedback(ui), input = createInput(ui);
 const reloadIfIdle = createUpdater(() => screen === 'title');
@@ -261,7 +264,13 @@ function endTutorial(finished) {
   writeSave(save);
   show('coach', false);
   mode = 'normal';
-  const after = () => { tut = null; if (first) startRun('normal'); else { run = null; setScreen('title'); } };
+  const after = () => {
+    tut = null;
+    const chal = home.takeAccepted(); // a friend's challenge was accepted before the training
+    if (chal) startRun(chal.mode, { challenge: chal.challenge });
+    else if (first) startRun('normal');
+    else { run = null; setScreen('title'); }
+  };
   if (!finished) { after(); return; }
   audio.sfx.record(); vib([40, 40, 40, 40, 120]);
   banner(tr(first ? 'tutDoneFirst' : 'tutDone'), 'gold');
