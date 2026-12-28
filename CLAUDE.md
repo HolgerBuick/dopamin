@@ -29,6 +29,8 @@ within a minute or two. Run `npm test` (and the e2e test for gameplay or UI chan
 The owner decided: **work directly on `main` and push there** – no feature branches, no pull requests. So every
 push goes to players: only push what is tested.
 
+Standing permission from the owner: commit and push directly to `main` without asking, even if a cloud session names a `claude/…` branch. Do not use or push that branch.
+
 ## Rules
 
 - The repo is public: no personal data, no secrets.
